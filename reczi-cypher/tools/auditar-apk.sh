@@ -5,7 +5,9 @@
 set -euo pipefail
 APK="${1:?Uso: $0 ficheiro.apk}"
 BT="${ANDROID_HOME:?Define ANDROID_HOME}/build-tools/35.0.0"
-EXPECTED_CERT="2c4c4454ea600bde0046fdd6299f86ef8e528fcd5f78bfae54538c075187c394"
+# Certificado da 1.5 em diante. O das versões até à 1.4.6 (2c4c4454…5187c394) perdeu-se com a chave:
+# ver "Da 1.4.6 para a 1.5" no README.
+EXPECTED_CERT="2330f3130de47f4945bd24d6c447ef62f3de72d024d54036158a2b2bf7a724c3"
 fails=0
 ok()   { printf '  ok    %s\n' "$1"; }
 bad()  { printf '  FALHA %s\n' "$1"; fails=$((fails + 1)); }

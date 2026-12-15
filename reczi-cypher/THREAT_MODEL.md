@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.4.6. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.5.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -162,7 +162,8 @@ O que a app não garante, e onde isso está.
   para a chave do Android 15, porque a chave antiga é destruída (`KeystoreStore.upgradeKey`).
 - **A primeira instalação é confiança cega.** O Android recusa atualizações assinadas por outra
   chave, mas na primeira instalação ninguém confere. O certificado esperado está em
-  `tools/auditar-apk.sh` (`EXPECTED_CERT`).
+  `tools/auditar-apk.sh` (`EXPECTED_CERT`). Na 1.5 a chave mudou (a antiga perdeu-se), por isso a
+  passagem da 1.4.6 para a 1.5 é outra vez uma primeira instalação: confere o certificado no README.
 - **Os testes correm no computador** (Robolectric), não num telemóvel. O comportamento do Keystore
   real (StrongBox, chaves "só desbloqueado") é imitado nos testes (`MemoryVaultKeys` em
   `UnlockedKeyTest`); falta confirmá-lo num Android 15 a sério.

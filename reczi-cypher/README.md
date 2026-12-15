@@ -71,6 +71,25 @@ Restaurar) a app reconhece sozinha o que escolheste e leva-o ao sítio certo: a 
 com ou sem hífenes) ou uma chave exportada de outro programa (GnuPG, Kleopatra, Proton…). As chaves
 públicas de contactos que venham num backup do OpenKeychain são importadas a seguir.
 
+## Da 1.4.6 para a 1.5: chave de assinatura nova
+
+A chave que assinou as versões até à 1.4.6 perdeu-se: ficou num computador temporário de uma sessão
+de trabalho, que foi apagado. A 1.5 está assinada com uma chave nova, e por isso o Android não a deixa
+instalar por cima da 1.4.6. A passagem faz-se uma vez, assim:
+
+1. Na 1.4.6: ☰ > Definições > **Guardar backup…** (chaves privadas, contactos e verificações, códigos
+   secretos e notas). Guarda uma cópia fora do telemóvel.
+2. Desinstala a 1.4.6 e instala a 1.5.
+3. Na 1.5: ☰ > Definições > **Restaurar…** com esse ficheiro, e volta a definir os PINs (não vão no
+   backup).
+
+Daí em diante, as atualizações instalam-se por cima como antes.
+
+| Versões | Certificado (SHA-256) |
+|---|---|
+| até à 1.4.6 | `2c4c4454ea600bde0046fdd6299f86ef8e528fcd5f78bfae54538c075187c394` (chave perdida) |
+| 1.5 em diante | `2330f3130de47f4945bd24d6c447ef62f3de72d024d54036158a2b2bf7a724c3` |
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -478,6 +497,6 @@ as somas e confere o que mudou antes de o guardar:
 A assinatura usa a chave `../reczi-signing/reczi-release.p12`, fora do projeto (ou outra com
 `-Preczi.storeFile=<caminho>`), e a palavra-passe `reczi.storePassword` em `~/.gradle/gradle.properties`
 (ou a variável `RECZI_STORE_PASSWORD`). Sem isso, a compilação de release falha em vez de produzir um
-APK sem assinatura. **Guarda a chave e a palavra-passe em segurança e em sítios diferentes, e nunca as
-publiques**: as atualizações da app têm de ser assinadas com a mesma chave, senão o Android obriga a
+APK sem assinatura. **Guarda a chave e a palavra-passe em segurança e em sítios diferentes (fora de
+qualquer computador temporário), e nunca as publiques**: as atualizações da app têm de ser assinadas com a mesma chave, senão o Android obriga a
 desinstalar (e perdes as chaves que não tenham backup).
