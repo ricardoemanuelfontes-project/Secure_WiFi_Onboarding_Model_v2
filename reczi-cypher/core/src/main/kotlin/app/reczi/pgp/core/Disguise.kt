@@ -35,14 +35,16 @@ import javax.crypto.spec.SecretKeySpec
  * as duas camadas são algoritmos diferentes com chaves independentes (uma "cascata"); se um dia
  * um deles falhar, o outro continua a proteger. As mensagens antigas (AES) continuam a abrir.
  *
- * CIFRA RECZI (1.5): com código secreto, por fora do ChaCha20 vai ainda a cifra própria da app
- * ([RecziCipher]), rotativa (cada mensagem tem a sua variante). É uma camada a mais e nunca a única:
- * se tiver uma falha, o ChaCha20 continua lá. As mensagens da 1.4 (só ChaCha20) continuam a abrir.
+ * QUINAS (1.5): com código secreto, a mensagem PGP passa primeiro pela cifra própria da app
+ * ([Quinas]), que leva a sua etiqueta de 8 bytes, e só depois pelo ChaCha20 e pelo HMAC. É a
+ * primeira camada, por dentro: o HMAC e o ChaCha20 recusam qualquer falsificação antes de a Quinas
+ * lhe tocar, e se ela tiver uma falha o ChaCha20 e o PGP continuam lá. As mensagens da 1.4 (só
+ * ChaCha20) continuam a abrir.
  *
  * Formato dos bytes: nonce(16) || cifra(nonce, pgp) || etiqueta(4), em que a cifra é AES-256-CTR
- * (chave fixa, ou código secreto antigo), ChaCha20 (código secreto, 1.4 a 1.4.6) ou ChaCha20 com a
- * cifra Reczi por fora (código secreto, 1.5). A chave da etiqueta é diferente em cada versão, e é
- * por ela que se sabe qual abre a mensagem.
+ * (chave fixa, ou código secreto antigo), ChaCha20 (código secreto, 1.4 a 1.4.6) ou ChaCha20 por
+ * cima de Quinas (código secreto, 1.5; a Quinas acrescenta 8 bytes). A chave da etiqueta é diferente
+ * em cada versão, e é por ela que se sabe qual abre a mensagem.
  * A etiqueta (HMAC-SHA256 truncado) serve para reconhecer de forma fiável um texto disfarçado,
  * saber que chave e que cifra o abrem, e detetar erros de cópia; a integridade real vem do OpenPGP.
  */
@@ -50,21 +52,21 @@ object Disguise {
     private const val NONCE = 16
     private const val TAG = 4
 
-    /** [reczi]: chave da cifra Reczi por fora do ChaCha20 (desde a 1.5), ou null. */
-    private class Keys(val enc: ByteArray, val mac: ByteArray, val chacha: Boolean = false, val reczi: ByteArray? = null)
+    /** [quinas]: chave da Quinas, a 1.ª camada por dentro do ChaCha20 (desde a 1.5), ou null. */
+    private class Keys(val enc: ByteArray, val mac: ByteArray, val chacha: Boolean = false, val quinas: ByteArray? = null)
 
     /** Chave fixa da app (camuflagem). */
     private val fixed = Keys(derive("enc"), derive("mac"))
     private val random = SecureRandom()
 
     /**
-     * Chaves da camada de fora a partir de um código secreto já derivado ([deriveSecret]), desde a
-     * 1.5: ChaCha20 e, por fora dele, a cifra Reczi ([RecziCipher]). As três chaves (ChaCha20, Reczi
-     * e etiqueta) são independentes, tiradas do código com nomes diferentes.
+     * Chaves das camadas a partir de um código secreto já derivado ([deriveSecret]), desde a 1.5:
+     * Quinas ([Quinas]) por dentro e ChaCha20 por fora. As três chaves (Quinas, ChaCha20 e
+     * etiqueta) são independentes, tiradas do código com nomes diferentes.
      */
     private fun keysOf(secret: ByteArray) = Keys(
-        hmac(secret, "enc v3 chacha20".toByteArray()), hmac(secret, "mac v3 reczi".toByteArray()),
-        chacha = true, reczi = hmac(secret, "enc v3 reczi".toByteArray()),
+        hmac(secret, "enc v3 chacha20".toByteArray()), hmac(secret, "mac v3 quinas".toByteArray()),
+        chacha = true, quinas = hmac(secret, "enc v3 quinas".toByteArray()),
     )
 
     /** As da 1.4 até à 1.4.6 (só ChaCha20), só para ler mensagens dessas versões. */
@@ -145,7 +147,7 @@ object Disguise {
     fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null): String {
         val keys = secret?.let(::keysOf) ?: fixed
         val nonce = ByteArray(NONCE).also { random.nextBytes(it) }
-        val body = cipher(keys, nonce, pgp)
+        val body = cipher(keys, nonce, keys.quinas?.let { Quinas.seal(it, nonce, pgp) } ?: pgp)
         val raw = nonce + body + tag(keys, nonce, body)
         return when (style) {
             Style.Words -> raw.joinToString(" ") { WORDS[it.toInt() and 0xff] }
@@ -192,7 +194,11 @@ object Disguise {
         val body = raw.copyOfRange(NONCE, raw.size - TAG)
         val tag = raw.copyOfRange(raw.size - TAG, raw.size)
         if (!MessageDigest.isEqual(tag, tag(keys, nonce, body))) return null
-        return cipher(keys, nonce, body)
+        val inner = cipher(keys, nonce, body)
+        val quinas = keys.quinas ?: return inner
+        // A etiqueta de fora tem só 4 bytes: se bater por acaso com as chaves erradas, a da Quinas
+        // (8 bytes) não bate, e passa-se às chaves seguintes em vez de dar lixo.
+        return Quinas.open(quinas, nonce, inner)
     }
 
     private fun fromCode(text: String): ByteArray? {
@@ -215,15 +221,9 @@ object Disguise {
 
     fun isDisguised(text: String): Boolean = reveal(text) != null
 
-    /**
-     * As duas camadas são fluxos misturados por XOR, por isso a mesma função cifra e decifra, e a
-     * ordem não muda o resultado. Por dentro ChaCha20, por fora a cifra Reczi, cada uma com a sua
-     * chave por mensagem, HMAC(chave, nonce).
-     */
-    private fun cipher(keys: Keys, nonce: ByteArray, data: ByteArray): ByteArray {
-        val inner = if (keys.chacha) chacha20(keys, nonce, data) else ctr(keys, nonce, data)
-        return keys.reczi?.let { RecziCipher.apply(hmac(it, nonce), inner) } ?: inner
-    }
+    /** A camada de fora (ChaCha20 ou AES-CTR): um fluxo misturado por XOR, cifra e decifra igual. */
+    private fun cipher(keys: Keys, nonce: ByteArray, data: ByteArray): ByteArray =
+        if (keys.chacha) chacha20(keys, nonce, data) else ctr(keys, nonce, data)
 
     private fun ctr(keys: Keys, nonce: ByteArray, data: ByteArray): ByteArray =
         Cipher.getInstance("AES/CTR/NoPadding").run {

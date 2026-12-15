@@ -9,3 +9,6 @@ local.properties
 *.aab
 .idea/
 *.iml
+
+# Sessões do compilador Kotlin
+.kotlin/

@@ -1,6 +1,6 @@
 # Quinas: a cifra convergente
 
-Pesquisa, ainda não está na app. Protótipo em `quinas.py`, ataques em `rt_quinas.py` e nos
+Já está na app desde a 1.5 (ver secção 5 e `CIFRA_QUINAS.md` na raiz). Protótipo em `quinas.py`, ataques em `rt_quinas.py` e nos
 `rt_voltas.py`, `rt_reforco.py` e `rt_chaves.py` (com o nome `Quinas`).
 
 As quinas são os cinco escudetes das armas de Portugal; a tradição liga-as à batalha de Ourique
@@ -59,13 +59,13 @@ Os mesmos limites das outras cinco: um só atacante (um modelo), horas em vez de
 em Python. Os ataques académicos costumam ganhar 1 a 3 voltas sobre os que usei; com 21 voltas
 há folga para isso, mas folga não é prova.
 
-## 5. Proposta para a app (por decidir contigo, nada feito)
+## 5. Na app (1.5)
 
 A Quinas entra como **primeira camada**: é a primeira a tocar na mensagem, e as outras ficam todas
 por fora, sem substituir nenhuma.
 
 ```
-mensagem PGP  ->  Quinas (1.ª camada, a nossa)  ->  ChaCha20  ->  [cifra Reczi?]  ->  HMAC  ->  palavras do disfarce
+mensagem PGP  ->  Quinas (1.ª camada, a nossa)  ->  ChaCha20  ->  HMAC  ->  palavras do disfarce
 ```
 
 Porquê por dentro e não por fora: quem ataca mexe primeiro na camada de fora. Assim, o HMAC e o
@@ -73,12 +73,15 @@ ChaCha20 (estudados por toda a gente) recusam qualquer mensagem falsificada ante
 tocar. Se a Quinas tiver um defeito que eu não vi, o ChaCha20, o HMAC e o PGP continuam a proteger
 tudo. Se for o ChaCha20 a falhar um dia, a Quinas e o PGP continuam lá.
 
-Decisões para tomar antes de mexer na app:
-1. **A cifra Reczi (a Feistel da 1.5, ainda não publicada)** fica por fora do ChaCha20, ou a Quinas
-   ocupa o lugar dela? Ficar é mais uma camada; sair é uma mensagem mais curta e menos código.
-2. **Tamanho da etiqueta da Quinas:** 16 bytes (o normal) ou 8 (mais curto, e o HMAC de fora
-   também confirma). No disfarce, cada byte a mais custa palavras.
-3. Só no disfarce com código secreto (como a cifra Reczi) ou também no outro.
+As três decisões (as duas primeiras tuas; a terceira ficou por omissão, onde a Reczi estava):
+1. **A Quinas ocupa o lugar da cifra Reczi** (a Feistel da 1.5, que nunca chegou a ser publicada).
+   Fica uma camada própria, e não duas: a mensagem é mais curta e há menos código.
+2. **Etiqueta de 8 bytes.** O HMAC de fora também confirma, e no disfarce cada byte a mais custa
+   palavras. O protótipo aceita `taglen=8` para dar os mesmos bytes que a app.
+3. **Só no disfarce com código secreto**, onde a cifra Reczi estava. Ficou assim por omissão: o
+   disfarce sem código usa uma chave fixa, igual em todas as apps, e aí uma cifra a mais não
+   esconde nada de quem tem a app.
 
-Na app seria em Kotlin, com vetores de teste tirados deste protótipo em Python (como se fez com a
-cifra Reczi) e as mensagens antigas a continuar a abrir.
+Em Kotlin, em `core/Quinas.kt`, com vetores de teste tirados deste protótipo em Python
+(`core/.../QuinasTest.kt`): a versão Kotlin deu os mesmos bytes à primeira. As mensagens antigas
+(1.4 a 1.4.6) continuam a abrir.

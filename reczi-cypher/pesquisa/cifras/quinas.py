@@ -51,7 +51,10 @@ def _consts(label, n):
 
 OURO = _consts(b"Quinas: numero de ouro", 128)          # constantes de cada volta
 INICIO = _consts(b"Quinas: Ourique, 1139", 24)           # estado inicial
-LINHA = [1 + 2 * int(8 * (((j + 1) * PHI) % 1)) for j in range(64)]  # rotação pública do anel
+# Rotação pública do anel em cada volta A: 1 + 2·floor(8·frac((j+1)·φ)), escrita por extenso para
+# não depender de contas com vírgula flutuante (a app em Kotlin usa a mesma tabela).
+LINHA = [9, 3, 13, 7, 1, 11, 5, 15, 9, 3, 13, 7, 1]
+assert LINHA == [1 + 2 * int(8 * (((j + 1) * PHI) % 1)) for j in range(len(LINHA))]
 ESTRELA = [(3 * i + 5) % 8 for i in range(8)]            # sem pontos fixos
 COLUNAS = [(0, 4, 8, 12), (1, 5, 9, 13), (2, 6, 10, 14), (3, 7, 11, 15), (16, 18, 20, 22), (17, 19, 21, 23)]
 
@@ -213,17 +216,18 @@ def desnulos(msg: bytes):
     return msg[:msg.rindex(b"\x80")]
 
 
-def encrypt(key, nonce, msg: bytes, ad=b""):
+def encrypt(key, nonce, msg: bytes, ad=b"", taglen=16):
+    """taglen: 16 bytes por omissão; a app usa 8 (o HMAC de fora também confirma)."""
     c, t = _run(key, nonce, msg, ad, False)
-    return c + _bytes(t)
+    return c + _bytes(t)[:taglen]
 
 
-def decrypt(key, nonce, ct: bytes, ad=b""):
-    if len(ct) < 16:
+def decrypt(key, nonce, ct: bytes, ad=b"", taglen=16):
+    if len(ct) < taglen:
         raise ValueError("curta demais")
-    body, tag = ct[:-16], ct[-16:]
+    body, tag = ct[:-taglen], ct[-taglen:]
     p, t = _run(key, nonce, body, ad, True)
-    if _bytes(t) != tag:  # (na app: comparação em tempo constante)
+    if _bytes(t)[:taglen] != tag:  # (na app: comparação em tempo constante)
         raise ValueError("etiqueta errada")
     return p
 

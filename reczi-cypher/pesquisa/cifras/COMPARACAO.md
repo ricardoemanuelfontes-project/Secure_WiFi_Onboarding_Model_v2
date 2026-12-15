@@ -109,7 +109,8 @@ O que eu diria, com honestidade:
 
 ## 6. A convergente
 
-Com estes resultados, juntei o melhor das cinco numa só, a **Quinas**: ver `QUINAS.md`.
+Com estes resultados, juntei o melhor das cinco numa só, a **Quinas**: ver `QUINAS.md`. Está na app
+desde a 1.5, como primeira camada do disfarce com código secreto (ver `CIFRA_QUINAS.md` na raiz).
 
 ## 7. Erros meus apanhados pelo caminho
 

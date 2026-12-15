@@ -106,5 +106,5 @@ Pontos a estudar:
 ## Fica de fora, de propósito
 
 - **Trocar o PGP por uma cifra própria.** O PGP e o email ficam como estão. A cifra própria
-  existe (cifra Reczi, 1.5, ver `CIFRA_RECZI.md`), mas só como camada a mais no disfarce com
-  código secreto, por fora do ChaCha20: nunca sozinha.
+  existe (Quinas, 1.5, ver `CIFRA_QUINAS.md`), mas só como camada a mais no disfarce com
+  código secreto, por dentro do ChaCha20: nunca sozinha.

@@ -207,12 +207,13 @@ versão 1.4 é ChaCha20 e não AES, porque o OpenPGP por baixo já usa AES: assi
 diferentes com chaves independentes (uma "cascata"), e se um dia um deles falhar o outro continua a
 proteger. As mensagens com código feitas antes da 1.4 (AES) continuam a abrir.
 
-**Cifra Reczi (1.5).** Por fora do ChaCha20 vai ainda a cifra própria da app: uma cifra de blocos
-numa rede de Feistel, rotativa (cada mensagem tem as suas tabelas de substituição, o seu número de
-voltas e as suas rotações). É uma camada a mais, nunca a única: se tiver uma falha, quem a tirar
-encontra ChaCha20. As mensagens da 1.4 à 1.4.6 continuam a abrir; essas versões não abrem as
-mensagens novas com código. Pormenores em [CIFRA_RECZI.md](CIFRA_RECZI.md). Fica guardada
-só a chave derivada, dentro do cofre. Se mudarem a frase, as mensagens antigas com código deixam de
+**Quinas (1.5).** A primeira camada é a cifra própria da app, a Quinas: é a primeira a tocar na
+mensagem PGP, e o ChaCha20 e a etiqueta ficam por fora dela. Junta o melhor de cinco cifras
+inventadas e atacadas para isto (ver `pesquisa/cifras/`). É uma camada a mais, nunca a única: se
+tiver uma falha, o ChaCha20 continua lá; se for o ChaCha20 a cair, quem o tirar encontra a Quinas e
+não o PGP. Custa 8 bytes por mensagem (a etiqueta dela). As mensagens da 1.4 à 1.4.6 continuam a
+abrir; essas versões não abrem as mensagens novas com código. Pormenores em
+[CIFRA_QUINAS.md](CIFRA_QUINAS.md). Fica guardada só a chave derivada, dentro do cofre. Se mudarem a frase, as mensagens antigas com código deixam de
 abrir.
 
 **Sal das duas chaves (1.4.6).** Até à 1.4.5, o scrypt usava um sal fixo, igual para toda a gente:
