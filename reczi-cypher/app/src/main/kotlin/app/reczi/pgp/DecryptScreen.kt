@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
 import app.reczi.pgp.core.DecryptResult
+import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.core.OtherKeyError
 import app.reczi.pgp.core.Pgp
 import app.reczi.pgp.core.SignatureStatus
@@ -24,8 +25,10 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     // Não selecionável: copiar só pelo botão, que marca o texto como sensível e o limpa depois.
     private val output = TextView(a).apply { setTextIsSelectable(false); textSize = 16f }
     private var replyFpr: String? = null
+    /** Se a mensagem veio disfarçada de conversa: o tipo da última frase, para a resposta lhe responder. */
+    private var replyAct: String? = null
     private val reply = button("Responder") {
-        replyFpr?.let { fpr -> a.enc.replyTo(fpr); a.messages.open(write = true) }
+        replyFpr?.let { fpr -> a.enc.replyTo(fpr, replyAct); a.messages.open(write = true) }
     }.apply { visibility = View.GONE }
     private val outBox = column(0)
     private val col = column()
@@ -92,6 +95,7 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         output.text = ""
         status.text = ""
         replyFpr = null
+        replyAct = null
         reply.visibility = View.GONE
         outBox.visibility = View.GONE
     }
@@ -114,11 +118,11 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     private fun open(msg: String, forKeys: List<String>, allowStored: Boolean) {
         a.keyPassphrase("Desencriptar", "Palavra-passe da tua chave:", candidates = forKeys, allowStored = allowStored) { chars ->
             a.work("A desencriptar…", {
-                try { runCatching { a.vault.decrypt(msg, chars) } } finally { chars.fill('\u0000') }
+                try { runCatching { a.vault.decrypt(msg, chars) to Disguise.lastAct(msg) } } finally { chars.fill('\u0000') }
             }) { r ->
                 val e = r.exceptionOrNull()
                 when {
-                    e == null -> showResult(r.getOrThrow())
+                    e == null -> r.getOrThrow().let { (d, act) -> showResult(d, act = act) }
                     e is OtherKeyError -> a.alert("Desencriptar", e.message.orEmpty()) { open(msg, forKeys, allowStored = false) }
                     else -> a.showError(e)
                 }
@@ -145,7 +149,7 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         }
     }
 
-    private fun showResult(r: DecryptResult, signedOnly: Boolean = false) {
+    private fun showResult(r: DecryptResult, signedOnly: Boolean = false, act: String? = null) {
         val (text, color) = a.signatureText(r)
         status.text = when {
             signedOnly -> "$text\nEste texto não estava encriptado, só assinado."
@@ -155,11 +159,15 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             else -> "$text\n🔒 Veio fechada com o código secreto combinado com ${r.secretCodeWith}."
         }
         status.setTextColor(color)
-        // Responder: só a quem assinou com uma chave que já verificaste e que ainda serve para encriptar.
+        // Responder: a quem assinou com uma chave que já verificaste e que ainda serve para encriptar;
+        // sem assinatura (modo compacto), ao contacto do código secreto que a abriu (só ele o tem).
         val signer = (r.signature as? SignatureStatus.Valid)?.fingerprint?.takeIf { r.signerVerified }
-        val known = a.snap.contacts.firstOrNull { it.info.fingerprint == signer && it.verified && it.info.canEncrypt }?.info
+        fun contact(fpr: String?) = a.snap.contacts.firstOrNull { fpr != null && it.info.fingerprint == fpr && it.verified && it.info.canEncrypt }?.info
+        val known = contact(signer)
             ?: a.snap.myKeys.firstOrNull { it.info.fingerprint == signer && it.info.canEncrypt }?.info
+            ?: contact(r.secretCodeFpr).takeIf { r.signature == SignatureStatus.None }
         replyFpr = known?.fingerprint
+        replyAct = act
         reply.text = "Responder a ${known?.userId ?: ""}"
         reply.maxLines = 1
         reply.ellipsize = TextUtils.TruncateAt.END

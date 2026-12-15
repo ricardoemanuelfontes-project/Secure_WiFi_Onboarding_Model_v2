@@ -298,9 +298,9 @@ class Vault(private val store: Store) {
 
     /** [myFpr]: a tua chave que envia (com várias chaves, escolhe o código combinado com ela). */
     @Synchronized
-    fun disguise(armored: String, style: Disguise.Style, codeFpr: String? = null, myFpr: String? = null): String {
+    fun disguise(armored: String, style: Disguise.Style, codeFpr: String? = null, myFpr: String? = null, answering: String? = null): String {
         val secret = codeFpr?.let { sendSecret(it, myFpr) }
-        return Disguise.hide(Pgp.dearmor(armored), style, secret)
+        return Disguise.hide(Pgp.dearmor(armored), style, secret, answering)
     }
 
     /**
@@ -700,6 +700,7 @@ class Vault(private val store: Store) {
             signerName = mine?.info?.userId ?: contact?.info?.userId,
             signerVerified = signature is SignatureStatus.Valid && (mine != null || contact?.verified == true),
             secretCodeWith = codeFpr?.let { fpr -> snap.contacts.firstOrNull { it.info.fingerprint == fpr }?.info?.userId },
+            secretCodeFpr = codeFpr?.takeIf { fpr -> snap.contacts.any { it.info.fingerprint == fpr } },
         )
     }
 
@@ -817,4 +818,6 @@ data class DecryptResult(
     val secretCodeWith: String? = null,
     /** O código secreto era da versão antiga (sal igual para todos). */
     val oldSecretCode: Boolean = false,
+    /** A impressão digital desse contacto (para responder a uma mensagem sem assinatura). */
+    val secretCodeFpr: String? = null,
 )

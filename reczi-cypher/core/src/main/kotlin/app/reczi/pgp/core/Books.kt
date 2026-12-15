@@ -473,6 +473,157 @@ internal object Books {
         optionalEnds = true,
     )
 
+    // ------------------------------------------------------------------------------- conversa
+
+    /**
+     * Conversa (1.6): parece uma mensagem comprida de uma pessoa a outra, com novidades, perguntas e
+     * convites. Acaba sempre numa pergunta, convite, pedido ou notícia; ao responder, a primeira
+     * frase responde-lhe (ver [Prose.lastAct]). Frases curtas, de mensagem, com mais bits por
+     * palavra do que a crónica.
+     */
+    val conversa = Prose(
+        "conversa",
+        mapOf(
+            "PESSOA" to NAMES_F.map { "a $it" } + NAMES_M.map { "o $it" },
+            "QUANDO" to l("""
+                _hoje | _amanhã | à _noite | no _sábado | no _domingo | na _segunda | na _terça | na _quarta
+                na _quinta | na _sexta | no _fim de semana | para a _próxima semana | à _hora de almoço | ao _final do dia | de _manhã | à _tarde
+                mais _logo | _agora | daqui a _bocado | _cedinho | ao _anoitecer | no _feriado | ao _serão | _depois das aulas
+                em _breve | ao _pequeno-almoço | daqui a _pouco | ao _lanche | _durante a semana | no _verão | nas _férias | na _primavera
+            """),
+            "CONVITE" to l("""
+                _jantar fora | _almoçar | tomar um _café | ir ao _cinema | dar uma _volta | ir à _praia | ver o _jogo | fazer uma _caminhada
+                ir ao _teatro | ver um _filme | jogar _padel | ir ao _mercado | fazer um _piquenique | ir à _feira | _lanchar | ir ao _concerto
+                andar de _bicicleta | ir _correr | ir ao _museu | ir às _compras | fazer um _churrasco | cantar no _karaoke | ir _nadar | jogar às _cartas
+                ir à _pesca | ir ao _arraial | fazer _surf | ir ao _zoo | ir _dançar | fazer um _bolo | ir ao _ginásio | jogar _bowling
+            """),
+            "PEDIDO" to l("""
+                trazer _pão | comprar _leite | regar as _plantas | ligar à _avó | vir _cá | dar comida ao _gato | tirar a _roupa da máquina | levar o _lixo
+                ver o _correio | reservar o _restaurante | ir buscar o _miúdo | devolver o _livro | tratar do _seguro | estender os _lençóis | lavar a _loiça | aspirar a _sala
+                trazer _fruta | comprar _detergente | ir à _farmácia | passear o _cão | ir aos _correios | comprar _pilhas | trocar a _lâmpada | marcar o _cabeleireiro
+                desligar o _esquentador | fechar as _janelas | trazer _guardanapos | comprar _ovos | buscar o _jornal | pôr a _mesa | arrumar a _despensa | apanhar as _laranjas
+            """),
+            "NOVIDADE" to l("""
+                vai _casar | mudou de _casa | adotou um _gatinho | arranjou _emprego novo | vai ter um _bebé | foi para _Londres | ganhou um _concurso | partiu o _pé
+                cortou o _cabelo | passou no _exame | tirou a _carta | vai fazer uma _viagem | abriu uma _pastelaria | _reformou-se | está a _aprender piano | foi ao _Brasil
+                comprou _carro novo | entrou na _faculdade | mudou de _trabalho | teve _gémeos | pintou a _cozinha | operou o _joelho | ganhou a _corrida | anda a _tocar guitarra
+                fez _anos | vai _emigrar | comprou uma _mota | torceu o _tornozelo | ganhou o _euromilhões | fez uma _tatuagem | aprendeu a _conduzir | vendeu o _apartamento
+            """),
+            "VISTE" to l("""
+                viste | encontraste | arrumaste | devolveste | guardaste | trouxeste | levaste | procuraste
+                arranjaste | emprestaste | limpaste | compraste | recebeste | mandaste | pediste | trocaste
+            """),
+            "CHEGOU" to l("""
+                chegou | voltou | saiu | jantou | acordou | ligou | melhorou | respondeu
+                almoçou | acabou | decidiu | começou | aterrou | estacionou | descansou | adormeceu
+            """),
+            "COISA" to l("""
+                o _carregador | as _chaves | o _guarda-chuva | a _mochila | o _casaco | os _óculos | a _carteira | o _comando
+                o _recibo | o _portátil | a _lanterna | a _tesoura | a _toalha | o _cachecol | as _luvas | o _boné
+                a _camisola | o _relógio | os _auscultadores | a _garrafa térmica | o _tabuleiro | a _manta | o _berbequim | a _escada
+                o _aspirador | a _panela | a _frigideira | o _secador | o _ferro de engomar | o _cabo | o _tripé | a _mala
+                o _álbum | a _agenda | o _estojo | a _régua | o _caderno | o _dicionário | a _caneca | o _termómetro
+                o _cobertor | a _almofada | o _tapete | a _cadeira | a _jarra | o _vaso | a _vassoura | o _balde
+                a _mangueira | o _martelo | a _fita-cola | o _agrafador | a _calculadora | o _rádio | a _coluna | o _cabide
+                o _avental | a _bandeja | o _pente | a _escova | o _cinto | a _gravata | o _lenço | a _pulseira
+            """),
+            "LUGAR" to l("""
+                a _padaria | o _talho | a _peixaria | a _mercearia | o _quiosque | a _oficina | a _estação | a _paragem
+                o _centro comercial | a _biblioteca | a _igreja | a _escola | o _hospital | a _junta | a _câmara | o _parque
+                o _jardim | o _supermercado | a _loja | o _largo | a _lavandaria | a _papelaria | a _livraria | a _esplanada
+                o _metro | o _autocarro | o _comboio | a _marginal | o _miradouro | o _clube | a _universidade | a _rotunda
+            """),
+            "ESTADO_f" to l("""
+                cansada | contente | constipada | ocupada | chateada | nervosa | ansiosa | aflita
+                feliz | triste | atrasada | doente | ótima | melhor | preocupada | entusiasmada
+            """),
+            "ESTADO_m" to l("""
+                cansado | contente | constipado | ocupado | chateado | nervoso | ansioso | aflito
+                feliz | triste | atrasado | doente | ótimo | melhor | preocupado | entusiasmado
+            """),
+            "FIZ" to l("""
+                fiz _marmelada | arrumei a _garagem | lavei a _varanda | fui ao _dentista | pintei o _quarto | acabei o _relatório | limpei o _frigorífico | fiz _bolachas
+                plantei _tomates | vi uma _série | li um _romance | fiz _arrumações | dormi a _sesta | fiz _ginástica | tratei da _horta | andei de _patins
+                fiz uma _limpeza | estudei _inglês | tricotei um _gorro | montei o _armário | reparei a _torneira | mudei os _móveis | liguei aos _avós | escrevi um _postal
+                fiz _compotas | aprendi uma _receita | vi as _notícias | fiz um _puzzle | passeei à _beira-rio | fiz _voluntariado | joguei _xadrez | fui à _missa
+            """),
+            "PRATO" to DISHES,
+            "BEIJOS" to l("_beijinhos | _abraços | _cumprimentos | _saudades | _lembranças | um _beijo | um _abraço | _votos de melhoras"),
+            "DESCULPA" to l("""
+                não tive _tempo | _esqueci-me | estive a _trabalhar | o dia foi uma _loucura | tive _visitas | estive com _febre | fiquei sem _bateria | houve _greve
+                tive _reuniões | _adormeci | estive no _Algarve | tive _exames | faltou-me a _coragem | deu-me _preguiça | tive _obras | estive de _baixa
+            """),
+            "COMENTARIO" to l("""
+                _adorei | _gostei | foi _espetacular | é _impecável | _surpreendeu-me | é _incrível | está _perfeito | é _genial
+                é _fantástico | é _divertido | _recomendo | é _prático | é _útil | foi uma _maravilha | é _top | _curti
+            """),
+            "COMPROMISSO" to l("""
+                uma _reunião | _explicações | uma _consulta | _catequese | um _workshop | _treino | _ensaio | um _casamento
+                um _batizado | _turno | a _mudança | _formação | _fisioterapia | a _vacina | a _inspeção | _escuteiros
+            """),
+            "REACAO" to l("""
+                que _bom | que _pena | que _giro | que _chatice | que _alegria | que _surpresa | que _sorte | que _azar
+                que _orgulho | que _engraçado | que _notícia | que _máximo | que _espetáculo | que _fixe | que _susto | que _inveja
+            """),
+        ),
+        listOf(
+            // Novidades e conversa (não dizem o tipo da mensagem).
+            "{PESSOA} manda {BEIJOS}.",
+            "Vi {PESSOA} {em:LUGAR}.",
+            "{PESSOA} está {ESTADO/g}.",
+            "{PESSOA} anda {ESTADO/g} esta semana.",
+            "Ontem {FIZ} e {FIZ}.",
+            "Finalmente {FIZ} com {PESSOA}!",
+            "{PESSOA} fez {PRATO} ao almoço.",
+            "Lembrei-me de ti {em:LUGAR} com {PESSOA}.",
+            "{PESSOA} perguntou por ti.",
+            "{PESSOA} deixou {COISA} {em:LUGAR}.",
+            "Tenho {COISA} {de:PESSOA}, já devolvo.",
+            "{PESSOA} vem {QUANDO}.",
+            "{PESSOA} está {em:LUGAR} com {PESSOA}.",
+            "Ri-me imenso com {PESSOA} e {PESSOA}.",
+            "Vi {PESSOA} e {PESSOA} {em:LUGAR}.",
+            "{PESSOA} disse que {PESSOA} vem {QUANDO}.",
+            // Perguntas.
+            "Já {VISTE} {COISA}?",
+            "Onde é que {VISTE} {COISA}?",
+            "Sabes se {PESSOA} já {CHEGOU}?",
+            "E {PESSOA}, já {CHEGOU}?",
+            "{PESSOA} já {CHEGOU}?",
+            // Convites.
+            "Bora {CONVITE} {QUANDO}?",
+            "Queres {CONVITE} {QUANDO}?",
+            "Apetece-te {CONVITE} {QUANDO}?",
+            "Combinamos {CONVITE} {QUANDO} com {PESSOA}?",
+            "{PESSOA} quer {CONVITE} {QUANDO}, vens?",
+            // Pedidos.
+            "Podes {PEDIDO} {QUANDO}?",
+            "Consegues {PEDIDO} {QUANDO}?",
+            "Lembras-te de {PEDIDO} {QUANDO}?",
+            "Não te esqueças de {PEDIDO} {QUANDO}!",
+            "{PESSOA} pediu para {PEDIDO} {QUANDO}.",
+            // Notícias.
+            "Sabes que {PESSOA} {NOVIDADE}?",
+            "Adivinha: {PESSOA} {NOVIDADE}!",
+            "Olha, {PESSOA} {NOVIDADE}.",
+            "Ainda não te contei: {PESSOA} {NOVIDADE}.",
+        ),
+        openings = listOf("Olá!", "Olá, tudo bem?", "Boas!", "Então, tudo bem?", "Ei!", "Olá olá!"),
+        closings = listOf("Fica bem.", "Até já.", "Diz qualquer coisa.", "Xau!", "Até mais."),
+        perParagraph = 3,
+        optionalEnds = true,
+        acts = mapOf("VISTE" to "pergunta", "CHEGOU" to "pergunta", "CONVITE" to "convite", "PEDIDO" to "pedido", "NOVIDADE" to "noticia"),
+        answers = mapOf(
+            "pergunta" to listOf("Ainda não, {DESCULPA}.", "Já, {COMENTARIO}!", "Não, {DESCULPA}."),
+            "convite" to listOf(
+                "Bora! Pode ser {QUANDO}.", "Não posso, tenho {COMPROMISSO}. Pode ser {QUANDO}?", "Combinado, {QUANDO} pode ser.",
+                "Desta vez não dá, mas {QUANDO} sim.",
+            ),
+            "pedido" to listOf("Claro, trato disso {QUANDO}.", "Posso, mas só {QUANDO}.", "Não sei se dá, {DESCULPA}."),
+            "noticia" to listOf("A sério? {REACAO}!", "Não acredito! {REACAO}!", "Ah, {REACAO}!"),
+        ),
+    )
+
     /** Todos, pela ordem em que se tenta ler. */
-    val all: List<Prose> get() = listOf(chronicle, trip, football, lyrics, lyrics2)
+    val all: List<Prose> get() = listOf(chronicle, trip, football, lyrics, lyrics2, conversa)
 }

@@ -475,15 +475,18 @@ class MainActivity : Activity(), Ui {
     /** Texto partilhado de outra app (email, mensagens...). */
     private fun handleShare(intent: Intent?) {
         if (intent?.action != Intent.ACTION_SEND) return
-        val text = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim() }.getOrNull()
+        val shared = runCatching { intent.getCharSequenceExtra(Intent.EXTRA_TEXT) }.getOrNull()
         setIntent(Intent(this, MainActivity::class.java))
+        // Limite antes de tudo o resto (auditoria, achado 3): um texto gigante não chega a ser lido.
+        if (shared != null && shared.length > MAX_INPUT_TEXT) return alert("Partilha", TEXT_TOO_BIG)
+        val text = shared?.toString()?.trim()
         if (text.isNullOrEmpty()) return alert("Partilha", "Não recebi texto. Partilha a mensagem ou a chave como texto.")
         route(text, "Partilha")
     }
 
     /** "Colar e detetar": vê o que está na área de transferência e leva-o para o sítio certo. */
     internal fun pasteAndRoute() {
-        val text = pasteText().trim()
+        val text = (pasteTextOrNull() ?: return).trim()
         if (text.isEmpty()) return alert("Colar", "A área de transferência está vazia. Copia primeiro a mensagem ou a chave na outra app.")
         route(text, "Colar")
     }
@@ -1308,9 +1311,17 @@ class MainActivity : Activity(), Ui {
         }
     }
 
-    internal fun pasteText(): String {
+    internal fun pasteText(): String = pasteTextOrNull() ?: ""
+
+    /** O texto da área de transferência; null (e um aviso) se passar do limite ([MAX_INPUT_TEXT]). */
+    internal fun pasteTextOrNull(): String? {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        return cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() ?: ""
+        val t = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this) ?: return ""
+        if (t.length > MAX_INPUT_TEXT) {
+            alert("Colar", TEXT_TOO_BIG)
+            return null
+        }
+        return t.toString()
     }
 
     internal fun clearClipboard() = ClipboardClearReceiver.clear(applicationContext)
@@ -1364,8 +1375,8 @@ class MainActivity : Activity(), Ui {
      * [format]: o id do formato ([Format.id]). [codeFpr]: contacto cujo código secreto fecha a camada
      * de fora (só nos formatos disfarçados); [myFpr]: a tua chave que envia (o código é do par).
      */
-    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null): String =
-        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr) } ?: armored
+    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null, answering: String? = null): String =
+        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering) } ?: armored
 
     /** Combinar (ou mudar) o código secreto com um contacto. */
     internal fun askSecretCode(c: Contact) {
@@ -1488,6 +1499,7 @@ class MainActivity : Activity(), Ui {
         const val FORMAT_FOOTBALL = 6
         const val FORMAT_LYRICS = 7
         const val FORMAT_LYRICS2 = 8
+        const val FORMAT_CHAT = 9
         const val PREF_COMPACT = "compact"
         /** Os formatos oferecidos, pela ordem do menu. */
         val FORMATS = listOf(
@@ -1501,6 +1513,11 @@ class MainActivity : Activity(), Ui {
             Format(FORMAT_CHRONICLE, "Disfarçado: crónica do dia-a-dia", Disguise.Style.Chronicle, "frases",
                 "Parece uma carta com as novidades da semana (\"a tia Rosa foi à praça…\"). Lê-se como texto normal, mas é comprido: " +
                     "uma mensagem curta dá à volta de 150 frases (80 com o modo compacto). Só quem usa o Reczi cypher o consegue abrir."),
+            Format(FORMAT_CHAT, "Disfarçado: conversa", Disguise.Style.Chat, "frases",
+                "Parece uma mensagem comprida a um amigo: novidades, perguntas, convites, pedidos. Acaba sempre numa pergunta, " +
+                    "convite, pedido ou notícia; quando respondes (Desencriptar > Responder), a tua resposta começa por lhe responder " +
+                    "(a um convite, sim ou não; a uma pergunta, uma resposta). Uma mensagem curta dá à volta de 120 frases (55 com o " +
+                    "modo compacto). Quem recebe precisa do Reczi cypher 1.6 ou mais recente."),
             Format(FORMAT_TRIP, "Disfarçado: diário de viagem", Disguise.Style.Trip, "frases",
                 "Parece o diário de uma viagem por Portugal: terras, tascas, monumentos. É o mais comprido dos textos: " +
                     "uma mensagem curta dá à volta de 200 frases (100 com o modo compacto). Só quem usa o Reczi cypher o consegue abrir."),
@@ -1528,6 +1545,14 @@ class MainActivity : Activity(), Ui {
         const val BRAND_RED_LIGHT = 0xFFFF6F60.toInt()
         /** MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED (API 29), também enviado em versões anteriores. */
         const val FLAG_PARTIALLY_OBSCURED = 0x2
+
+        /**
+         * Limite do texto partilhado ou colado: 1 milhão de caracteres. Uma mensagem real tem uns
+         * KB (um disfarce comprido, umas dezenas); acima disto só um ataque (auditoria, achado 3).
+         * O próprio Android já corta perto disto (as partilhas passam pelo Binder, com 1 MB).
+         */
+        const val MAX_INPUT_TEXT = 1 shl 20
+        const val TEXT_TOO_BIG = "O texto é grande de mais (mais de um milhão de caracteres). Uma mensagem ou uma chave nunca é deste tamanho."
     }
 }
 

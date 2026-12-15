@@ -10,6 +10,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.MainActivity.Companion.FORMATS
+import app.reczi.pgp.MainActivity.Companion.FORMAT_CHAT
 import app.reczi.pgp.MainActivity.Companion.FORMAT_PGP
 import app.reczi.pgp.MainActivity.Companion.KIND_FILE_ENC
 import app.reczi.pgp.MainActivity.Companion.PREF_COMPACT
@@ -26,6 +27,11 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     private val boxes = mutableListOf<Pair<CheckBox, String>>()
     /** Destinatários a deixar escolhidos na próxima vez que o ecrã for mostrado (botão "Responder"). */
     private var preselect: Set<String>? = null
+    /**
+     * Resposta a uma conversa: o contacto e o tipo da mensagem dele ("pergunta", "convite"...). Na
+     * conversa, a primeira frase da resposta responde-lhe; só para esse contacto.
+     */
+    private var answering: Pair<String, String>? = null
     private val myKeySpinner = Spinner(a)
     private var myFprs = listOf<String>()
     private val ownWarning = label("").apply { visibility = View.GONE }
@@ -57,7 +63,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "• Assinar: prova que foste tu a escrever; pede a tua palavra-passe.\n" +
             "• Formato: \"PGP normal\" abre em qualquer programa mas vê-se que é PGP; os \"Disfarçados\" não parecem PGP e só abrem no Reczi cypher. " +
             "Por baixo são todos iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token), poema, crónica (as novidades da semana), " +
-            "diário de viagem, relato de futebol ou letra de rap (a 2 é mais variada). Os textos corridos lêem-se como texto normal, mas são compridos: " +
+            "conversa (uma mensagem comprida a um amigo; ao responder, a resposta segue o fio), diário de viagem, relato de futebol ou letra de rap " +
+            "(a 2 é mais variada). Os textos corridos lêem-se como texto normal, mas são compridos: " +
             "depois de encriptar vês quantas frases ficou. Quem recebe não escolhe nada: a app reconhece o formato.\n" +
             "• Modo compacto: a mensagem fica com cerca de metade do tamanho, o que encurta muito o poema. Em troca não leva a tua assinatura " +
             "(o destinatário não confirma que é tua) e não fica encriptada para ti (não a consegues reler depois).\n" +
@@ -144,14 +151,21 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         compact.isChecked = false
         sign.isEnabled = true
         preselect = null
+        answering = null
     }
 
-    /** Prepara uma resposta: fica escolhido só este destinatário. */
-    fun replyTo(fingerprint: String) {
+    /**
+     * Prepara uma resposta: fica escolhido só este destinatário. [act]: o tipo da mensagem recebida,
+     * se veio disfarçada de conversa.
+     */
+    fun replyTo(fingerprint: String, act: String? = null) {
+        answering = act?.let { fingerprint to it }
         restoreChoices()
         // O formato e a opção do código secreto usados da última vez com este contacto.
         val p = a.vaultPrefs()
         p[VP_CONTACT_FORMAT + fingerprint]?.toIntOrNull()?.let { format.setSelection(formatPosition(it)) }
+        // A uma conversa responde-se em conversa: é aí que a primeira frase lhe responde.
+        if (act != null) format.setSelection(formatPosition(FORMAT_CHAT))
         useCode.isChecked = p[VP_CONTACT_CODE + fingerprint] == "1"
         preselect = setOf(fingerprint)
         draft.setText("")
@@ -226,6 +240,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         }
         // Com um só contacto (além de ti), lembra o formato e o código para a próxima conversa com ele.
         val mine = a.snap.myKeys.map { it.info.fingerprint }.toSet()
+        val answer = answering?.takeIf { (fpr, _) -> fmt.style == Disguise.Style.Chat && to.filterNot { it in mine }.singleOrNull() == fpr }?.second
         to.filterNot { it in mine }.singleOrNull()?.let { other ->
             a.setVaultPrefs(listOf(VP_CONTACT_FORMAT + other to fmt.id.toString(), VP_CONTACT_CODE + other to if (useCode.isChecked) "1" else null))
         }
@@ -234,7 +249,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                 // Nos disfarces a mensagem não diz para que chaves é: quem tirar a camada de fora não
                 // fica a saber quem fala com quem.
                 val hide = fmt.style != null
-                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me) } finally { chars?.fill('\u0000') }
+                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, answer) } finally { chars?.fill('\u0000') }
             }) { out ->
                 showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out)
                 outNote.text = sizeNote(out, fmt, small)

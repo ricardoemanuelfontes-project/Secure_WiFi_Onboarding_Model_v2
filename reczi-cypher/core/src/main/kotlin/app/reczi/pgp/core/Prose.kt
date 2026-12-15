@@ -32,6 +32,12 @@ import kotlin.random.asKotlinRandom
  * comprimento certo é o que tem a etiqueta do [Disguise] válida, por isso [read] devolve as
  * poucas hipóteses de comprimento possíveis.
  *
+ * Conversa (1.6): com [acts], certas listas marcam o tipo da frase (pergunta, convite, pedido,
+ * notícia). A última frase do texto é sempre de um desses tipos, e [lastAct] diz qual foi. Ao
+ * responder, a primeira frase vem de [answers] para esse tipo (a um convite responde-se sim ou não,
+ * a uma pergunta com uma resposta). Nada disto muda a leitura: as palavras-chave leem-se na mesma,
+ * seja qual for o molde.
+ *
  * As listas, a sua ordem e os moldes (só as palavras de ligação) são o formato: NUNCA alterar nem
  * reordenar as listas, nem acrescentar palavras de ligação que sejam chaves, ou as mensagens
  * antigas deixam de abrir. Os testes fixam-nas com um resumo SHA-256.
@@ -49,16 +55,23 @@ internal class Prose(
     private val lines: Boolean = false,
     /** true: às vezes não há abertura ou fecho (não levam dados; assim também não são uma marca). */
     private val optionalEnds: Boolean = false,
+    /** Conversa: lista que marca o tipo de frase -> esse tipo ("pergunta", "convite"...). */
+    private val acts: Map<String, String> = emptyMap(),
+    /** Conversa: para cada tipo, os moldes da primeira frase de uma resposta a ele. */
+    answers: Map<String, List<String>> = emptyMap(),
 ) {
     private class Item(val text: String, val key: String, val gender: Char?)
     private class Slot(val list: String, val prep: String?, val gendered: Boolean, val rhyme: Int)
-    private class Entry(val bits: Int, val value: Int, val family: Int)
+    private class Entry(val bits: Int, val value: Int, val family: Int, val list: String)
 
     private val lists: Map<String, List<Item>> = lists.mapValues { (name, raw) -> raw.map { item(it, name) } }
     private val rhymes: List<List<Item>> = rhymes.map { fam -> fam.map { item(it, "") } }
 
     /** Cada molde: texto fixo e espaços, alternados. */
     private val templates: List<List<Any>> = templates.map(::parse)
+
+    /** Os moldes das respostas, por tipo (ver [acts]). */
+    private val answerTemplates: Map<String, List<List<Any>>> = answers.mapValues { (_, v) -> v.map(::parse) }
 
     /** Palavra-chave -> o que vale. */
     private val index = HashMap<String, Entry>()
@@ -69,27 +82,34 @@ internal class Prose(
     /** Bits que o molde mais comprido leva; diz quantos bytes de enchimento pode haver no fim. */
     private val maxTemplateBits: Int
 
+    /** Os moldes que dizem o tipo da frase (ver [acts]): o texto acaba sempre num deles. */
+    private val endings: List<Int>
+    private val maxEnding: Int
+
     /**
      * Resumo SHA-256 de tudo o que define o formato (listas, rimas, moldes, aberturas e fechos),
      * para os testes o fixarem: mudar uma palavra de ligação também pode impedir textos antigos de abrir.
      */
     val digest: String = java.security.MessageDigest.getInstance("SHA-256").digest(
         (lists.toSortedMap().map { (k, v) -> "$k=" + v.joinToString("|") } + rhymes.map { it.joinToString("|") } +
-            templates + openings + closings).joinToString("\n").toByteArray(Charsets.UTF_8),
+            templates + openings + closings +
+            // Só nos formatos com tipos de frase (os de antes ficam com o resumo que tinham).
+            acts.toSortedMap().map { (k, v) -> "$k>$v" } + answers.toSortedMap().flatMap { (k, v) -> v.map { "$k:$it" } })
+            .joinToString("\n").toByteArray(Charsets.UTF_8),
     ).joinToString("") { "%02x".format(it) }
 
     init {
         for ((name, items) in this.lists) {
             val bits = bitsFor(items.size, name)
-            for ((v, it) in items.withIndex()) put(it.key, Entry(bits, v, -1), name)
+            for ((v, it) in items.withIndex()) put(it.key, Entry(bits, v, -1, name), name)
         }
         if (this.rhymes.isNotEmpty()) {
             require(this.rhymes.size == 16 && this.rhymes.all { it.size == 16 }) { "$name: as rimas são 16 famílias de 16" }
-            for ((f, fam) in this.rhymes.withIndex()) for ((w, it) in fam.withIndex()) put(it.key, Entry(8, f * 16 + w, f), "rima")
+            for ((f, fam) in this.rhymes.withIndex()) for ((w, it) in fam.withIndex()) put(it.key, Entry(8, f * 16 + w, f, "rima"), "rima")
         }
         val g = HashSet<String>()
         // Sem expressões regulares com chavetas: o Android (ICU) rejeita "}" sem escape, o Java não.
-        this.templates.forEach { t -> t.forEach { p -> if (p is String) g += words(p) } }
+        (this.templates + answerTemplates.values.flatten()).forEach { t -> t.forEach { p -> if (p is String) g += words(p) } }
         (openings + closings).forEach { g += words(it) }
         (this.lists.values.flatten() + this.rhymes.flatten()).forEach { g += glueOf(it) }
         CONTRACTIONS.values.forEach { m -> m.values.forEach { g += words(it) } }
@@ -98,7 +118,9 @@ internal class Prose(
         val clash = g.filter { it in index }
         require(clash.isEmpty()) { "$name: palavras que são chave e ligação ao mesmo tempo: $clash" }
         glue = g
-        for ((i, t) in this.templates.withIndex()) {
+        require(acts.keys.all { it in this.lists }) { "$name: lista de tipo em falta" }
+        require(answers.keys.all { it in acts.values }) { "$name: resposta a um tipo que não existe" }
+        for ((i, t) in (this.templates + answerTemplates.values.flatten()).withIndex()) {
             var open = false
             for (s in t.filterIsInstance<Slot>()) {
                 require(s.gendered || s.rhyme > 0 || s.list in this.lists) { "$name: lista ${s.list} em falta (molde $i)" }
@@ -109,8 +131,13 @@ internal class Prose(
             }
             require(!open) { "$name: R1 sem R2 (molde $i)" }
         }
-        maxTemplateBits = this.templates.maxOf { t -> t.filterIsInstance<Slot>().sumOf { bitsOf(it) } }
+        maxTemplateBits = (this.templates + answerTemplates.values.flatten()).maxOf(::capacity)
+        endings = this.templates.indices.filter { t -> this.templates[t].any { it is Slot && it.list in acts } }
+        maxEnding = endings.maxOfOrNull { capacity(this.templates[it]) } ?: 0
     }
+
+
+    private fun capacity(t: List<Any>): Int = t.filterIsInstance<Slot>().sumOf { bitsOf(it) }
 
     private fun put(key: String, e: Entry, list: String) {
         val old = index[key]
@@ -186,18 +213,23 @@ internal class Prose(
 
     // ---------------------------------------------------------------------------------- escrever
 
-    fun write(raw: ByteArray, random: Random = SECURE): String {
+    /**
+     * [answering]: o tipo da mensagem a que se responde (ver [lastAct]); a primeira frase responde-lhe
+     * e não há cumprimento no início.
+     */
+    fun write(raw: ByteArray, random: Random = SECURE, answering: String? = null): String {
         val bits = Bits(raw)
         val pieces = ArrayList<String>()
         var last = -1
+        val first = answering?.let { answerTemplates[it] }
+        if (first != null) pieces += render(first[random.nextInt(first.size)], bits, random)
         while (bits.left > 0) {
-            var t = random.nextInt(templates.size)
-            if (t == last && templates.size > 1) t = (t + 1) % templates.size
+            val t = next(bits.left, last, random)
             last = t
             pieces += render(templates[t], bits, random)
         }
         val out = StringBuilder()
-        if (openings.isNotEmpty()) pick(openings, random)?.let { out.append(it).append("\n\n") }
+        if (openings.isNotEmpty() && first == null) pick(openings, random)?.let { out.append(it).append("\n\n") }
         var inPar = 0
         var target = paragraphSize(random)
         for ((i, p) in pieces.withIndex()) {
@@ -214,6 +246,38 @@ internal class Prose(
         }
         if (closings.isNotEmpty()) pick(closings, random)?.let { out.append("\n\n").append(it) }
         return out.toString()
+    }
+
+    /**
+     * O molde seguinte, ao acaso. Com tipos de frase ([acts]): enquanto faltam mais bits do que cabem
+     * num molde de tipo, só moldes que não acabam os dados (e só um em cada quatro de tipo); depois,
+     * só um molde de tipo onde caibam todos. Assim o texto acaba sempre numa pergunta, convite,
+     * pedido ou notícia.
+     */
+    private fun next(left: Int, last: Int, random: Random): Int {
+        if (endings.isEmpty()) {
+            var t = random.nextInt(templates.size)
+            if (t == last && templates.size > 1) t = (t + 1) % templates.size
+            return t
+        }
+        // No meio, as frases de tipo são uma em cada quatro (numa mensagem a sério há mais novidades
+        // do que perguntas); no fim, só elas.
+        val middle = if (random.nextInt(4) == 0) endings else templates.indices.filter { it !in endings }
+        val pool = if (left <= maxEnding) endings.filter { capacity(templates[it]) >= left }
+        else middle.filter { capacity(templates[it]) < left }.ifEmpty { templates.indices.filter { capacity(templates[it]) < left } }
+        val choices = if (pool.size > 1) pool.filter { it != last } else pool
+        return choices[random.nextInt(choices.size)]
+    }
+
+    /**
+     * O tipo da última frase de tipo do texto ("pergunta", "convite", "pedido", "notícia"), para a
+     * resposta lhe responder; null se o texto não for deste formato ou não tiver nenhuma.
+     */
+    fun lastAct(text: String): String? {
+        if (acts.isEmpty() || read(text) == null) return null
+        var act: String? = null
+        for (t in words(text)) index[t]?.let { e -> acts[e.list]?.let { act = it } }
+        return act
     }
 
     /** Uma abertura ou um fecho; com [optionalEnds], às vezes nenhum (uma vez em cada [ends] + 1). */

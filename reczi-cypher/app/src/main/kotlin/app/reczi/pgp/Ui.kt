@@ -34,6 +34,12 @@ interface Ui {
         val d = create()
         protectWindow(d.window)
         d.show()
+        // Contra toques por cima também no Android 8 a 11, onde as sobreposições não se escondem
+        // (auditoria, achado 6): nas escolhas (lista ou "sim/não") ignora toques com outra app por
+        // cima. Os avisos só com "OK" ficam livres, para nunca prenderem ninguém.
+        val choice = d.getButton(AlertDialog.BUTTON_NEGATIVE)?.visibility == View.VISIBLE
+        if (choice) d.getButton(AlertDialog.BUTTON_POSITIVE)?.let { guard(it) }
+        d.listView?.let { guard(it) }
         return d
     }
 

@@ -25,7 +25,7 @@ import javax.crypto.spec.SecretKeySpec
  * Há várias formas de escrever o resultado, todas com os mesmos bytes por baixo (a escolha só
  * muda a aparência): "código" (Base64 URL-safe, curto), "palavras" (uma palavra por byte; já não
  * se oferece, mas continua a abrir), "poema" (ver [Poem]) e os textos corridos de [Books]
- * (crónica, diário de viagem, relato de futebol, letra de rap e letra 2).
+ * (crónica, diário de viagem, relato de futebol, letra de rap, letra 2 e, desde a 1.6, conversa).
  *
  * CÓDIGO SECRETO (opcional, por contacto): em vez da chave fixa, a camada de fora usa uma chave
  * derivada de uma frase combinada entre duas pessoas ([deriveSecret]; desde a 1.4.6 com as
@@ -153,7 +153,7 @@ object Disguise {
      * Como o texto disfarçado é escrito. Words já não se oferece (parece uma lista ao acaso) mas
      * continua a abrir. Não mudar a ordem: a app guarda a escolha pelo nome.
      */
-    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2 }
+    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat }
 
     private fun book(style: Style): Prose? = when (style) {
         Style.Chronicle -> Books.chronicle
@@ -161,15 +161,23 @@ object Disguise {
         Style.Football -> Books.football
         Style.Lyrics -> Books.lyrics
         Style.Lyrics2 -> Books.lyrics2
+        Style.Chat -> Books.conversa
         else -> null
     }
+
+    /**
+     * Na conversa ([Style.Chat]): o tipo da última frase do texto recebido ("pergunta", "convite",
+     * "pedido" ou "noticia"), para a resposta lhe responder; null nos outros estilos.
+     */
+    fun lastAct(text: String): String? = runCatching { Books.conversa.lastAct(text) }.getOrNull()
 
     /** Disfarça bytes PGP binários (mensagem ou chave pública). */
     fun hide(pgp: ByteArray, words: Boolean = false, secret: ByteArray? = null): String =
         hide(pgp, if (words) Style.Words else Style.Code, secret)
 
-    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null): String =
-        write(seal(pgp, secret?.let(::keysOf) ?: fixed, ByteArray(NONCE_V4).also { random.nextBytes(it) }), style)
+    /** [answering]: na conversa, o tipo da mensagem a que se responde (ver [lastAct]). */
+    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null, answering: String? = null): String =
+        write(seal(pgp, secret?.let(::keysOf) ?: fixed, ByteArray(NONCE_V4).also { random.nextBytes(it) }), style, answering)
 
     /** Os bytes do disfarce com um nonce dado (os testes fixam assim o formato). */
     internal fun sealForTest(pgp: ByteArray, secret: ByteArray?, nonce: ByteArray): ByteArray = seal(pgp, secret?.let(::keysOf) ?: fixed, nonce)
@@ -184,12 +192,12 @@ object Disguise {
     /** A Quinas pede 16 bytes de nonce: o de 12 (1.6) leva 4 zeros no fim. */
     private fun quinasNonce(nonce: ByteArray) = nonce.copyOf(NONCE)
 
-    private fun write(raw: ByteArray, style: Style): String {
+    private fun write(raw: ByteArray, style: Style, answering: String?): String {
         return when (style) {
             Style.Words -> raw.joinToString(" ") { WORDS[it.toInt() and 0xff] }
             Style.Poem -> Poem.write(raw)
             Style.Code -> Base64.getUrlEncoder().withoutPadding().encodeToString(raw)
-            else -> book(style)!!.write(raw)
+            else -> book(style)!!.write(raw, answering = answering)
         }
     }
 
