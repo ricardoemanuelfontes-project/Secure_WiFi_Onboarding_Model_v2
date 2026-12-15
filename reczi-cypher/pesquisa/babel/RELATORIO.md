@@ -90,3 +90,34 @@ do selo era também um selo válido, e só o 1.º glifo protegia de facto.
 
 Porquê o resíduo: o "fecho" que separa os dados do selo só mexia no acumulador `a`, e as voltas da
 torre não usam o `a`. As torres do emissor e do recetor ficavam quase alinhadas.
+
+### v4: o glifo mexe nas voltas, o fecho mexe em tudo (`babel4.py`)
+
+- O glifo escrito entra também no ponteiro `k`, que as voltas da torre usam.
+- O fecho mexe em `a`, `k`, `j` e `z`, e só acontece no fim dos dados.
+
+| Ataque | Resultado | |
+|---|---|---|
+| Falsificar o selo (as 9 formas: cortar, acrescentar, trocar vizinhos, trocar um glifo, tirar do meio, colar, juntar, ao acaso, selo de outra mensagem) | todas ao nível do acaso | **corrigido** |
+| Pares, repetições e diferenças (16 e 32 glifos, 64 milhões) | pior z = 2,3, também com o gerador de acaso partido | passa |
+| Gerador de acaso partido, texto constante, só 8 glifos | pares z = +72,9 | só na versão de 8 glifos |
+| Desvio por posição (1 milhão de chaves, 16 e 64 glifos) | pior z = 2,0 | passa |
+| Mesma chave, índice de coincidência (3000 mensagens) | 0,98 a 1,04 | passa |
+| Texto conhecido: recuperar a torre, 8 glifos | 23 mil nós sem semente; cerca de 110 mil com a semente de 4 | cai, só na versão pequena |
+| Texto conhecido: recuperar a torre, 16 glifos | desisti duas vezes aos 60 milhões de nós | não caiu |
+
+O desvio da versão de 8 glifos vem de o estado ser minúsculo (8 posições, 3 ponteiros): com o
+gerador de acaso partido e texto constante, a torre volta a estados já vistos. A partir de 16 glifos
+desaparece. A cifra real tem 2048.
+
+## 4. O que fica
+
+- A v4 é a primeira versão em que nenhum dos ataques deste relatório passa na versão real.
+- O ataque que mais rendeu foi o de **texto conhecido**: com 8 glifos cai em segundos, e com 16
+  não caiu. Entre uma coisa e a outra, o esforço cresceu mais de mil vezes. A versão real (2048)
+  está muito longe disto, mas isto não é uma prova de segurança: é só o que estes ataques mediram.
+- Continua no grupo das cifras como o RC4: estado secreto que se vai baralhando. Os desvios
+  conhecidos do RC4 precisaram de milhares de milhões de amostras para aparecer, e estes testes
+  usaram dezenas de milhões. Ataques com mais amostras podem encontrar o que estes não viram.
+- A comparação com outras quatro cifras inventadas está em `../cifras/` (aqui com o nome
+  Peregrinação).
