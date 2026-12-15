@@ -29,6 +29,16 @@ def E_charola(key, rounds):
     return f
 
 
+def E_quinas(key, rounds, consts=True):
+    import quinas
+    q = quinas.Quinas(key, rounds, consts)
+
+    def f(x):  # x: (T, 16) uint8 = nonce; saída: o 1.º bloco do fluxo (32 bytes)
+        n = np.ascontiguousarray(x).view(">u4").astype(np.uint32).T.copy()
+        return np.ascontiguousarray(q.keystream_first(n).T).astype(">u4").view(np.uint8)
+    return f
+
+
 def E_tord(key, rounds):
     c = tordesilhas.Tordesilhas(key, rounds)
 
@@ -45,7 +55,7 @@ def E_azul(key, rounds):
 
 
 CIFRAS = {"Charola": (E_charola, charola.ROUNDS), "Tordesilhas": (E_tord, tordesilhas.ROUNDS),
-          "Azulejo": (E_azul, azulejo.ROUNDS)}
+          "Azulejo": (E_azul, azulejo.ROUNDS), "Quinas": (E_quinas, 21)}
 BITS_ENTRADA = [0, 7, 8, 15, 31, 32, 45, 63, 64, 77, 95, 96, 100, 111, 120, 127]
 
 

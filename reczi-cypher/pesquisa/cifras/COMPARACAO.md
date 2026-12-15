@@ -93,7 +93,7 @@ O que eu diria, com honestidade:
 
 1. **Nenhuma destas deve substituir o ChaCha20 ou o PGP.** Foram atacadas por uma pessoa (um
    modelo) durante horas; as cifras a sério são atacadas por centenas de pessoas durante anos.
-2. **Se uma delas for para a app, como camada a mais por fora do ChaCha20, seria a Charola**, com
+2. **Das cinco, para a app, seria a Charola** (e melhor ainda a Quinas, a convergente: secção 6), com
    uma correção: as rodas deixam de ser secretas e passam a ser fixas, escolhidas pela melhor
    difusão. O ataque do Sigilo mostrou que o segredo das rodas não dá força nenhuma e cria chaves
    fracas (com 3 voltas; com 4 já nenhuma combinação é fraca, mas o segredo também não ajuda). É a única que corre em tempo constante sem esforço (não tem tabelas) e já vem
@@ -107,7 +107,11 @@ O que eu diria, com honestidade:
    escritas). É também a menos compreendida: pertence à família do RC4, onde os defeitos só
    aparecem com milhares de milhões de amostras.
 
-## 6. Erros meus apanhados pelo caminho
+## 6. A convergente
+
+Com estes resultados, juntei o melhor das cinco numa só, a **Quinas**: ver `QUINAS.md`.
+
+## 7. Erros meus apanhados pelo caminho
 
 Fica aqui de propósito: um teste errado é tão perigoso como uma cifra errada.
 
@@ -126,7 +130,7 @@ Fica aqui de propósito: um teste errado é tão perigoso como uma cifra errada.
 A lição é a mesma das quatro vezes: antes de acreditar num resultado, medir quanto dá o puro
 acaso no mesmo teste, e confirmar que o teste mexeu mesmo naquilo que diz mexer.
 
-## 7. Como repetir
+## 8. Como repetir
 
 ```
 cd pesquisa/cifras
@@ -137,4 +141,5 @@ python3 rt_especificos.py                  # ataques próprios de cada cifra
 python3 rt_chaves.py Charola 3 4           # chaves fracas
 python3 rt_sigilo.py; python3 rt_sigilo4.py  # ataque do Sigilo
 python3 rt_bazeries.py 8 12 16 24 32       # ataque de Bazeries
+python3 rt_quinas.py; python3 rt_voltas.py Quinas   # a convergente
 ```
