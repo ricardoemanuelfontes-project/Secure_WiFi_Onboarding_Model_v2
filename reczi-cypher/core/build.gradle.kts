@@ -26,10 +26,17 @@ providers.gradleProperty("bc").orNull?.let { v ->
 // Os testes da auditoria (AuditoriaTest) demoram minutos: só correm com -Pauditoria=1.
 tasks.test {
     providers.gradleProperty("auditoria").orNull?.let { systemProperty("auditoria", it) }
+    // Estudos de tamanho (TamanhoTest): só com -Ptamanho=1.
+    providers.gradleProperty("tamanho").orNull?.let { systemProperty("tamanho", it) }
 }
 
 dependencies {
     api("org.pgpainless:pgpainless-core:1.7.8")
+    // BouncyCastle 1.87 por cima do 1.82 que a PGPainless 1.7.8 pede: corrige os CVEs de 2026
+    // (auditoria, achado 5). A suíte toda passa com ele; GnuPgInteropTest confirma a compatibilidade.
+    api("org.bouncycastle:bcpg-jdk18on:1.87")
+    api("org.bouncycastle:bcprov-jdk18on:1.87")
+    api("org.bouncycastle:bcutil-jdk18on:1.87")
     // Códigos QR (gerar e ler): Java puro, sem Android nem rede.
     api("com.google.zxing:core:3.5.3")
     testImplementation(kotlin("test"))

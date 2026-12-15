@@ -217,21 +217,27 @@ object Pgp {
         val compact = typed.filter { it.isLetterOrDigit() }
         val variants = listOf(typed, typed.trim(), compact.chunked(4).joinToString("-"), compact, compact.uppercase().chunked(4).joinToString("-"))
             .filter { it.isNotEmpty() }.distinct()
+        // Só se abre o que é de facto uma mensagem cifrada com palavra-passe. Sem isto, a biblioteca
+        // devolvia tal como vinha o que não reconhece (p. ex. o formato AEAD novo, ou um texto
+        // qualquer), e "abria" com qualquer palavra-passe (auditoria, achado 1).
+        if (!isPasswordEncrypted(data)) throw PgpError(NOT_A_BACKUP)
         for (v in variants) {
             val pp = Passphrase(v.toCharArray())
             try {
                 val out = ByteArrayOutputStream()
-                PGPainless.decryptAndOrVerify().onInputStream(data.inputStream())
+                val stream = PGPainless.decryptAndOrVerify().onInputStream(data.inputStream())
                     .withOptions(ConsumerOptions.get().addMessagePassphrase(pp))
-                    .use { input ->
-                        val buf = ByteArray(8192)
-                        while (true) {
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            out.write(buf, 0, n)
-                            if (out.size() > limit) throw PgpError("O conteúdo deste backup é demasiado grande.")
-                        }
+                stream.use { input ->
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        if (out.size() > limit) throw PgpError("O conteúdo deste backup é demasiado grande.")
                     }
+                }
+                // Ou decifra com a palavra-passe, ou recusa: nunca devolve os bytes como vieram.
+                if (!stream.metadata.isEncrypted) throw PgpError(NOT_A_BACKUP)
                 return out.toByteArray()
             } catch (e: PgpError) {
                 throw e
@@ -247,6 +253,8 @@ object Pgp {
         }
         throw WrongPassphraseError()
     }
+
+    private const val NOT_A_BACKUP = "Isto não é um backup cifrado com palavra-passe que eu saiba abrir."
 
     /** O que um ficheiro escolhido para importar parece ser (para o levar ao sítio certo). */
     enum class ImportKind { FullBackup, PasswordBackup, PrivateKeys, PublicKeys, Unknown }
@@ -440,8 +448,19 @@ object Pgp {
      * instruções), devolve só os blocos das chaves; caso contrário devolve [text] tal como veio.
      */
     fun extractPublicKeys(text: String): String {
-        val blocks = Regex("-----BEGIN PGP PUBLIC KEY BLOCK-----.*?-----END PGP PUBLIC KEY BLOCK-----", RegexOption.DOT_MATCHES_ALL)
-            .findAll(text).map { it.value }.toList()
+        // Procura linear: o regex "BEGIN.*?END" era quadrático com muitos BEGIN sem END (um texto
+        // partilhado de 578 KB demorava 29 s; auditoria, achado 2). Mesmo resultado: de cada BEGIN
+        // até ao primeiro END a seguir.
+        val begin = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
+        val end = "-----END PGP PUBLIC KEY BLOCK-----"
+        val blocks = ArrayList<String>()
+        var i = text.indexOf(begin)
+        while (i >= 0) {
+            val e = text.indexOf(end, i + begin.length)
+            if (e < 0) break
+            blocks += text.substring(i, e + end.length)
+            i = text.indexOf(begin, e + end.length)
+        }
         return if (blocks.isEmpty()) text else blocks.joinToString("\n")
     }
 
@@ -478,10 +497,23 @@ object Pgp {
     }
 
     /** Ids (64 bits) das chaves para as quais a mensagem foi encriptada (0 = destinatário oculto). */
-    fun recipientKeyIds(message: String): List<Long> = try {
-        MessageInspector.determineEncryptionInfoForMessage(message).keyIds
-    } catch (e: Exception) {
-        throw PgpError("Não reconheço isto como uma mensagem PGP.", e)
+    fun recipientKeyIds(message: String): List<Long> = keyIdsOf(
+        try {
+            MessageInspector.determineEncryptionInfoForMessage(message)
+        } catch (e: Exception) {
+            throw PgpError("Não reconheço isto como uma mensagem PGP.", e)
+        },
+    )
+
+    /**
+     * Os ids dos destinatários; sem nenhum, diz porquê em vez de "palavra-passe errada" ou "não é
+     * para ti" (auditoria, achado 4): a mensagem só está assinada, ou foi cifrada só com palavra-passe.
+     */
+    private fun keyIdsOf(info: MessageInspector.EncryptionInfo): List<Long> {
+        if (info.keyIds.isNotEmpty()) return info.keyIds
+        if (!info.isEncrypted) throw PgpError("Esta mensagem não está encriptada (só assinada?): não há nada para desencriptar.")
+        if (info.isPassphraseEncrypted) throw PgpError("Esta mensagem foi encriptada só com uma palavra-passe, não para uma chave. Se for um backup, importa-o em ☰ > As minhas chaves.")
+        return info.keyIds
     }
 
     fun keyIds(key: PGPKeyRing): Set<Long> = key.publicKeys.asSequence().map { it.keyID }.toSet()
@@ -655,11 +687,13 @@ object Pgp {
     ): Decrypted = consume(open, output, limit, myKeys, passphrase, verificationCerts, null)
 
     /** Ids das chaves para as quais um ficheiro encriptado foi feito (0 = destinatário oculto). */
-    fun recipientKeyIds(input: InputStream): List<Long> = try {
-        MessageInspector.determineEncryptionInfoForMessage(input).keyIds
-    } catch (e: Exception) {
-        throw PgpError("Não reconheço isto como um ficheiro encriptado com PGP.", e)
-    }
+    fun recipientKeyIds(input: InputStream): List<Long> = keyIdsOf(
+        try {
+            MessageInspector.determineEncryptionInfoForMessage(input)
+        } catch (e: Exception) {
+            throw PgpError("Não reconheço isto como um ficheiro encriptado com PGP.", e)
+        },
+    )
 
     private fun copyLimited(input: InputStream, out: OutputStream, limit: Long) {
         val buf = ByteArray(64 * 1024)
