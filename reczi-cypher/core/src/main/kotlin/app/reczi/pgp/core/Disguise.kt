@@ -13,8 +13,8 @@ import javax.crypto.spec.SecretKeySpec
  *
  * Uma mensagem ou chave PGP normal é reconhecível à primeira vista ("-----BEGIN PGP MESSAGE-----")
  * e, mesmo sem esse cabeçalho, os pacotes binários têm uma estrutura conhecida (e mostram os ids
- * das chaves dos destinatários). Aqui, os bytes PGP são misturados com AES-256-CTR e um valor
- * aleatório novo de cada vez, e o resultado é escrito em Base64 URL-safe numa só linha, sem
+ * das chaves dos destinatários). Aqui, os bytes PGP são misturados com ChaCha20 (AES-256-CTR até à
+ * 1.5) e um valor aleatório novo de cada vez, e o resultado é escrito em Base64 URL-safe numa só linha, sem
  * cabeçalhos. O texto final parece uma sequência aleatória, como um token ou um código.
  *
  * IMPORTANTE: isto é camuflagem, NÃO é uma camada extra de segurança. A chave do disfarce é fixa e
@@ -41,22 +41,40 @@ import javax.crypto.spec.SecretKeySpec
  * lhe tocar, e se ela tiver uma falha o ChaCha20 e o PGP continuam lá. As mensagens da 1.4 (só
  * ChaCha20) continuam a abrir.
  *
- * Formato dos bytes: nonce(16) || cifra(nonce, pgp) || etiqueta(4), em que a cifra é AES-256-CTR
- * (chave fixa, ou código secreto antigo), ChaCha20 (código secreto, 1.4 a 1.4.6) ou ChaCha20 por
- * cima de Quinas (código secreto, 1.5; a Quinas acrescenta 8 bytes). A chave da etiqueta é diferente
- * em cada versão, e é por ela que se sabe qual abre a mensagem.
+ * MOLDURA (1.6): antes de tudo, os bytes do PGP que são sempre iguais saem ([Moldura]) e o nonce
+ * passa de 16 para 12 bytes. Uma mensagem normal fica 38 bytes mais curta, uma compacta 22. Ao abrir,
+ * a [Moldura] repõe a mensagem PGP byte a byte.
+ *
+ * Formato dos bytes: nonce || cifra(nonce, pgp) || etiqueta(4), em que a cifra é AES-256-CTR
+ * (chave fixa até à 1.5, ou código secreto antigo), ChaCha20 (código secreto, 1.4 a 1.4.6), ChaCha20
+ * por cima de Quinas (código secreto, 1.5; a Quinas acrescenta 8 bytes) ou, desde a 1.6, ChaCha20
+ * (chave fixa) e ChaCha20 por cima de Quinas (código secreto), sobre a [Moldura] e com nonce de 12
+ * bytes (até à 1.5: 16). A chave da etiqueta é diferente em cada versão, e é por ela que se sabe
+ * qual abre a mensagem.
  * A etiqueta (HMAC-SHA256 truncado) serve para reconhecer de forma fiável um texto disfarçado,
  * saber que chave e que cifra o abrem, e detetar erros de cópia; a integridade real vem do OpenPGP.
  */
 object Disguise {
     private const val NONCE = 16
+    /** O nonce desde a 1.6: 12 bytes chegam (só se repetiria ao fim de muitos biliões de mensagens). */
+    private const val NONCE_V4 = 12
     private const val TAG = 4
 
-    /** [quinas]: chave da Quinas, a 1.ª camada por dentro do ChaCha20 (desde a 1.5), ou null. */
-    private class Keys(val enc: ByteArray, val mac: ByteArray, val chacha: Boolean = false, val quinas: ByteArray? = null)
+    /**
+     * [quinas]: chave da Quinas, a 1.ª camada por dentro do ChaCha20 (desde a 1.5), ou null.
+     * [frame]: o PGP vai pela [Moldura] e o nonce tem [NONCE_V4] bytes (desde a 1.6).
+     */
+    private class Keys(
+        val enc: ByteArray, val mac: ByteArray, val chacha: Boolean = false, val quinas: ByteArray? = null, val frame: Boolean = false,
+    ) {
+        val nonce get() = if (frame) NONCE_V4 else NONCE
+    }
 
-    /** Chave fixa da app (camuflagem). */
-    private val fixed = Keys(derive("enc"), derive("mac"))
+    /** Chave fixa da app (camuflagem), desde a 1.6: ChaCha20 sobre a [Moldura]. */
+    private val fixed = Keys(derive("enc v4 chacha20"), derive("mac v4 moldura"), chacha = true, frame = true)
+
+    /** A chave fixa até à 1.5 (AES-CTR), só para ler mensagens dessas versões. */
+    private val fixedV1 = Keys(derive("enc"), derive("mac"))
     private val random = SecureRandom()
 
     /**
@@ -65,6 +83,12 @@ object Disguise {
      * etiqueta) são independentes, tiradas do código com nomes diferentes.
      */
     private fun keysOf(secret: ByteArray) = Keys(
+        hmac(secret, "enc v4 chacha20".toByteArray()), hmac(secret, "mac v4 quinas moldura".toByteArray()),
+        chacha = true, quinas = hmac(secret, "enc v4 quinas".toByteArray()), frame = true,
+    )
+
+    /** As da 1.5 (Quinas e ChaCha20, sem [Moldura], nonce de 16), só para ler mensagens dessa versão. */
+    private fun v3KeysOf(secret: ByteArray) = Keys(
         hmac(secret, "enc v3 chacha20".toByteArray()), hmac(secret, "mac v3 quinas".toByteArray()),
         chacha = true, quinas = hmac(secret, "enc v3 quinas".toByteArray()),
     )
@@ -144,11 +168,23 @@ object Disguise {
     fun hide(pgp: ByteArray, words: Boolean = false, secret: ByteArray? = null): String =
         hide(pgp, if (words) Style.Words else Style.Code, secret)
 
-    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null): String {
-        val keys = secret?.let(::keysOf) ?: fixed
-        val nonce = ByteArray(NONCE).also { random.nextBytes(it) }
-        val body = cipher(keys, nonce, keys.quinas?.let { Quinas.seal(it, nonce, pgp) } ?: pgp)
-        val raw = nonce + body + tag(keys, nonce, body)
+    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null): String =
+        write(seal(pgp, secret?.let(::keysOf) ?: fixed, ByteArray(NONCE_V4).also { random.nextBytes(it) }), style)
+
+    /** Os bytes do disfarce com um nonce dado (os testes fixam assim o formato). */
+    internal fun sealForTest(pgp: ByteArray, secret: ByteArray?, nonce: ByteArray): ByteArray = seal(pgp, secret?.let(::keysOf) ?: fixed, nonce)
+
+    private fun seal(pgp: ByteArray, keys: Keys, nonce: ByteArray): ByteArray {
+        require(nonce.size == keys.nonce)
+        val framed = if (keys.frame) Moldura.pack(pgp) else pgp
+        val body = cipher(keys, nonce, keys.quinas?.let { Quinas.seal(it, quinasNonce(nonce), framed) } ?: framed)
+        return nonce + body + tag(keys, nonce, body)
+    }
+
+    /** A Quinas pede 16 bytes de nonce: o de 12 (1.6) leva 4 zeros no fim. */
+    private fun quinasNonce(nonce: ByteArray) = nonce.copyOf(NONCE)
+
+    private fun write(raw: ByteArray, style: Style): String {
         return when (style) {
             Style.Words -> raw.joinToString(" ") { WORDS[it.toInt() and 0xff] }
             Style.Poem -> Poem.write(raw)
@@ -182,23 +218,26 @@ object Disguise {
         // Um formato com problemas (p. ex. só num telemóvel) nunca pode impedir de ler os outros.
         val books = runCatching { Books.all }.getOrDefault(emptyList())
         val candidates = (listOfNotNull(fromCode(text), fromWords(text), Poem.read(text)) +
-            books.flatMap { b -> runCatching { b.read(text) }.getOrNull().orEmpty() }).filter { it.size > NONCE + TAG }
+            books.flatMap { b -> runCatching { b.read(text) }.getOrNull().orEmpty() }).filter { it.size > NONCE_V4 + TAG }
         if (candidates.isEmpty()) return null
-        val all = listOf(-1 to fixed) + secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
+        val all = listOf(-1 to fixed, -1 to fixedV1) +
+            secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v3KeysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
         for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return it to i }
         return null
     }
 
     private fun open(raw: ByteArray, keys: Keys): ByteArray? {
-        val nonce = raw.copyOfRange(0, NONCE)
-        val body = raw.copyOfRange(NONCE, raw.size - TAG)
+        val n = keys.nonce
+        if (raw.size <= n + TAG) return null
+        val nonce = raw.copyOfRange(0, n)
+        val body = raw.copyOfRange(n, raw.size - TAG)
         val tag = raw.copyOfRange(raw.size - TAG, raw.size)
         if (!MessageDigest.isEqual(tag, tag(keys, nonce, body))) return null
         val inner = cipher(keys, nonce, body)
-        val quinas = keys.quinas ?: return inner
         // A etiqueta de fora tem só 4 bytes: se bater por acaso com as chaves erradas, a da Quinas
         // (8 bytes) não bate, e passa-se às chaves seguintes em vez de dar lixo.
-        return Quinas.open(quinas, nonce, inner)
+        val opened = keys.quinas?.let { Quinas.open(it, if (keys.frame) quinasNonce(nonce) else nonce, inner) ?: return null } ?: inner
+        return if (keys.frame) Moldura.unpack(opened) else opened
     }
 
     private fun fromCode(text: String): ByteArray? {
@@ -213,7 +252,7 @@ object Disguise {
 
     private fun fromWords(text: String): ByteArray? {
         val tokens = text.lowercase().split(Regex("[\\s.,;:!?]+")).filter { it.isNotEmpty() }
-        if (tokens.size <= NONCE + TAG) return null
+        if (tokens.size <= NONCE_V4 + TAG) return null
         val out = ByteArray(tokens.size)
         for ((i, t) in tokens.withIndex()) out[i] = (WORD_INDEX[t] ?: return null).toByte()
         return out

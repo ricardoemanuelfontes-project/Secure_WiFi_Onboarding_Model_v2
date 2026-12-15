@@ -153,9 +153,10 @@ class QuinasTest {
             val other = MessageDigest.getInstance("SHA-256").digest("outro código".toByteArray())
             assertNull(Disguise.revealWith(text, listOf(other)), "$style: com outro código não abre")
         }
-        // Sem código, o disfarce é o de sempre (chave fixa, sem Quinas: seria inútil com uma chave pública).
+        // Sem código, chave fixa e sem Quinas (seria inútil com uma chave pública); desde a 1.6 com
+        // nonce de 12 bytes e a Moldura.
         val plain = raw(Disguise.hide(pgp, Disguise.Style.Code))
-        assertEquals(16 + pgp.size + 4, plain.size)
+        assertEquals(12 + Moldura.pack(pgp).size + 4, plain.size)
         assertContentEquals(pgp, Disguise.reveal(Disguise.hide(pgp, Disguise.Style.Code)))
     }
 
@@ -166,18 +167,44 @@ class QuinasTest {
     @Test
     fun quinasIsTheFirstLayerAndTheOthersStay() {
         val r = raw(Disguise.hide(pgp, Disguise.Style.Code, secret))
-        val nonce = r.copyOfRange(0, 16)
-        val body = r.copyOfRange(16, r.size - 4)
-        assertEquals(pgp.size + Quinas.TAG, body.size, "a Quinas acrescenta só a etiqueta de 8 bytes")
-        assertContentEquals(hmac(hmac(secret, "mac v3 quinas".toByteArray()), nonce, body).copyOf(4), r.copyOfRange(r.size - 4, r.size))
+        val framed = Moldura.pack(pgp)
+        val nonce = r.copyOfRange(0, 12)
+        val body = r.copyOfRange(12, r.size - 4)
+        assertEquals(framed.size + Quinas.TAG, body.size, "a Quinas acrescenta só a etiqueta de 8 bytes")
+        assertContentEquals(hmac(hmac(secret, "mac v4 quinas moldura".toByteArray()), nonce, body).copyOf(4), r.copyOfRange(r.size - 4, r.size))
 
-        val inner = chacha(hmac(hmac(secret, "enc v3 chacha20".toByteArray()), nonce), body)
-        val q = hmac(secret, "enc v3 quinas".toByteArray())
-        assertContentEquals(pgp, Quinas.open(q, nonce, inner), "por baixo do ChaCha20 está a Quinas")
-        val same = pgp.indices.count { inner[it] == pgp[it] }
-        assertTrue(same < pgp.size / 64, "sem a Quinas, só coincidências ao acaso com o PGP: $same de ${pgp.size}")
-        val same2 = pgp.indices.count { body[it] == pgp[it] }
-        assertTrue(same2 < pgp.size / 64, "o que se envia não mostra o PGP: $same2 de ${pgp.size}")
+        val inner = chacha(hmac(hmac(secret, "enc v4 chacha20".toByteArray()), nonce), body)
+        val q = hmac(secret, "enc v4 quinas".toByteArray())
+        val opened = assertNotNull(Quinas.open(q, nonce.copyOf(16), inner), "por baixo do ChaCha20 está a Quinas")
+        assertContentEquals(framed, opened)
+        assertContentEquals(pgp, Moldura.unpack(opened), "e por baixo da Quinas, a Moldura do PGP")
+        val same = framed.indices.count { inner[it] == framed[it] }
+        assertTrue(same < framed.size / 64, "sem a Quinas, só coincidências ao acaso: $same de ${framed.size}")
+        val same2 = framed.indices.count { body[it] == framed[it] }
+        assertTrue(same2 < framed.size / 64, "o que se envia não mostra o PGP: $same2 de ${framed.size}")
+    }
+
+    /** Uma mensagem da 1.5 (Quinas sem Moldura, nonce de 16), feita aqui à mão. */
+    private fun v3Message(tamper: Boolean = false): String {
+        val nonce = bytes(16)
+        val inner = Quinas.seal(hmac(secret, "enc v3 quinas".toByteArray()), nonce, pgp)
+        if (tamper) inner[10] = (inner[10].toInt() xor 1).toByte()
+        val body = chacha(hmac(hmac(secret, "enc v3 chacha20".toByteArray()), nonce), inner)
+        return Base64.getUrlEncoder().withoutPadding()
+            .encodeToString(nonce + body + hmac(hmac(secret, "mac v3 quinas".toByteArray()), nonce, body).copyOf(4))
+    }
+
+    /** As mensagens da 1.5 continuam a abrir; uma app 1.5 não reconhece as da 1.6. */
+    @Test
+    fun messagesFrom15StillOpen() {
+        val opened = assertNotNull(Disguise.revealWith(v3Message(), listOf(secret)))
+        assertContentEquals(pgp, opened.first)
+        assertNull(Disguise.revealWith(v3Message(tamper = true), listOf(secret)), "alterada por dentro: recusada")
+        val r = raw(Disguise.hide(pgp, Disguise.Style.Code, secret))
+        for (n in listOf(12, 16)) {
+            val b = r.copyOfRange(n, r.size - 4)
+            assertFalse(hmac(hmac(secret, "mac v3 quinas".toByteArray()), r.copyOfRange(0, n), b).copyOf(4).contentEquals(r.copyOfRange(r.size - 4, r.size)))
+        }
     }
 
     /**
@@ -186,13 +213,15 @@ class QuinasTest {
      */
     @Test
     fun outerTagRightButQuinasTamperedIsRefused() {
-        val nonce = bytes(16)
-        val q = hmac(secret, "enc v3 quinas".toByteArray())
-        val inner = Quinas.seal(q, nonce, pgp).also { it[10] = (it[10].toInt() xor 1).toByte() }
-        val body = chacha(hmac(hmac(secret, "enc v3 chacha20".toByteArray()), nonce), inner)
-        val forged = Base64.getUrlEncoder().withoutPadding()
-            .encodeToString(nonce + body + hmac(hmac(secret, "mac v3 quinas".toByteArray()), nonce, body).copyOf(4))
-        assertNull(Disguise.revealWith(forged, listOf(secret)))
+        val nonce = bytes(12)
+        val q = hmac(secret, "enc v4 quinas".toByteArray())
+        for (pos in listOf(0, 10, 100)) {
+            val inner = Quinas.seal(q, nonce.copyOf(16), Moldura.pack(pgp)).also { it[pos] = (it[pos].toInt() xor 1).toByte() }
+            val body = chacha(hmac(hmac(secret, "enc v4 chacha20".toByteArray()), nonce), inner)
+            val forged = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(nonce + body + hmac(hmac(secret, "mac v4 quinas moldura".toByteArray()), nonce, body).copyOf(4))
+            assertNull(Disguise.revealWith(forged, listOf(secret)), "byte $pos alterado")
+        }
     }
 
     /** As mensagens da 1.4 à 1.4.6 (só ChaCha20) continuam a abrir; essas versões não abrem as novas. */
@@ -208,9 +237,11 @@ class QuinasTest {
 
         // O que uma app 1.4.6 faria com uma mensagem nova: a etiqueta não bate, não reconhece.
         val r = raw(Disguise.hide(pgp, Disguise.Style.Code, secret))
-        val n = r.copyOfRange(0, 16)
-        val b = r.copyOfRange(16, r.size - 4)
-        assertFalse(hmac(macV2, n, b).copyOf(4).contentEquals(r.copyOfRange(r.size - 4, r.size)))
+        for (k in listOf(12, 16)) {
+            val n = r.copyOfRange(0, k)
+            val b = r.copyOfRange(k, r.size - 4)
+            assertFalse(hmac(macV2, n, b).copyOf(4).contentEquals(r.copyOfRange(r.size - 4, r.size)))
+        }
     }
 
     private companion object {
