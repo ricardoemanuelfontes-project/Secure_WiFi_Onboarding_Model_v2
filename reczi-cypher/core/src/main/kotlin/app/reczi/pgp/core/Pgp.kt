@@ -4,6 +4,7 @@ import org.bouncycastle.bcpg.ArmoredOutputStream
 import org.bouncycastle.openpgp.PGPKeyRing
 import org.bouncycastle.openpgp.PGPPublicKey
 import org.bouncycastle.openpgp.PGPPublicKeyRing
+import org.bouncycastle.openpgp.PGPSecretKey
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.bouncycastle.openpgp.PGPSignature
 import org.bouncycastle.openpgp.operator.bc.BcPGPContentVerifierBuilderProvider
@@ -103,6 +104,13 @@ object Pgp {
 
     /** Limite de um ficheiro desencriptado (2 GB). */
     const val MAX_FILE = 2L shl 30
+
+    /**
+     * Máximo de cópias da chave de sessão que obrigam a tentar uma chave tua (as escondidas e as com
+     * o id de uma chave tua). Uma mensagem a sério tem uma por destinatário; cada uma a mais é uma
+     * operação de chave privada (com RSA, dezenas de milissegundos num telemóvel).
+     */
+    const val MAX_KEY_COPIES = 64
 
     /** Cria um par de chaves Curve25519 (como o GnuPG): primária ed25519 só para certificar,
      *  subchave ed25519 para assinar e subchave cv25519 para encriptar. Com [rsa], cria antes
@@ -717,13 +725,23 @@ object Pgp {
         verificationCerts: List<PGPPublicKeyRing>,
         plaintext: (() -> ByteArray)?,
     ): Decrypted {
-        val recipients = open().use { recipientKeyIds(it) }.toSet()
+        val ids = open().use { recipientKeyIds(it) }
+        val recipients = ids.toSet()
+        // Bateria da 1.6: cada cópia escondida (ou com o id de uma chave tua) obriga a uma tentativa
+        // com a tua chave. Mil cópias falsas seriam mil tentativas.
+        val mine = myKeys.flatMap { k -> k.secretKeys.asSequence().map { it.keyID }.toList() }.toSet()
+        val tries = ids.count { it == 0L || it in mine }
+        if (tries > MAX_KEY_COPIES) throw PgpError(
+            "Esta mensagem traz $tries cópias da chave de sessão para experimentar com a tua chave; uma mensagem normal traz " +
+                "uma por destinatário. Acima de $MAX_KEY_COPIES não abro, para a app não ficar presa. Se for legítima, pede " +
+                "para ta enviarem a menos pessoas de cada vez."
+        )
         val pp = Passphrase(passphrase.copyOf())
         var opened = 0
         try {
             // Só entram as chaves que a palavra-passe abre: com várias chaves e palavras-passe
             // diferentes, uma chave que não abre faria falhar toda a desencriptação.
-            val unlocked = myKeys.map(::forDecryption).filter { unlocksForMessage(it, recipients, pp) }
+            val unlocked = myKeys.map(::forDecryption).mapNotNull { unlockedForMessage(it, recipients, pp) }
             if (unlocked.isEmpty()) throw WrongPassphraseError()
             opened = unlocked.size
 
@@ -814,21 +832,36 @@ object Pgp {
         sig.verify()
     }.getOrDefault(false)
 
-    /** true se [pp] abre a parte privada de uma subchave de [key] para a qual a mensagem foi encriptada. */
-    private fun unlocksForMessage(key: PGPSecretKeyRing, recipients: Set<Long>, pp: Passphrase): Boolean {
+    /**
+     * [key] com as subchaves para as quais a mensagem pode ter sido encriptada já abertas pela
+     * palavra-passe, ou null se [pp] não abre nenhuma.
+     *
+     * Bateria da 1.6: com destinatários escondidos, a PGPainless desbloqueia a subchave (S2K com 65
+     * milhões de bytes de SHA-512, ~0,4 s num portátil) por cada cópia da chave de sessão que
+     * experimenta; 126 cópias falsas eram 47 s. Aqui cada subchave abre uma vez (pelo caminho da
+     * própria PGPainless, com as mesmas verificações) e a PGPainless recebe-a já aberta, numa cópia
+     * que só existe em memória durante esta desencriptação (nunca se guarda). As mensagens normais
+     * também ficam mais rápidas: um S2K em vez de dois ou três.
+     */
+    private fun unlockedForMessage(key: PGPSecretKeyRing, recipients: Set<Long>, pp: Passphrase): PGPSecretKeyRing? {
         val protector = SecretKeyRingProtector.unlockAnyKeyWith(pp)
         val wildcard = 0L in recipients
         val targets = key.secretKeys.asSequence()
             .filterNot { it.isPrivateKeyEmpty }
             .filter { it.keyID in recipients || (wildcard && it.publicKey.isEncryptionKey) }
             .toList()
-        if (targets.isEmpty()) return false
-        return try {
-            UnlockSecretKey.unlockSecretKey(targets.first(), protector)
-            true
-        } catch (e: WrongPassphraseException) {
-            false
+        var ring: PGPSecretKeyRing? = null
+        for (sk in targets) {
+            val privateKey = try {
+                UnlockSecretKey.unlockSecretKey(sk, protector)
+            } catch (e: WrongPassphraseException) {
+                continue
+            }
+            // Se a BouncyCastle não a conseguir copiar, fica como estava (abre na mesma, só mais devagar).
+            val open = runCatching { PGPSecretKey(privateKey, sk.publicKey, null, sk.isMasterKey, null) }.getOrDefault(sk)
+            ring = PGPSecretKeyRing.insertSecretKey(ring ?: key, open)
         }
+        return ring
     }
 
     /**

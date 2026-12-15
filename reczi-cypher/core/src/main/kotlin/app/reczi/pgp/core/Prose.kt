@@ -84,7 +84,8 @@ internal class Prose(
 
     /** Os moldes que dizem o tipo da frase (ver [acts]): o texto acaba sempre num deles. */
     private val endings: List<Int>
-    private val maxEnding: Int
+    /** Os mesmos, por tipo ("pergunta" -> os moldes de pergunta...). */
+    private val endingsByAct: Map<String, List<Int>>
 
     /**
      * Resumo SHA-256 de tudo o que define o formato (listas, rimas, moldes, aberturas e fechos),
@@ -133,7 +134,7 @@ internal class Prose(
         }
         maxTemplateBits = (this.templates + answerTemplates.values.flatten()).maxOf(::capacity)
         endings = this.templates.indices.filter { t -> this.templates[t].any { it is Slot && it.list in acts } }
-        maxEnding = endings.maxOfOrNull { capacity(this.templates[it]) } ?: 0
+        endingsByAct = endings.groupBy { t -> acts.getValue(this.templates[t].filterIsInstance<Slot>().first { it.list in acts }.list) }
     }
 
 
@@ -223,8 +224,11 @@ internal class Prose(
         var last = -1
         val first = answering?.let { answerTemplates[it] }
         if (first != null) pieces += render(first[random.nextInt(first.size)], bits, random)
+        // O tipo da última frase, ao acaso entre os que há. Escolhido só pelo que cabe no fim, dava
+        // convites em 4 de cada 10 mensagens e perguntas em pouco mais de 1.
+        val goal = if (endingsByAct.isEmpty()) null else endingsByAct.keys.elementAt(random.nextInt(endingsByAct.size))
         while (bits.left > 0) {
-            val t = next(bits.left, last, random)
+            val t = next(bits.left, last, random, goal)
             last = t
             pieces += render(templates[t], bits, random)
         }
@@ -250,21 +254,26 @@ internal class Prose(
 
     /**
      * O molde seguinte, ao acaso. Com tipos de frase ([acts]): enquanto faltam mais bits do que cabem
-     * num molde de tipo, só moldes que não acabam os dados (e só um em cada quatro de tipo); depois,
-     * só um molde de tipo onde caibam todos. Assim o texto acaba sempre numa pergunta, convite,
-     * pedido ou notícia.
+     * num molde do tipo [goal], só moldes que não acabam os dados (e só um em cada quatro de tipo);
+     * depois, um molde desse tipo onde caibam todos. Assim o texto acaba sempre numa pergunta,
+     * convite, pedido ou notícia, e cada uma sai mais ou menos tantas vezes como as outras. A escolha
+     * dos moldes não muda a leitura: só as palavras-chave contam.
      */
-    private fun next(left: Int, last: Int, random: Random): Int {
-        if (endings.isEmpty()) {
+    private fun next(left: Int, last: Int, random: Random, goal: String?): Int {
+        if (goal == null) {
             var t = random.nextInt(templates.size)
             if (t == last && templates.size > 1) t = (t + 1) % templates.size
             return t
         }
-        // No meio, as frases de tipo são uma em cada quatro (numa mensagem a sério há mais novidades
-        // do que perguntas); no fim, só elas.
-        val middle = if (random.nextInt(4) == 0) endings else templates.indices.filter { it !in endings }
-        val pool = if (left <= maxEnding) endings.filter { capacity(templates[it]) >= left }
-        else middle.filter { capacity(templates[it]) < left }.ifEmpty { templates.indices.filter { capacity(templates[it]) < left } }
+        val finals = endingsByAct.getValue(goal)
+        val pool = if (left <= finals.maxOf { capacity(templates[it]) }) finals.filter { capacity(templates[it]) >= left }
+        else {
+            // No meio, as frases de tipo são uma em cada quatro (numa mensagem a sério há mais
+            // novidades do que perguntas). Nenhuma acaba os dados: se não houver nenhuma assim,
+            // servem as de tipo (cabem sempre, porque têm menos do que falta).
+            val middle = if (random.nextInt(4) == 0) endings else templates.indices.filter { it !in endings }
+            middle.filter { capacity(templates[it]) < left }.ifEmpty { templates.indices.filter { capacity(templates[it]) < left } }
+        }
         val choices = if (pool.size > 1) pool.filter { it != last } else pool
         return choices[random.nextInt(choices.size)]
     }
