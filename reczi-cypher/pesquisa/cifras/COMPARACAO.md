@@ -63,7 +63,7 @@ costuma ganhar mais 1 a 3 voltas com trilhos otimizados, por isso as margens rea
 | Ataque | Alvo | Ideia | Resultado |
 |---|---|---|---|
 | **da Linha** | Tordesilhas | Um bit do lado "alvo" da linha passa a volta sem mexer em nada; o perfil da avalanche denuncia onde a linha passa, que é segredo da chave | Descobre a 1.ª linha em 20 de 20 chaves com 1 volta, 16 com 2, 7 com 3, 0 com 4 |
-| **do Sigilo** | Charola | As rodas e rotas secretas mudam a difusão de chave para chave: há chaves fracas? | Sim: com 3 voltas, 21% das chaves são fracas (z até 51). Dependem da roda: na 3.ª volta, as rodas 13 e 15 dão 54% de chaves fracas e a roda 1 dá 0%. Com 4 voltas: ver abaixo |
+| **do Sigilo** | Charola | As rodas e rotas secretas mudam a difusão de chave para chave: há chaves fracas? | Sim, com 3 voltas: 21% das chaves são fracas (z até 51). Dependem da roda: na 3.ª volta, as rodas 13 e 15 dão 54% de chaves fracas e a roda 1 dá 0%. Com 4 voltas, percorri as 4096 combinações de rodas possíveis: nenhuma é fraca (a pior dá z = 5,4 com poucos pares e cai para 4, o nível do acaso, quando medida outra vez com 16 vezes mais) |
 | **do Espelho** | Azulejo | A S-caixa óbvia (inverso módulo 257) satisfaz s(x ^ ff) = s(x) ^ ff | Encontrado ao desenhar, antes de existir cifra. Com essa S-caixa, o espelho passa a 1.ª volta sempre, vê-se a 2 voltas (z = 42) e ainda numa chave em 6 a 4 voltas (z = 8). Trocada pela al-Jabr (mínimo teórico: DDT 4, LAT 16), desaparece à 2.ª volta |
 | **de Fibonacci** | Azulejo | Deslizar a cifra contra si própria com uma chave relacionada, ao longo dos períodos da palavra das voltas (13, 18 e 20) | Sem as constantes do número de ouro, o deslize funciona sempre; com elas, nunca. As constantes são a peça que segura isto |
 | **de Bazeries** | Grande Cifra | O atacante mais forte (conhece os códigos e os cifrados) tenta recuperar a tabela secreta da mensagem, por adivinhar e deduzir | Tabela de 8 a 16 entradas: instantâneo. 24: 0,3 a 3,4 milhões de nós. 32: uma vez em 14 milhões, duas vezes desisti aos 30 milhões. A cifra real tem 10000, e a mensagem é muito mais curta do que a tabela |
@@ -96,7 +96,7 @@ O que eu diria, com honestidade:
 2. **Se uma delas for para a app, como camada a mais por fora do ChaCha20, seria a Charola**, com
    uma correção: as rodas deixam de ser secretas e passam a ser fixas, escolhidas pela melhor
    difusão. O ataque do Sigilo mostrou que o segredo das rodas não dá força nenhuma e cria chaves
-   fracas. É a única que corre em tempo constante sem esforço (não tem tabelas) e já vem
+   fracas (com 3 voltas; com 4 já nenhuma combinação é fraca, mas o segredo também não ajuda). É a única que corre em tempo constante sem esforço (não tem tabelas) e já vem
    autenticada.
 3. **A Tordesilhas tem a melhor margem**, mas precisa de autenticação à parte e de uma S-caixa
    sem tabela para correr em tempo constante.
