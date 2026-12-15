@@ -18,6 +18,16 @@ kotlin {
     }
 }
 
+// Só para experiências: -Pbc=1.87 força outra versão do BouncyCastle.
+providers.gradleProperty("bc").orNull?.let { v ->
+    configurations.all { resolutionStrategy.eachDependency { if (requested.group == "org.bouncycastle") useVersion(v) } }
+}
+
+// Os testes da auditoria (AuditoriaTest) demoram minutos: só correm com -Pauditoria=1.
+tasks.test {
+    providers.gradleProperty("auditoria").orNull?.let { systemProperty("auditoria", it) }
+}
+
 dependencies {
     api("org.pgpainless:pgpainless-core:1.7.8")
     // Códigos QR (gerar e ler): Java puro, sem Android nem rede.
