@@ -46,6 +46,7 @@ class ProseTest {
                 "futebol" to "affa286c452389e3d8fc731ec220aea1b9f3266a753dd1c7a50f578c476cd325",
                 "letra" to "29f707c9fd1c437e6e9db0d024099954035f9f386d4117271b4e266e0557fffd",
                 "letra 2" to "f55df7e0fb4dea52168e02a2d51a98bc352c25dc71a25477d02c390c19e9bcee",
+                "conversa" to "f6149a24eb4aa23703d1714ece19aa14d0aed1054260438348c87d35a308598f",
             ),
             Books.all.map { it.name to it.digest },
         )

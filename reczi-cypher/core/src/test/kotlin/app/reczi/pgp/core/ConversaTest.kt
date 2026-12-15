@@ -91,6 +91,28 @@ class ConversaTest {
         }
     }
 
+    /**
+     * Nenhuma palavra de duplo sentido (a regra de [Books]) em nada do que a conversa escreve, nem
+     * nas respostas. A "mousse de chocolate" das listas antigas ficou de fora desta.
+     */
+    @Test
+    fun noDoubleMeaningWords() {
+        val banned = setOf(
+            "pó", "erva", "dose", "carga", "entrega", "fronteira", "encomenda", "chocolate", "neve", "cavalo", "bomba",
+            "droga", "haxixe", "cocaína", "arma", "pistola", "explosivo",
+        )
+        val found = HashSet<String>()
+        var natas = 0
+        repeat(300) {
+            val t = c.write(bytes(400), rnd, answering = listOf(null, "pergunta", "convite", "pedido", "noticia")[it % 5])
+            val words = t.lowercase().split(Regex("[^\\p{L}]+"))
+            found += words.filter { w -> w in banned }
+            natas += words.count { w -> w == "pastéis" }
+        }
+        assertTrue(found.isEmpty(), "palavras a evitar: $found")
+        assertTrue(natas > 0, "a amostra chega a todos os pratos")
+    }
+
     /** "A Rita está cansada", "o Nuno está cansado": o adjetivo concorda com a pessoa. */
     @Test
     fun adjectivesAgreeWithThePerson() {
@@ -133,6 +155,6 @@ class ConversaTest {
     }
 
     private companion object {
-        const val DIGEST = "038dee5762263ca79915a6b1578ed3c35cb2b91b9bddff6c4a5fdaf73445ace0"
+        const val DIGEST = "f6149a24eb4aa23703d1714ece19aa14d0aed1054260438348c87d35a308598f"
     }
 }

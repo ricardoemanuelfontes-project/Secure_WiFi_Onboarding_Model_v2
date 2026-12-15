@@ -43,6 +43,13 @@ internal object Books {
         _filhós | _rabanadas | _sonhos | _croquetes
     """)
 
+    /**
+     * Os mesmos pratos para a conversa (1.6), com "pastéis de nata" em vez da "mousse de chocolate":
+     * "chocolate" é das palavras de duplo sentido a evitar. Nas listas já publicadas (crónica, diário
+     * de viagem) fica como está, porque mudar uma palavra impedia as mensagens antigas de abrir.
+     */
+    private val DISHES_16 = DISHES.map { if (it == "_mousse de chocolate") "_pastéis de nata" else it }
+
     // ------------------------------------------------------------------------------- crónica
 
     val chronicle = Prose(
@@ -547,7 +554,7 @@ internal object Books {
                 fiz uma _limpeza | estudei _inglês | tricotei um _gorro | montei o _armário | reparei a _torneira | mudei os _móveis | liguei aos _avós | escrevi um _postal
                 fiz _compotas | aprendi uma _receita | vi as _notícias | fiz um _puzzle | passeei à _beira-rio | fiz _voluntariado | joguei _xadrez | fui à _missa
             """),
-            "PRATO" to DISHES,
+            "PRATO" to DISHES_16,
             "BEIJOS" to l("_beijinhos | _abraços | _cumprimentos | _saudades | _lembranças | um _beijo | um _abraço | _votos de melhoras"),
             "DESCULPA" to l("""
                 não tive _tempo | _esqueci-me | estive a _trabalhar | o dia foi uma _loucura | tive _visitas | estive com _febre | fiquei sem _bateria | houve _greve
