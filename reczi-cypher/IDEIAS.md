@@ -10,6 +10,8 @@ e feito está no `README.md`; os limites e o que está em aberto, no `THREAT_MOD
 3. Chaves rotativas (sigilo futuro), por cima do modo "só código".
 4. Menu de email.
 5. Formatos de disfarce mais ricos, guiados pelo detetor.
+6. Mensagens mais curtas (agendado).
+7. Disfarce em forma de conversa, com respostas que seguem o fio (agendado).
 
 ## 1. Detetor estatístico do disfarce
 
@@ -73,6 +75,26 @@ sem precisar do PC.
 - Cada formato novo é medido com o detetor do ponto 1.
 - Limite honesto: contra um especialista dedicado, texto gerado por moldes nunca fica indetetável. O
   objetivo é passar despercebido em escala (filtros, varrimentos automáticos).
+
+## 6. Mensagens mais curtas (agendado)
+
+Estudar onde se gastam os bytes e quanto se pode cortar, antes de mexer em código:
+- O que custa cada parte hoje: cabeçalho, nonce, etiqueta, o próprio texto, e a expansão do disfarce
+  (bits por palavra).
+- Comprimir antes de cifrar (dicionário próprio para português curto, onde o zlib quase não ajuda).
+- Nonce e etiqueta mais curtos: quanto se pode tirar sem abrir porta a ataques.
+- Codificação mais densa no disfarce (mais vocabulário = mais bits por palavra).
+
+## 7. Disfarce em forma de conversa (agendado)
+
+O texto disfarçado parece uma troca de mensagens entre duas pessoas: quem recebe carrega em
+"Responder" e a resposta cifrada sai como uma resposta com sentido à mensagem recebida (uma
+pergunta recebe uma resposta, um convite recebe um sim ou um não, e assim por diante).
+Pontos a estudar:
+- Moldes de diálogo: tipos de mensagem (pergunta, convite, notícia, pedido) e respostas que
+  encaixam em cada tipo, guardados com a conversa para a resposta seguinte seguir o fio.
+- Quanto custa em tamanho (escolher o molde gasta bits que não levam mensagem).
+- Se a conversa no conjunto passa no detetor do ponto 1.
 
 ## Testes de ataque a juntar
 
