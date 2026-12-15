@@ -35,8 +35,14 @@ import javax.crypto.spec.SecretKeySpec
  * as duas camadas são algoritmos diferentes com chaves independentes (uma "cascata"); se um dia
  * um deles falhar, o outro continua a proteger. As mensagens antigas (AES) continuam a abrir.
  *
+ * CIFRA RECZI (1.5): com código secreto, por fora do ChaCha20 vai ainda a cifra própria da app
+ * ([RecziCipher]), rotativa (cada mensagem tem a sua variante). É uma camada a mais e nunca a única:
+ * se tiver uma falha, o ChaCha20 continua lá. As mensagens da 1.4 (só ChaCha20) continuam a abrir.
+ *
  * Formato dos bytes: nonce(16) || cifra(nonce, pgp) || etiqueta(4), em que a cifra é AES-256-CTR
- * (chave fixa, ou código secreto antigo) ou ChaCha20 (código secreto, versão 1.4).
+ * (chave fixa, ou código secreto antigo), ChaCha20 (código secreto, 1.4 a 1.4.6) ou ChaCha20 com a
+ * cifra Reczi por fora (código secreto, 1.5). A chave da etiqueta é diferente em cada versão, e é
+ * por ela que se sabe qual abre a mensagem.
  * A etiqueta (HMAC-SHA256 truncado) serve para reconhecer de forma fiável um texto disfarçado,
  * saber que chave e que cifra o abrem, e detetar erros de cópia; a integridade real vem do OpenPGP.
  */
@@ -44,14 +50,25 @@ object Disguise {
     private const val NONCE = 16
     private const val TAG = 4
 
-    private class Keys(val enc: ByteArray, val mac: ByteArray, val chacha: Boolean = false)
+    /** [reczi]: chave da cifra Reczi por fora do ChaCha20 (desde a 1.5), ou null. */
+    private class Keys(val enc: ByteArray, val mac: ByteArray, val chacha: Boolean = false, val reczi: ByteArray? = null)
 
     /** Chave fixa da app (camuflagem). */
     private val fixed = Keys(derive("enc"), derive("mac"))
     private val random = SecureRandom()
 
-    /** Chaves da camada de fora a partir de um código secreto já derivado ([deriveSecret]): ChaCha20 (1.4). */
-    private fun keysOf(secret: ByteArray) =
+    /**
+     * Chaves da camada de fora a partir de um código secreto já derivado ([deriveSecret]), desde a
+     * 1.5: ChaCha20 e, por fora dele, a cifra Reczi ([RecziCipher]). As três chaves (ChaCha20, Reczi
+     * e etiqueta) são independentes, tiradas do código com nomes diferentes.
+     */
+    private fun keysOf(secret: ByteArray) = Keys(
+        hmac(secret, "enc v3 chacha20".toByteArray()), hmac(secret, "mac v3 reczi".toByteArray()),
+        chacha = true, reczi = hmac(secret, "enc v3 reczi".toByteArray()),
+    )
+
+    /** As da 1.4 até à 1.4.6 (só ChaCha20), só para ler mensagens dessas versões. */
+    private fun v2KeysOf(secret: ByteArray) =
         Keys(hmac(secret, "enc v2 chacha20".toByteArray()), hmac(secret, "mac v2".toByteArray()), chacha = true)
 
     /** As de antes da versão 1.4 (AES), só para ler mensagens antigas. */
@@ -165,7 +182,7 @@ object Disguise {
         val candidates = (listOfNotNull(fromCode(text), fromWords(text), Poem.read(text)) +
             books.flatMap { b -> runCatching { b.read(text) }.getOrNull().orEmpty() }).filter { it.size > NONCE + TAG }
         if (candidates.isEmpty()) return null
-        val all = listOf(-1 to fixed) + secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to oldKeysOf(k)) }
+        val all = listOf(-1 to fixed) + secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
         for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return it to i }
         return null
     }
@@ -198,8 +215,15 @@ object Disguise {
 
     fun isDisguised(text: String): Boolean = reveal(text) != null
 
-    private fun cipher(keys: Keys, nonce: ByteArray, data: ByteArray): ByteArray =
-        if (keys.chacha) chacha20(keys, nonce, data) else ctr(keys, nonce, data)
+    /**
+     * As duas camadas são fluxos misturados por XOR, por isso a mesma função cifra e decifra, e a
+     * ordem não muda o resultado. Por dentro ChaCha20, por fora a cifra Reczi, cada uma com a sua
+     * chave por mensagem, HMAC(chave, nonce).
+     */
+    private fun cipher(keys: Keys, nonce: ByteArray, data: ByteArray): ByteArray {
+        val inner = if (keys.chacha) chacha20(keys, nonce, data) else ctr(keys, nonce, data)
+        return keys.reczi?.let { RecziCipher.apply(hmac(it, nonce), inner) } ?: inner
+    }
 
     private fun ctr(keys: Keys, nonce: ByteArray, data: ByteArray): ByteArray =
         Cipher.getInstance("AES/CTR/NoPadding").run {

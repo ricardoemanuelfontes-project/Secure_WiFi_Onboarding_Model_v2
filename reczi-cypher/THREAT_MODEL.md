@@ -67,7 +67,7 @@ depende só da chave do Keystore.
 
 | Garantia | Como | Onde se confirma |
 |---|---|---|
-| Só o destinatário lê (A1) | OpenPGP com PGPainless 1.7.8 sobre BouncyCastle 1.82; não há criptografia feita à mão nas mensagens | `core/Pgp.kt`; `PgpTest.encryptDecryptBetweenTwoPeople`; `GnuPgInteropTest` (GnuPG 2.4, nos dois sentidos) |
+| Só o destinatário lê (A1) | OpenPGP com PGPainless 1.7.8 sobre BouncyCastle 1.82; não há criptografia feita à mão no PGP (a cifra Reczi fica só por fora, no disfarce) | `core/Pgp.kt`; `PgpTest.encryptDecryptBetweenTwoPeople`; `GnuPgInteropTest` (GnuPG 2.4, nos dois sentidos) |
 | Uma mensagem alterada não abre | O texto só é devolvido depois de lida até ao fim e verificada a integridade (MDC/AEAD); a assinatura vai à parte | `Pgp.decrypt`; `PgpTest.failureCases`; `CypherTest.damagedDisguiseIsRejected` |
 | Assinaturas que não enganam | Uma subchave alheia não tapa um contacto verificado; chaves revogadas ou expiradas não contam | `ReviewFixesTest.foreignSubkeyCannotShadowAVerifiedContact` e seguintes |
 | Os disfarces não dizem quem fala com quem (A3) | Destinatários escondidos: os ids das chaves vão a zeros; a assinatura vai cifrada | `HiddenRecipientsTest`; `GnuPgInteropTest.hiddenRecipientsBothWays` |
@@ -75,6 +75,7 @@ depende só da chave do Keystore.
 | Um formato publicado nunca muda | Cada formato fixado por SHA-256 nos testes; melhorias vão para formatos novos | `ProseTest` (lista de digests) |
 | Por baixo do disfarce só há OpenPGP | O desfazedor, com o mesmo código, mostra o que está por baixo | `core/Desfazer.kt`; `DesfazerTest` |
 | Com código secreto, nem quem tem a app vê PGP (A3) | Camada ChaCha20 por cima do AES do OpenPGP, com chave derivada da frase por scrypt (N=2^15) | `core/Disguise.kt`; `CypherTest.secretCodeLayerNeedsTheSameCodeOnBothSides` |
+| A cifra própria (cifra Reczi) não pode piorar nada | Só por fora do ChaCha20, com chave independente; tirar uma das duas camadas não mostra nada | `core/RecziCipher.kt`; `RecziCipherTest.breakingEitherLayerAloneRevealsNothing`; vetores fixos e confirmados por uma segunda implementação |
 | Uma tabela de frases não serve contra todos (A10) | Desde a 1.4.6, o sal são as impressões digitais das duas chaves; cada par tem o seu | `Disguise.deriveSecret`; `PairCodeTest` |
 
 ### 4.2 O cofre e os ficheiros (A6)
@@ -179,6 +180,8 @@ Já identificados e ainda não feitos.
 - **Esteganografia em imagem**, se for feita: descodificar imagens de fora num processo isolado
   (`isolatedProcess`), porque os descodificadores de imagem do Android são código nativo.
 - **Auditoria independente.**
+- **A cifra Reczi não foi analisada por mais ninguém.** Passa os testes de avalanche, estatística e
+  permutação, mas isso não prova que seja forte. Por isso está só por fora do ChaCha20 e nunca sozinha.
 
 ## 7. Suposições
 

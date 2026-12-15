@@ -83,7 +83,6 @@ sem precisar do PC.
 
 ## Fica de fora, de propósito
 
-- **Uma cifra própria da app.** Uma cifra nova não vale nada até ser atacada durante anos por muita
-  gente; o segredo tem de estar na chave, não no método (princípio de Kerckhoffs). Destruiria a
-  compatibilidade com o GnuPG e a confiança que o resto da app constrói. Inventa-se na forma, na
-  experiência de utilização e na combinação, nunca na matemática da cifra.
+- **Trocar o PGP por uma cifra própria.** O PGP e o email ficam como estão. A cifra própria
+  existe (cifra Reczi, 1.5, ver `CIFRA_RECZI.md`), mas só como camada a mais no disfarce com
+  código secreto, por fora do ChaCha20: nunca sozinha.

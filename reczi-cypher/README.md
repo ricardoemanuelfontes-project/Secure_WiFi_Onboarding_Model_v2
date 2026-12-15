@@ -205,7 +205,13 @@ Com o código, a camada de fora passa a ser uma segunda cifra a sério (ChaCha20
 da frase por scrypt): sem a frase, nem com a app se consegue ver que por baixo está PGP. Desde a
 versão 1.4 é ChaCha20 e não AES, porque o OpenPGP por baixo já usa AES: assim são dois algoritmos
 diferentes com chaves independentes (uma "cascata"), e se um dia um deles falhar o outro continua a
-proteger. As mensagens com código feitas antes da 1.4 (AES) continuam a abrir. Fica guardada
+proteger. As mensagens com código feitas antes da 1.4 (AES) continuam a abrir.
+
+**Cifra Reczi (1.5).** Por fora do ChaCha20 vai ainda a cifra própria da app: uma cifra de blocos
+numa rede de Feistel, rotativa (cada mensagem tem as suas tabelas de substituição, o seu número de
+voltas e as suas rotações). É uma camada a mais, nunca a única: se tiver uma falha, quem a tirar
+encontra ChaCha20. As mensagens da 1.4 à 1.4.6 continuam a abrir; essas versões não abrem as
+mensagens novas com código. Pormenores em [CIFRA_RECZI.md](CIFRA_RECZI.md). Fica guardada
 só a chave derivada, dentro do cofre. Se mudarem a frase, as mensagens antigas com código deixam de
 abrir.
 
