@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.5.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.6.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -48,7 +48,7 @@ depende só da chave do Keystore.
 - Root, spyware com controlo total, um sistema operativo comprometido.
 - Um serviço de acessibilidade que se declare ferramenta de acessibilidade.
 - Ataques ao hardware (ler a memória com o telemóvel aberto, falhas do chip de segurança).
-- Análise estatística dirigida ao formato dos disfarces.
+- Quem conhece a app e procura os seus disfarces: reconhece-os (medido, ver secção 5).
 - Os metadados da app de mensagens (quem, quando, quanto).
 
 ## 3. Fronteiras de confiança
@@ -67,16 +67,23 @@ depende só da chave do Keystore.
 
 | Garantia | Como | Onde se confirma |
 |---|---|---|
-| Só o destinatário lê (A1) | OpenPGP com PGPainless 1.7.8 sobre BouncyCastle 1.82; não há criptografia feita à mão no PGP (a cifra própria, Quinas, fica só no disfarce com código secreto) | `core/Pgp.kt`; `PgpTest.encryptDecryptBetweenTwoPeople`; `GnuPgInteropTest` (GnuPG 2.4, nos dois sentidos) |
+| Só o destinatário lê (A1) | OpenPGP com PGPainless 1.7.8 sobre BouncyCastle 1.87 (forçado por cima do 1.82, pelos CVEs de 2026); não há criptografia feita à mão no PGP (a cifra própria, Quinas, fica só no disfarce com código secreto) | `core/Pgp.kt`; `PgpTest.encryptDecryptBetweenTwoPeople`; `GnuPgInteropTest` (GnuPG 2.4, nos dois sentidos) |
 | Uma mensagem alterada não abre | O texto só é devolvido depois de lida até ao fim e verificada a integridade (MDC/AEAD); a assinatura vai à parte | `Pgp.decrypt`; `PgpTest.failureCases`; `CypherTest.damagedDisguiseIsRejected` |
 | Assinaturas que não enganam | Uma subchave alheia não tapa um contacto verificado; chaves revogadas ou expiradas não contam | `ReviewFixesTest.foreignSubkeyCannotShadowAVerifiedContact` e seguintes |
 | Os disfarces não dizem quem fala com quem (A3) | Destinatários escondidos: os ids das chaves vão a zeros; a assinatura vai cifrada | `HiddenRecipientsTest`; `GnuPgInteropTest.hiddenRecipientsBothWays` |
-| Os disfarces passam por texto (A2) | Formatos de prosa sem "BEGIN PGP", sem base64, sem números nem palavras de duplo sentido | `core/Prose.kt`, `core/Books.kt`; `ProseTest` |
+| Os disfarces passam por texto (A2) | Formatos de prosa sem "BEGIN PGP", sem base64, sem números nem palavras de duplo sentido (nos formatos novos; nos antigos ficaram algumas, ver secção 5) | `core/Prose.kt`, `core/Books.kt`; `ProseTest`; `ConversaTest.noDoubleMeaningWords` |
 | Um formato publicado nunca muda | Cada formato fixado por SHA-256 nos testes; melhorias vão para formatos novos | `ProseTest` (lista de digests) |
 | Por baixo do disfarce só há OpenPGP | O desfazedor, com o mesmo código, mostra o que está por baixo | `core/Desfazer.kt`; `DesfazerTest` |
 | Com código secreto, nem quem tem a app vê PGP (A3) | Camada ChaCha20 por cima do AES do OpenPGP, com chave derivada da frase por scrypt (N=2^15) | `core/Disguise.kt`; `CypherTest.secretCodeLayerNeedsTheSameCodeOnBothSides` |
 | A cifra própria (Quinas) não pode piorar nada | 1.ª camada, por dentro do ChaCha20 e do HMAC, com chave independente; o HMAC recusa falsificações antes de ela lhes tocar; sem ela não aparece PGP | `core/Quinas.kt`; `QuinasTest.quinasIsTheFirstLayerAndTheOthersStay`, `outerTagRightButQuinasTamperedIsRefused`; vetores fixos tirados do protótipo em Python |
 | Uma tabela de frases não serve contra todos (A10) | Desde a 1.4.6, o sal são as impressões digitais das duas chaves; cada par tem o seu | `Disguise.deriveSecret`; `PairCodeTest` |
+| Qualquer alteração a um disfarce é recusada | Etiqueta HMAC de 4 bytes por fora e, com código, a da Quinas (8 bytes); a Moldura (1.6) repõe o PGP byte a byte e confirma-o ao embrulhar | `core/Disguise.kt`, `core/Moldura.kt`; `Ataques16Test.everyBitFlipIsRefused`, `truncatedOrExtendedIsRefused`, `randomForgeriesNeverOpen`, `editingTheConversationNeverOpensSomethingElse`; `MolduraTest` |
+| A mesma mensagem nunca sai igual (A2, A3) | Nonce aleatório de 12 bytes; a Moldura tira os bytes fixos do PGP antes de cifrar | `Ataques16Test.sameMessageNeverLooksTheSame` (8000 disfarces: nonces únicos, nenhum byte com padrão) |
+| A conversa não deixa uma marca no fim (A2) | O tipo da última frase é sorteado por igual entre pergunta, convite, pedido e notícia | `Prose.write`; `Ataques16Test.endingsAreSpreadOverTheFourActs` |
+| O "Responder" de uma mensagem sem assinatura vai só para quem tem o código | Vai para o contacto cujo código abriu a mensagem; a chave da app (pública) nunca dá "Responder" | `DecryptResult.secretCodeFpr` em `core/Vault.kt`, `app/DecryptScreen.kt`; `Ataques16Test.replyTargetComesOnlyFromTheCodeThatOpenedIt` |
+| Muitas cópias da chave de sessão não prendem a app | A chave privada abre uma vez por subchave (antes, uma vez por cópia experimentada); acima de 64 cópias que obriguem a experimentar uma chave tua, recusa com uma explicação | `Pgp.consume`, `Pgp.MAX_KEY_COPIES`; `Ataques16Test.fakeKeyCopiesCostLittle` |
+| Pontos de ordem baixa do X25519 não passam | A BouncyCastle recusa o acordo de chaves, e a app diz "danificada" | `Ataques16Test.lowOrderX25519PointsAreRefusedCleanly` |
+| Um backup que não se sabe abrir é recusado | Só devolve o que foi de facto decifrado com a palavra-passe | `Pgp.openPasswordBackup`; `AuditoriaCorrecoesTest.passwordBackupOpensOrRefusesNeverReturnsTheInputAsIs` |
 
 ### 4.2 O cofre e os ficheiros (A6)
 
@@ -106,7 +113,7 @@ depende só da chave do Keystore.
 |---|---|---|
 | Sem capturas nem gravação de ecrã | `FLAG_SECURE` em todas as janelas e diálogos | `AttackTest.noScreenshotsAnywhere` |
 | Acessibilidade de spyware não lê o ecrã (Android 14+) | `setAccessibilityDataSensitive` | `PrivacyFlowTest.screenIsHiddenFromAccessibilitySpyware` |
-| Toques através de janelas por cima são recusados | `guard()` nos botões críticos, `setHideOverlayWindows` (Android 12+) | `app/Ui.kt`; `AttackTest.tapsThroughAnOverlayAreRefused` |
+| Toques através de janelas por cima são recusados | `guard()` nos botões críticos e, desde a 1.6, no botão principal e nas listas de todos os diálogos de escolha (`showSecure`), também no Android 8 a 11; `setHideOverlayWindows` (Android 12+) | `app/Ui.kt`; `AttackTest.tapsThroughAnOverlayAreRefused`, `choiceDialogsIgnoreTapsThroughOverlays` |
 | O teclado não aprende | `IME_FLAG_NO_PERSONALIZED_LEARNING` e fora do preenchimento automático | `AttackTest.theKeyboardLearnsNothing` |
 | A área de transferência esquece | Copiado como sensível e limpo depois | `app/ClipboardClearReceiver.kt`; `AttackTest.copiedSecretsLeaveTheClipboard` |
 | Só a porta da frente está aberta | Uma só atividade exportada, que só aceita texto; tarefa própria | `AttackTest.onlyTheFrontDoorIsOpen`, `sharedFilePointingAtTheVaultIsIgnored` |
@@ -117,7 +124,7 @@ depende só da chave do Keystore.
 |---|---|---|
 | Sem rede e sem registos | Sem permissão de Internet (o Android recusa qualquer ligação); nada de `android.util.Log` | `AttackTest.noLogsAndNoNetworkInTheCode`; `tools/auditar-apk.sh` |
 | Aleatoriedade boa | `SecureRandom` em tudo | `NoWeakRandomTest` |
-| Entradas maliciosas não rebentam a app | Cerca de 23 000 entradas estragadas ou aleatórias em todos os leitores de fora | `FuzzTest` |
+| Entradas maliciosas não rebentam a app | Cerca de 23 000 entradas estragadas ou aleatórias em todos os leitores de fora; texto colado ou partilhado limitado a 1 048 576 caracteres; procura de chaves linear (o regex antigo demorava 29 s com 578 KB); ler o fim de uma conversa com um milhão de caracteres hostis demora menos de 0,2 s | `FuzzTest`; `MAX_INPUT_TEXT` em `app/MainActivity.kt`, `AttackTest.hugeSharedOrPastedTextIsRefused`; `AuditoriaCorrecoesTest.extractPublicKeysIsLinearWithManyBeginsAndNoEnd`; `Ataques16Test.lastActNeverHangsOrCrashes` |
 | Bibliotecas conferidas | SHA-256 de cada dependência e do Gradle wrapper | `gradle/verification-metadata.xml`, `gradle/wrapper/gradle-wrapper.properties` |
 | O APK é o que o código diz | Compilação reprodutível (byte a byte) e auditoria do APK final: não depurável, permissões mínimas, assinatura v2/v3 com o certificado esperado, sem código nativo nem bibliotecas de rede | `README.md` (Compilação reprodutível); `tools/auditar-apk.sh` |
 
@@ -137,8 +144,11 @@ O que a app não garante, e onde isso está.
   guarda a chave do cofre em memória com o telemóvel bloqueado, e a proteção do Android 15 perde-se
   nesse tempo (Keystore do Android, `keystore2/src/super_key.rs`, `lock_unlocked_device_required_keys`).
 - **O disfarce é camuflagem, não esteganografia indetetável.** Vocabulário fixo e repetitivo, sem
-  sentido global: engana filtros de palavras e leituras rápidas, não uma análise estatística
-  dirigida (`core/Prose.kt`, `core/Books.kt`).
+  sentido global: engana filtros de palavras e leituras rápidas, não uma análise dirigida. Quem
+  conhece a app tem as listas (estão lá dentro): com elas, um disfarce lê-se até ao fim e um texto
+  escrito por uma pessoa não. Medido: 40 de 40 disfarces reconhecidos, 0 de 12 textos normais
+  (`Ataques16Test.knownLimitAppAwareObserverRecognisesDisguisedTexts`). Com código secreto, não o
+  abre, mas sabe que é do Reczi cypher.
 - **Sem código secreto, a camada do disfarce não acrescenta segredo.** A chave é fixa e está no
   código (`Disguise.fixed`).
 - **O tamanho e a forma da mensagem veem-se.** O comprimento do disfarce deixa adivinhar o tamanho
@@ -146,9 +156,22 @@ O que a app não garante, e onde isso está.
   e o tipo de chave, mas não de quem são (`HiddenRecipientsTest`).
 - **Sem sigilo futuro.** É OpenPGP, não Signal: quem obtiver a chave privada e a palavra-passe lê
   as mensagens antigas que tiver guardado.
-- **Frases fracas no código secreto** continuam a cair a um ataque dirigido ao vosso par (A10). Os
-  códigos combinados antes da 1.4.6 ficam com o sal antigo, igual para todos, até serem combinados
-  de novo (`Contact.codeIsOld`).
+- **Frases fracas no código secreto** continuam a cair a um ataque dirigido ao vosso par (A10), a uns
+  150 ms por tentativa num portátil: "benfica1904" caiu à 6.ª tentativa de um dicionário pequeno
+  (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Cai só a camada de fora:
+  o PGP por baixo continua fechado e sem destinatários à vista. Os códigos combinados antes da 1.4.6
+  ficam com o sal antigo, igual para todos, até serem combinados de novo (`Contact.codeIsOld`).
+- **Repetição.** Uma mensagem reenviada mais tarde abre outra vez, igual. A app não guarda o que já
+  abriu, de propósito, para não deixar rasto.
+- **Texto acrescentado no fim de um disfarce** abre na mesma, com os mesmos bytes, porque o fim tem
+  espaço para uns bits a mais. O conteúdo e o remetente não mudam; o "Responder" da conversa passa a
+  responder à última frase que se vê (`Ataques16Test.textAddedAtTheEndChangesNothingButTheVisibleLastSentence`).
+- **"Fechada com o código" não é uma assinatura.** No modo compacto, o "Responder" vai para o contacto
+  cujo código abriu a mensagem. Isso mostra que veio de alguém que sabe a frase, ou seja, de um dos
+  dois. Só a assinatura prova quem escreveu.
+- **Palavras de duplo sentido nos formatos antigos.** Ficaram algumas nos formatos publicados antes da
+  1.6 ("carga", "cavalo", "pó", "entrega", "neve", "mousse de chocolate"). Cada formato está preso pelo
+  SHA-256, e mudá-lo partia as mensagens antigas; a lista completa está em `AUDITORIA.md`.
 - **Memória da JVM.** O texto em claro passa por `String` e pelo `TextView`, que não se apagam. Os
   `CharArray` das palavras-passe apagam-se depois de usados, onde a biblioteca deixa.
 - **Área de transferência.** Com a app aberta, limpa aos 45 s. Com a app fechada, quem limpa é um
@@ -173,9 +196,6 @@ O que a app não garante, e onde isso está.
 
 Já identificados e ainda não feitos.
 
-- **Diálogos de confirmação sem proteção contra toques por cima.** "Apagar nota", "Remover
-  contacto", "Tirar código secreto" e "Cofre novo" usam `confirm`/`typedConfirm` (`app/MainActivity.kt`)
-  sem `guard()`. Uma app que desenhe por cima pode levar a apagar coisas (não a ler segredos).
 - **Ensaio de restauro do backup.** Depois de gravar, a app relê o ficheiro e compara os bytes;
   ainda não o abre com a palavra-passe para confirmar que restaura.
 - **Esteganografia em imagem**, se for feita: descodificar imagens de fora num processo isolado
@@ -197,8 +217,8 @@ Já identificados e ainda não feitos.
 
 1. Corre os testes: `./gradlew :core:test :app:testDebugUnitTest`. Têm de ficar verdes.
 2. Escolhe uma defesa, tira-a do código e corre outra vez. Se nada falhar, a defesa não estava a ser
-   medida, e isso é um achado. Foi assim que se validaram `AttackTest`, `UnlockedKeyTest` e
-   `LockedStoreTest`.
+   medida, e isso é um achado. Foi assim que se validaram `AttackTest`, `UnlockedKeyTest`,
+   `LockedStoreTest`, `AuditoriaCorrecoesTest` e `Ataques16Test` (as mutações estão em `AUDITORIA.md`).
 3. Corre `tools/auditar-apk.sh` sobre o APK que tens instalado.
 4. Compila de novo e compara o SHA-256 do APK (secção Compilação reprodutível do `README.md`).
 5. Usa o desfazedor (`reczi-desfazer.jar`) para confirmar que por baixo de um disfarce só está

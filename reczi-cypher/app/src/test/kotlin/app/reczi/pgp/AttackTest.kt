@@ -2,6 +2,7 @@ package app.reczi.pgp
 
 import android.app.AlertDialog
 import android.app.Dialog
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,7 @@ import app.reczi.pgp.core.Pgp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -395,6 +397,85 @@ class AttackTest {
         // E o pedido para esconder as janelas das outras apps está feito.
         val privateFlags = WindowManager.LayoutParams::class.java.getField("privateFlags").getInt(activity.window.attributes)
         assertTrue("SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS", privateFlags and 0x80000 != 0)
+    }
+
+    /** Um toque (pousar e levantar) em [v], no ponto ([px], [py]) dele, com ou sem outra janela por cima. */
+    private fun tap(v: View, obscured: Boolean, px: Float = v.width / 2f, py: Float = v.height / 2f) {
+        val t = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val props = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER })
+            val coords = arrayOf(MotionEvent.PointerCoords().apply { x = px; y = py })
+            val flags = if (obscured) MotionEvent.FLAG_WINDOW_IS_OBSCURED else 0
+            val ev = MotionEvent.obtain(t, t, action, 1, props, coords, 0, 0, 1f, 1f, 0, 0, 0, flags)
+            v.dispatchTouchEvent(ev)
+            ev.recycle()
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+    }
+
+    /**
+     * Ataque: tapjacking num diálogo de escolha ("Apagar?", "Remover contacto?") no Android 8 a 11,
+     * onde as janelas das outras apps não se escondem (auditoria, achado 6). O botão principal e as
+     * listas ignoram toques que passam por baixo de outra janela; os mesmos toques, sem nada por cima,
+     * funcionam (assim o teste prova que os toques chegam). Os avisos só com "OK" ficam livres, para
+     * uma janela por cima nunca prender ninguém.
+     */
+    @Test
+    fun choiceDialogsIgnoreTapsThroughOverlays() {
+        launch()
+        dismissAlerts()
+        var yes = 0
+        activity.confirm("Apagar", "Apagar a nota?", "Apagar") { yes++ }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        val confirm = dialogs().last()
+        tap(confirm.getButton(AlertDialog.BUTTON_POSITIVE), obscured = true)
+        assertEquals("um toque por baixo de outra app não pode confirmar", 0, yes)
+        assertTrue(confirm.isShowing)
+        tap(confirm.getButton(AlertDialog.BUTTON_POSITIVE), obscured = false)
+        assertEquals("sem nada por cima, o mesmo toque confirma", 1, yes)
+
+        var chosen = -1
+        val list = with(activity) {
+            AlertDialog.Builder(this).setTitle("Escolhe").setItems(arrayOf("Apagar tudo", "Nada")) { _, i -> chosen = i }.showSecure()
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        val first = list.listView.getChildAt(0)
+        assertNotNull("a lista devia estar desenhada", first)
+        val (fx, fy) = first.left + first.width / 2f to first.top + first.height / 2f
+        tap(list.listView, obscured = true, fx, fy)
+        assertEquals("um toque por baixo de outra app não pode escolher", -1, chosen)
+        tap(list.listView, obscured = false, fx, fy)
+        assertEquals("sem nada por cima, o mesmo toque escolhe", 0, chosen)
+
+        activity.alert("Aviso", "Só com OK.")
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        val ok = dialogs().last()
+        tap(ok.getButton(AlertDialog.BUTTON_POSITIVE), obscured = true)
+        assertFalse("um aviso só com OK fecha-se sempre", ok.isShowing)
+    }
+
+    /**
+     * Ataque: outra app partilha com o Reczi (ou deixa na área de transferência) um texto gigante,
+     * para a app ficar presa a lê-lo (auditoria, achado 3). Acima de um milhão de caracteres, a app
+     * recusa logo, com um aviso, sem o ler. Um texto normal continua a passar.
+     */
+    @Test
+    fun hugeSharedOrPastedTextIsRefused() {
+        val line = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n"
+        val huge = line.repeat(MainActivity.MAX_INPUT_TEXT / line.length + 1)
+        assertTrue(huge.length > MainActivity.MAX_INPUT_TEXT)
+        launch(share(huge))
+        assertTrue("devia avisar que é grande de mais", visibleText().contains("grande de mais"))
+        dismissAlerts()
+        assertFalse("o texto gigante não pode chegar a nenhum campo", screen().filterIsInstance<EditText>().any { it.text.length > 10_000 })
+
+        val cm = app.getSystemService(ClipboardManager::class.java)
+        cm.setPrimaryClip(ClipData.newPlainText("", huge))
+        assertNull(activity.pasteTextOrNull())
+        assertTrue(visibleText().contains("grande de mais"))
+        dismissAlerts()
+        cm.setPrimaryClip(ClipData.newPlainText("", "olá"))
+        assertEquals("olá", activity.pasteTextOrNull())
     }
 
     // ------------------------------------------------------------------ quem pega no telemóvel

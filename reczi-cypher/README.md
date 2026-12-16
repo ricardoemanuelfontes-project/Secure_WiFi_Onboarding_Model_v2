@@ -10,7 +10,8 @@ App Android para encriptar e desencriptar mensagens com OpenPGP, compatível com
 - **Encriptar**: para um ou vários destinatários, sempre também para ti, assinado por omissão.
   Também podes escolher só a tua própria chave (uma nota para ti).
 - **Desencriptar**: mostra o texto só depois de confirmar a integridade, e diz quem assinou.
-  O botão "Responder" abre o Encriptar já com o remetente escolhido.
+  O botão "Responder" abre o Encriptar já com o remetente escolhido. Numa conversa disfarçada (1.6),
+  a resposta sai também em conversa e começa por responder à última frase que recebeste.
 - **Avisos de validade**: ao abrir, a app avisa das chaves que expiram nos próximos 30 dias.
 - **Assinar e verificar** (sem encriptar): texto assinado em claro, pronto a enviar por email
   (por exemplo a um CERT), e ficheiros com a assinatura à parte (`nome.asc`, que o GnuPG verifica
@@ -90,6 +91,21 @@ Daí em diante, as atualizações instalam-se por cima como antes.
 | até à 1.4.6 | `2c4c4454ea600bde0046fdd6299f86ef8e528fcd5f78bfae54538c075187c394` (chave perdida) |
 | 1.5 em diante | `2330f3130de47f4945bd24d6c447ef62f3de72d024d54036158a2b2bf7a724c3` |
 
+## Da 1.5 para a 1.6
+
+A 1.6 instala-se por cima da 1.5 (é a mesma chave de assinatura) e não perde nada.
+
+- **Os disfarces mudaram de formato.** Ficam mais curtos (ver Modo disfarçado), mas quem recebe
+  precisa da 1.6: a 1.5 e as anteriores não os abrem. A 1.6 abre os disfarces de todas as versões.
+  Enquanto o outro não atualizar, usa o PGP normal, que não mudou.
+- **Formato novo, a conversa**, com um "Responder" que segue o fio.
+- **"Responder" nas mensagens sem assinatura** (modo compacto) fechadas com código secreto: vai para
+  o contacto cujo código abriu a mensagem.
+- **Abrir uma mensagem é mais rápido** (0,4 s em vez de 1,1 s num portátil), e uma mensagem com
+  centenas de cópias falsas da chave de sessão já não prende a app ([AUDITORIA.md](AUDITORIA.md),
+  achado 7).
+- As correções da auditoria de dezembro e a BouncyCastle 1.87.
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -151,6 +167,13 @@ disfarce); só muda a forma de a escrever, e quem recebe não escolhe nada: a ap
   Cada palavra de três listas (substantivos, adjetivos, verbos) leva um byte.
 - **Disfarçado: crónica do dia-a-dia**: as novidades da semana ("No sábado à noite, a avó Graça fez
   cozido à portuguesa para toda a família."), com provérbios e expressões.
+- **Disfarçado: conversa** (1.6): uma mensagem comprida a um amigo, com novidades, perguntas,
+  convites e pedidos ("O Rui pediu para ir buscar o miúdo no domingo.", "Bora tomar um café daqui a
+  bocado?", "Sabes que a Carolina vai casar?"). Acaba sempre numa pergunta, num convite, num pedido
+  ou numa notícia, sorteados por igual. Quando quem recebe carrega em "Responder", a resposta sai
+  também em conversa e a primeira frase responde à última que chegou. A "O Rui pediu para ir buscar o
+  miúdo no domingo.", por exemplo, pode responder "Posso, mas só ao final do dia.". Quem lê as duas
+  mensagens na app de mensagens vê um diálogo com nexo. Precisa da 1.6.
 - **Disfarçado: diário de viagem**: uma volta por Portugal, com terras, tascas e monumentos.
 - **Disfarçado: relato de futebol**: lances, faltas e substituições ("Pouco depois, Rui Matos
   arranca pela esquerda e remata de longe!").
@@ -169,22 +192,28 @@ acentos, pontuação e quebras de linha não contam ao ler, por isso sobrevivem 
 mensagens fazem. O antigo formato "palavras" (palavras soltas) já não se oferece, mas continua a
 abrir.
 
-Tamanho, para uma mensagem curta (medido nos testes; depois de encriptar a app mostra o tamanho):
+Tamanho, para uma mensagem curta ("Chego às 8."): média de 20 disfarces, medida no `TamanhoTest`
+(`gradle test -Ptamanho=1`). Depois de encriptar, a app mostra o tamanho. O estudo completo, com
+onde vão os bytes e o que a 1.6 cortou, está em [pesquisa/TAMANHO.md](pesquisa/TAMANHO.md).
 
 | Formato | Chave ECC, normal | ECC, compacto | Chave RSA, normal | RSA, compacto |
 |---|---|---|---|---|
-| Poema | 113 versos | 58 versos | 460 versos | 170 versos |
-| Crónica | 155 frases | 78 frases | 606 frases | 228 frases |
-| Diário de viagem | 218 frases | 107 frases | 859 frases | 315 frases |
-| Relato de futebol | 149 frases | 70 frases | 575 frases | 218 frases |
-| Letra de rap | 130 barras | 64 barras | 526 barras | 190 barras |
-| Letra de rap 2 | 148 barras | 76 barras | 590 barras | 216 barras |
+| Poema | 95 versos | 41 versos | 447 versos | 158 versos |
+| Crónica | 129 frases | 59 frases | 589 frases | 208 frases |
+| Conversa | 230 frases | 102 frases | 1073 frases | 380 frases |
+| Diário de viagem | 180 frases | 79 frases | 839 frases | 297 frases |
+| Relato de futebol | 121 frases | 54 frases | 563 frases | 200 frases |
+| Letra de rap | 108 barras | 48 barras | 508 barras | 180 barras |
+| Letra de rap 2 | 123 barras | 54 barras | 572 barras | 203 barras |
+
+As frases da conversa são curtas: em caracteres, fica a meio da tabela. O código secreto acrescenta 1
+a 5 unidades.
 
 Com chaves RSA, as mensagens PGP são cerca de 4 vezes maiores. Para os textos corridos, o modo
 compacto ajuda muito.
 
 **Modo compacto** (em Escrever): a mensagem vai sem assinatura e sem cópia para ti, e fica com menos
-de metade do tamanho (175 em vez de 398 bytes numa mensagem curta). Em troca, o destinatário não
+de metade do tamanho (disfarçada, 159 em vez de 366 bytes numa mensagem curta). Em troca, o destinatário não
 confirma que é tua e tu não a consegues reler.
 
 A chave pública também pode ser partilhada disfarçada. A app reconhece sozinha um texto disfarçado
@@ -235,6 +264,11 @@ abrir; essas versões não abrem as mensagens novas com código. Pormenores em
 [CIFRA_QUINAS.md](CIFRA_QUINAS.md). Fica guardada só a chave derivada, dentro do cofre. Se mudarem a frase, as mensagens antigas com código deixam de
 abrir.
 
+**"Responder" sem assinatura (1.6).** Uma mensagem no modo compacto não leva assinatura, e por isso
+o "Responder" não sabia a quem responder. Se vier fechada com um código secreto, a resposta vai para
+o contacto cujo código a abriu: só vocês os dois têm esse código. Isto mostra que a mensagem veio de
+alguém que sabe a frase. Só a assinatura prova quem a escreveu.
+
 **Sal das duas chaves (1.4.6).** Até à 1.4.5, o scrypt usava um sal fixo, igual para toda a gente:
 quem preparasse uma tabela de frases comuns podia usá-la contra as mensagens de todos ao mesmo
 tempo. Agora o sal leva as impressões digitais das duas chaves (a tua e a do contacto, por ordem),
@@ -274,7 +308,7 @@ abriam mensagens assim.
 
 - **Sem Internet**: a app não tem acesso à rede. Os ficheiros só entram e saem quando os
   escolhes. Permissões: `HIDE_OVERLAY_WINDOWS`, para esconder janelas de outras apps por cima
-  desta (Android 12+; os toques são ignorados quando há algo por cima), e `CAMERA`, pedida só
+  desta (Android 12+), e `CAMERA`, pedida só
   quando carregas em "Ler QR" (as imagens não são guardadas, e podes recusar e usar uma fotografia).
 - **Chaves privadas protegidas em duas camadas**:
   1. A palavra-passe OpenPGP (mínimo 12 caracteres): AES-256, SHA-512 iterado com sal,
@@ -306,6 +340,10 @@ abriam mensagens assim.
   impressão digital, contador de PIN errado). Os cofres antigos passam para o formato novo na
   primeira abertura.
 - **Capturas de ecrã bloqueadas** (`FLAG_SECURE`), na janela principal e em cada diálogo.
+- **Toques por cima (tapjacking)**: os botões importantes ignoram toques enquanto outra app desenha
+  por cima da janela, e um aviso explica porquê. Desde a 1.6, também o botão principal e as listas
+  dos diálogos de escolha, em todas as versões (antes, nesses diálogos, só no Android 12+, onde as
+  janelas por cima ficam escondidas).
 - **Serviços de acessibilidade (Android 14+)**: o conteúdo da app fica escondido dos serviços de
   acessibilidade que não são ferramentas de acessibilidade. Esses serviços conseguem ler tudo o que
   está no ecrã (é o truque mais usado pelo spyware no Android) e o bloqueio de capturas não os
@@ -326,7 +364,8 @@ abriam mensagens assim.
 - **Aleatório só criptográfico**: chaves, nonces e sais vêm do `SecureRandom`, e também as
   escolhas que não protegem nada (a ordem dos moldes do disfarce, os parágrafos, o enchimento do
   fim). Um teste lê o código-fonte e recusa qualquer outro gerador.
-- **Criptografia**: feita pelo [PGPainless](https://pgpainless.org) 1.7.8 / BouncyCastle 1.82.
+- **Criptografia**: feita pelo [PGPainless](https://pgpainless.org) 1.7.8 / BouncyCastle 1.87
+  (forçado por cima do 1.82 que a PGPainless traz, pelos CVEs de 2026).
   Não há criptografia própria no OpenPGP. Os códigos QR usam o ZXing 3.5.3.
 - **Bibliotecas conferidas na compilação**: o Gradle descarregado tem de ter o SHA-256 oficial, e
   cada biblioteca (da app, do núcleo, dos testes e das ferramentas de compilação) tem o SHA-256 em
@@ -369,8 +408,10 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   que se declare ferramenta de acessibilidade): vê o que tu vês e o que escreves.
 - **O teclado**: um teclado de terceiros pode registar o que escreves. O pedido para não aprender
   é só um pedido; usa um teclado de confiança.
-- **Análise estatística do disfarce**: quem souber o que procura percebe que o texto foi gerado (as
-  palavras saem uniformes demais). É camuflagem, não esteganografia indetetável.
+- **Quem conhece a app**: as listas de palavras estão dentro da app, por isso quem as usar reconhece
+  um texto disfarçado. Num teste, reconheceu 40 de 40 disfarces e nenhum de 12 textos escritos por
+  pessoas. Com código secreto, não o abre, mas sabe que é do Reczi cypher. É camuflagem para quem lê
+  de passagem ou procura palavras, não esteganografia indetetável.
 - **Metadados fora da app**: com quem trocas mensagens, quando e quanto, na app de mensagens que
   usas.
 - **O tamanho da mensagem**: o comprimento do texto disfarçado deixa adivinhar o tamanho do que vai
@@ -382,7 +423,9 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   Garante-se que os dados não se recuperam, não que ninguém desconfie.
 - **Frases fracas no código secreto**: desde a 1.4.6 o sal é de cada par de chaves, por isso já não
   se testa uma frase contra as mensagens de toda a gente de uma vez; mas quem atacar o vosso par em
-  concreto pode experimentar frases comuns. Usa uma frase longa e pessoal. Os códigos combinados
+  concreto pode experimentar frases comuns, a uns 150 ms por tentativa num portátil (num teste,
+  "benfica1904" caiu à 6.ª tentativa). Cai só a camada de fora: por baixo continua o PGP. Usa uma
+  frase longa e pessoal. Os códigos combinados
   antes da 1.4.6 continuam com o sal antigo, igual para todos, até os combinarem de novo.
 - **Perder o telemóvel sem backup**: as chaves vão com ele.
 - **Verificar o destinatário errado**: confirmar o fingerprint de cada contacto é contigo.
@@ -406,10 +449,10 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
 
 ## Testes de ataque
 
-Para validar um mínimo de segurança, há duas baterias que fazem o papel de quem tenta tirar alguma
+Para validar um mínimo de segurança, há várias baterias que fazem o papel de quem tenta tirar alguma
 coisa da app. Não substituem uma auditoria independente, mas apanham os erros mais comuns.
 
-**`AttackTest`** (`./gradlew :app:testDebugUnitTest`), 13 cenários:
+**`AttackTest`** (`./gradlew :app:testDebugUnitTest`), 15 cenários:
 
 | Quem ataca | O que tenta | O que se verifica |
 |---|---|---|
@@ -419,7 +462,8 @@ coisa da app. Não substituem uma auditoria independente, mas apanham os erros m
 | Outra app | Partilhar um "ficheiro" que aponta para o cofre | Ignorado: a app só lê texto partilhado |
 | Outra app | Partilhar texto com a app bloqueada | Só aparece o ecrã do PIN; menu e "voltar" não passam |
 | Outra app | Capturas e gravação de ecrã | Todas as janelas e diálogos com FLAG_SECURE e escondidos da acessibilidade |
-| Outra app | Toques através de uma janela por cima (tapjacking) | Recusados |
+| Outra app | Toques através de uma janela por cima (tapjacking) | Recusados, também no botão principal e nas listas dos diálogos de escolha; os mesmos toques sem nada por cima passam, e os avisos só com "OK" fecham-se sempre |
+| Outra app | Partilhar ou deixar na área de transferência um texto gigante, para a app ficar presa | Recusado logo, com um aviso, sem o ler |
 | Quem pega no telemóvel | Adivinhar o PIN | Espera a partir do 5.º erro, que não se salta fechando a app |
 | Quem pega no telemóvel | Mudar a hora ou reiniciar para saltar a espera | Não salta |
 | Quem pega no telemóvel | Ler a área de transferência | Marcada como sensível e limpa ao fim de 45 s, mesmo com a app fechada |
@@ -429,7 +473,8 @@ coisa da app. Não substituem uma auditoria independente, mas apanham os erros m
 
 Para confirmar que os testes servem para alguma coisa, estragou-se a app de propósito (sem
 FLAG_SECURE, sem proteção contra toques por cima, a espera do PIN pela hora, sem limpar o ecrã ao
-fim de 5 minutos), e de cada vez falhou o teste certo.
+fim de 5 minutos; na 1.6, sem a proteção nos diálogos de escolha e sem o limite do texto partilhado
+ou colado), e de cada vez falhou o teste certo.
 
 **`UnlockedKeyTest`** e **`LockedStoreTest`** (1.4.6), com chaves que se portam como as do Android 15:
 
@@ -444,6 +489,18 @@ fim de 5 minutos), e de cada vez falhou o teste certo.
 Também aqui se estragou a app de propósito (o erro a ler o PIN a contar como "sem PIN", as
 leituras bloqueadas a passar por "ilegível", a chave nova sem a exigência do desbloqueio), e de
 cada vez falhou o teste certo.
+
+**`Ataques16Test`** (núcleo, 1.6; corre com `gradle test` em `core/`), 14 ataques ao que a 1.6 trouxe:
+o disfarce v4 com a Moldura, a conversa e o "Responder". Inclui mudar cada bit, cortar e acrescentar,
+mexer nas frases, 5000 mensagens forjadas, a mesma mensagem 8000 vezes à procura de padrões, pontos
+de ordem baixa do X25519, cópias falsas da chave de sessão e textos hostis de um milhão de
+caracteres. Também mede dois limites: o que vê quem conhece a app, e quanto aguenta uma frase fraca.
+Encontrou um problema, as cópias falsas que prendiam a app, que foi corrigido. Depois estragou-se de
+propósito cada defesa nova (7 mutações), e os testes apanharam todas: 6 pela bateria, 1 pelo
+`ConversaTest`. Resultados em [AUDITORIA.md](AUDITORIA.md).
+
+**`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um
+falha sem a sua correção.
 
 **`tools/auditar-apk.sh`** olha para o APK final como quem o descarrega: não é depurável, cópias de
 segurança desligadas, só as permissões esperadas e sem Internet, só a atividade principal aberta,

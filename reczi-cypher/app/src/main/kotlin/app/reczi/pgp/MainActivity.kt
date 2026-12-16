@@ -1501,36 +1501,38 @@ class MainActivity : Activity(), Ui {
         const val FORMAT_LYRICS2 = 8
         const val FORMAT_CHAT = 9
         const val PREF_COMPACT = "compact"
-        /** Os formatos oferecidos, pela ordem do menu. */
+        /** Desde a 1.6 todos os disfarces saem no formato v4 (com a Moldura), que as versões antigas não leem. */
+        private const val ONLY_16 = "Quem recebe precisa do Reczi cypher 1.6 ou mais recente."
+        /** Os formatos oferecidos, pela ordem do menu. Os tamanhos são médias medidas (TamanhoTest, chaves ECC). */
         val FORMATS = listOf(
             Format(FORMAT_PGP, "PGP normal", null, "",
                 "Mensagem PGP normal: abre em qualquer programa OpenPGP (GnuPG, etc.), mas vê-se logo que é PGP."),
             Format(FORMAT_CODE, "Disfarçado: código", Disguise.Style.Code, "",
-                "Parece um código ao acaso; não se vê que é PGP. É o mais curto. Só quem usa o Reczi cypher o consegue abrir."),
+                "Parece um código ao acaso; não se vê que é PGP. É o mais curto. $ONLY_16"),
             Format(FORMAT_POEM, "Disfarçado: poema", Disguise.Style.Poem, "versos",
-                "Parece um poema em português, em quadras. Uma mensagem curta dá à volta de 100 versos (cerca de 50 com o modo compacto); " +
-                    "com chaves RSA, bastante mais. Só quem usa o Reczi cypher o consegue abrir."),
+                "Parece um poema em português, em quadras. Uma mensagem curta dá à volta de 95 versos (cerca de 40 com o modo compacto); " +
+                    "com chaves RSA, bastante mais. $ONLY_16"),
             Format(FORMAT_CHRONICLE, "Disfarçado: crónica do dia-a-dia", Disguise.Style.Chronicle, "frases",
                 "Parece uma carta com as novidades da semana (\"a tia Rosa foi à praça…\"). Lê-se como texto normal, mas é comprido: " +
-                    "uma mensagem curta dá à volta de 150 frases (80 com o modo compacto). Só quem usa o Reczi cypher o consegue abrir."),
+                    "uma mensagem curta dá à volta de 130 frases (60 com o modo compacto). $ONLY_16"),
             Format(FORMAT_CHAT, "Disfarçado: conversa", Disguise.Style.Chat, "frases",
                 "Parece uma mensagem comprida a um amigo: novidades, perguntas, convites, pedidos. Acaba sempre numa pergunta, " +
                     "convite, pedido ou notícia; quando respondes (Desencriptar > Responder), a tua resposta começa por lhe responder " +
-                    "(a um convite, sim ou não; a uma pergunta, uma resposta). Uma mensagem curta dá à volta de 120 frases (55 com o " +
-                    "modo compacto). Quem recebe precisa do Reczi cypher 1.6 ou mais recente."),
+                    "(a um convite, sim ou não; a uma pergunta, uma resposta). Uma mensagem curta dá à volta de 230 frases curtas " +
+                    "(100 com o modo compacto). $ONLY_16"),
             Format(FORMAT_TRIP, "Disfarçado: diário de viagem", Disguise.Style.Trip, "frases",
                 "Parece o diário de uma viagem por Portugal: terras, tascas, monumentos. É o mais comprido dos textos: " +
-                    "uma mensagem curta dá à volta de 200 frases (100 com o modo compacto). Só quem usa o Reczi cypher o consegue abrir."),
+                    "uma mensagem curta dá à volta de 180 frases (80 com o modo compacto). $ONLY_16"),
             Format(FORMAT_FOOTBALL, "Disfarçado: relato de futebol", Disguise.Style.Football, "frases",
-                "Parece o relato de um jogo: cruzamentos, remates, substituições. Uma mensagem curta dá à volta de 150 frases " +
-                    "(70 com o modo compacto). Só quem usa o Reczi cypher o consegue abrir."),
+                "Parece o relato de um jogo: cruzamentos, remates, substituições. Uma mensagem curta dá à volta de 120 frases " +
+                    "(55 com o modo compacto). $ONLY_16"),
             Format(FORMAT_LYRICS, "Disfarçado: letra de rap", Disguise.Style.Lyrics, "barras",
-                "Parece uma letra de rap, com barras rimadas aos pares: deuses antigos, futebol, géneros musicais. É o mais curto dos textos: " +
-                    "uma mensagem curta dá à volta de 130 barras (65 com o modo compacto). Só quem usa o Reczi cypher o consegue abrir."),
+                "Parece uma letra de rap, com barras rimadas aos pares: deuses antigos, futebol, géneros musicais. Depois do poema, " +
+                    "é o mais curto: uma mensagem curta dá à volta de 110 barras (50 com o modo compacto). $ONLY_16"),
             Format(FORMAT_LYRICS2, "Disfarçado: letra de rap 2", Disguise.Style.Lyrics2, "barras",
                 "Como a letra de rap, mas mais variada: heróis, musas e criaturas ao lado dos deuses, nunca o mesmo nome duas vezes na " +
-                    "mesma barra, e mais formas de começar e acabar (às vezes nenhuma). Uma mensagem curta dá à volta de 150 barras " +
-                    "(75 com o modo compacto). Quem recebe precisa do Reczi cypher 1.4.4 ou mais recente.")
+                    "mesma barra, e mais formas de começar e acabar (às vezes nenhuma). Uma mensagem curta dá à volta de 125 barras " +
+                    "(55 com o modo compacto). $ONLY_16")
         )
 
         /** O formato com este id; o antigo "palavras" passa a crónica, e um id desconhecido a PGP normal. */
@@ -1547,12 +1549,14 @@ class MainActivity : Activity(), Ui {
         const val FLAG_PARTIALLY_OBSCURED = 0x2
 
         /**
-         * Limite do texto partilhado ou colado: 1 milhão de caracteres. Uma mensagem real tem uns
-         * KB (um disfarce comprido, umas dezenas); acima disto só um ataque (auditoria, achado 3).
-         * O próprio Android já corta perto disto (as partilhas passam pelo Binder, com 1 MB).
+         * Limite do texto partilhado ou colado: 1 milhão de caracteres (auditoria, achado 3). Uma
+         * mensagem curta tem uns KB, e disfarçada em prosa umas dezenas de milhares de caracteres; só
+         * uma mensagem muito comprida disfarçada em prosa chega cá, e o Encriptar avisa quando isso
+         * acontece. O próprio Android já corta perto disto (as partilhas passam pelo Binder, com 1 MB).
          */
         const val MAX_INPUT_TEXT = 1 shl 20
-        const val TEXT_TOO_BIG = "O texto é grande de mais (mais de um milhão de caracteres). Uma mensagem ou uma chave nunca é deste tamanho."
+        const val TEXT_TOO_BIG = "O texto é grande de mais: passa de um milhão de caracteres, o máximo que a app lê. Se for uma " +
+            "mensagem muito comprida disfarçada em texto, pede-a no formato código ou em PGP normal."
     }
 }
 

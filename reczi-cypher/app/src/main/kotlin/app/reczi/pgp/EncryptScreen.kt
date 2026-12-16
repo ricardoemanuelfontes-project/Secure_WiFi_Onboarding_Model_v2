@@ -13,6 +13,7 @@ import app.reczi.pgp.MainActivity.Companion.FORMATS
 import app.reczi.pgp.MainActivity.Companion.FORMAT_CHAT
 import app.reczi.pgp.MainActivity.Companion.FORMAT_PGP
 import app.reczi.pgp.MainActivity.Companion.KIND_FILE_ENC
+import app.reczi.pgp.MainActivity.Companion.MAX_INPUT_TEXT
 import app.reczi.pgp.MainActivity.Companion.PREF_COMPACT
 import app.reczi.pgp.MainActivity.Companion.TAB_KEYS
 import app.reczi.pgp.MainActivity.Companion.VP_CONTACT_CODE
@@ -268,6 +269,9 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         val words = text.split(Regex("\\s+")).count { it.isNotEmpty() }
         val size = "Tamanho: $units ${fmt.unit}, cerca de $words palavras."
         return when {
+            // A app não aceita colar nem receber por partilha mais do que isto (auditoria, achado 3).
+            text.length > MAX_INPUT_TEXT -> "$size Passa de um milhão de caracteres: quem recebe não o consegue colar nem " +
+                "partilhar com a app. Usa o formato código ou o PGP normal, ou divide a mensagem."
             words < 1500 -> size
             small -> "$size Ficou comprido (as chaves RSA e as mensagens longas dão textos maiores); " +
                 "o código ou o poema ficam mais curtos."

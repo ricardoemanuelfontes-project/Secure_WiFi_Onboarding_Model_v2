@@ -1,6 +1,6 @@
 # Ideias para o Reczi cypher
 
-Ideias discutidas, ainda nenhuma feita. Ficam aqui para decidir mais tarde. O que já está decidido
+Ideias discutidas. As 6 e 7 foram feitas na 1.6; as outras ficam aqui para decidir mais tarde. O que já está decidido
 e feito está no `README.md`; os limites e o que está em aberto, no `THREAT_MODEL.md`.
 
 ## Ordem proposta
@@ -10,8 +10,8 @@ e feito está no `README.md`; os limites e o que está em aberto, no `THREAT_MOD
 3. Chaves rotativas (sigilo futuro), por cima do modo "só código".
 4. Menu de email.
 5. Formatos de disfarce mais ricos, guiados pelo detetor.
-6. Mensagens mais curtas (agendado).
-7. Disfarce em forma de conversa, com respostas que seguem o fio (agendado).
+6. Mensagens mais curtas: feito na 1.6.
+7. Disfarce em forma de conversa, com respostas que seguem o fio: feito na 1.6.
 
 ## 1. Detetor estatístico do disfarce
 
@@ -26,8 +26,9 @@ fixo, frases do mesmo molde, palavras distribuídas de forma demasiado uniforme)
 
 Não tirar o PGP: pô-lo ao lado, como opção para conversas a dois.
 
-- Ganho principal: mensagens 3 a 5 vezes mais curtas (uma mensagem curta passa de 200 a 420 bytes
-  para 60 a 80). Menos texto é menos prova estatística.
+- Ganho principal: mensagens 4 vezes mais curtas do que no modo compacto. Medido na 1.6
+  (`pesquisa/TAMANHO.md`): uma mensagem curta tem hoje 159 a 374 bytes disfarçada, e ficaria com uns
+  40 (nonce, texto, etiqueta de 16 bytes). Menos texto é menos prova estatística.
 - Sabe-se que veio do outro, porque só os dois têm a chave. Não há assinatura que prove a terceiros
   quem escreveu (negação plausível).
 - Para ser seguro:
@@ -76,31 +77,43 @@ sem precisar do PC.
 - Limite honesto: contra um especialista dedicado, texto gerado por moldes nunca fica indetetável. O
   objetivo é passar despercebido em escala (filtros, varrimentos automáticos).
 
-## 6. Mensagens mais curtas (agendado)
+## 6. Mensagens mais curtas (feito na 1.6)
 
-Estudar onde se gastam os bytes e quanto se pode cortar, antes de mexer em código:
-- O que custa cada parte hoje: cabeçalho, nonce, etiqueta, o próprio texto, e a expansão do disfarce
-  (bits por palavra).
-- Comprimir antes de cifrar (dicionário próprio para português curto, onde o zlib quase não ajuda).
-- Nonce e etiqueta mais curtos: quanto se pode tirar sem abrir porta a ataques.
-- Codificação mais densa no disfarce (mais vocabulário = mais bits por palavra).
+O estudo completo está em `pesquisa/TAMANHO.md`. Em resumo:
 
-## 7. Disfarce em forma de conversa (agendado)
+- **Cortado:** a Moldura tira os 16 bytes fixos de cada cópia escondida da chave de sessão e o
+  cabeçalho do pacote de dados, e repõe-nos do outro lado byte a byte. O nonce passou de 16 para 12
+  bytes. Numa mensagem curta, de 404 para 366 bytes (normal) e de 181 para 159 (compacta).
+- **Não cortado:** a etiqueta de 4 bytes (é o que recusa alterações antes do PGP), o nonce abaixo de
+  12 bytes (o risco de repetição cresce depressa), e tudo o que é PGP por dentro.
+- **Comprimir não ajuda:** numa mensagem curta, quase tudo são chaves e assinatura, que são
+  aleatórias. Um dicionário próprio só ganharia nos 12 bytes do texto.
+- **Codificação mais densa:** fica para o ponto 5. Mais bits por palavra querem dizer frases menos
+  naturais.
+- O que ainda encurtaria muito é o modo "só código" (ponto 2), que fica para decidires.
 
-O texto disfarçado parece uma troca de mensagens entre duas pessoas: quem recebe carrega em
-"Responder" e a resposta cifrada sai como uma resposta com sentido à mensagem recebida (uma
-pergunta recebe uma resposta, um convite recebe um sim ou um não, e assim por diante).
-Pontos a estudar:
-- Moldes de diálogo: tipos de mensagem (pergunta, convite, notícia, pedido) e respostas que
-  encaixam em cada tipo, guardados com a conversa para a resposta seguinte seguir o fio.
-- Quanto custa em tamanho (escolher o molde gasta bits que não levam mensagem).
-- Se a conversa no conjunto passa no detetor do ponto 1.
+## 7. Disfarce em forma de conversa (feito na 1.6)
+
+Formato "conversa": novidades, perguntas, convites e pedidos, a acabar numa pergunta, num convite,
+num pedido ou numa notícia, sorteados por igual. Ao carregar em "Responder", a app lê o tipo da
+última frase da mensagem recebida, e a resposta disfarçada começa por uma frase que lhe responde (a
+um convite, sim ou não; a uma pergunta, uma resposta). Nada fica guardado: o fio está no próprio
+texto.
+
+- Custo: uma mensagem curta dá à volta de 230 frases curtas (102 no modo compacto), cerca de 22
+  caracteres por byte, a meio da tabela dos formatos.
+- Atacado na bateria da 1.6 (`Ataques16Test`, ver `AUDITORIA.md`): alterações recusadas, fins
+  equilibrados, o "Responder" só para quem tem o código.
+- Falta: medir a conversa com o detetor do ponto 1, que ainda não existe. A bateria só mediu o
+  observador que conhece a app e as listas, e esse reconhece-a sempre.
 
 ## Testes de ataque a juntar
 
 - O detetor estatístico (ponto 1).
 - Fuzzing do email, se esse menu avançar (anexos e MIME maliciosos).
-- Mutação de cada defesa nova: tirar a defesa tem de fazer falhar o teste certo.
+- Mutação de cada defesa nova: tirar a defesa tem de fazer falhar o teste certo. Feito para as
+  defesas da 1.6 (11 de 11 apanhadas, 7 no núcleo e 4 na app, ver `AUDITORIA.md`); continua a ser a
+  regra para as próximas.
 - Teste num telemóvel real com Android 15 (o cofre "só desbloqueado" só foi testado no computador).
 
 ## Fica de fora, de propósito
