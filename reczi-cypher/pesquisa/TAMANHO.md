@@ -63,11 +63,11 @@ mensagem normal).
 
 ### Uma ideia que fica para decidires: "modo só código"
 
-Está descrita em `IDEIAS.md` (ponto 2). Entre duas pessoas que trocaram uma chave aleatória em
-pessoa, a mensagem podia ir só com uma cifra simétrica, sem PGP por baixo. "Chego às 8." ficaria
-com uns 40 bytes: nonce, texto e uma etiqueta completa de 16 bytes. Hoje são 159 no modo compacto
-(374 numa normal com código). Seria 4 vezes mais curta do que a compacta, em todos os formatos: um
-poema de uns 10 versos, uma conversa de umas 25 frases.
+Está descrita em `IDEIAS.md` (ponto 4, "Conversa privada"). Entre duas pessoas que trocaram uma
+chave aleatória em pessoa, a mensagem podia ir só com uma cifra simétrica, sem PGP por baixo. "Chego
+às 8." ficaria com uns 40 bytes: nonce, texto e uma etiqueta completa de 16 bytes. Hoje são 159 no
+modo compacto (374 numa normal com código). Seria 4 vezes mais curta do que a compacta, em todos os
+formatos: um poema de uns 10 versos, uma conversa de umas 25 frases.
 
 O preço:
 
@@ -77,7 +77,8 @@ O preço:
   tentativa, ver AUDITORIA.md); nesse modo, lia a mensagem;
 - não há assinatura.
 
-Mexe no PGP, por isso não o fiz.
+Não mexe no PGP, que fica tal como está, mas é um caminho sem ele: por isso ficou para decidires.
+No plano repensado depois da 1.6 (`IDEIAS.md`), junta-se às chaves que rodam.
 
 ## Tamanho de cada formato
 
