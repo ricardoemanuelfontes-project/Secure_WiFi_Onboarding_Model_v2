@@ -9,10 +9,12 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
+import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.core.Pgp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -101,16 +103,51 @@ class PrivacyFlowTest {
     }
 
     private fun formatSpinner(): Spinner =
-        screen().filterIsInstance<Spinner>().first { s -> (0 until s.adapter.count).any { s.adapter.getItem(it).toString() == LYRICS } }
+        screen().filterIsInstance<Spinner>().first { s -> (0 until s.adapter.count).any { s.adapter.getItem(it).toString() == POEM } }
 
     private fun selectedFormat(): String = formatSpinner().selectedItem.toString()
+
+    private fun chooseFormat(label: String) {
+        val spinner = formatSpinner()
+        spinner.setSelection((0 until spinner.adapter.count).first { spinner.adapter.getItem(it).toString() == label })
+        idle()
+    }
+
+    private fun openWrite() {
+        dismissAlerts()
+        click("☰")
+        click("✉  Escrever (encriptar)")
+    }
+
+    private fun box(text: String): CheckBox? = screen().filterIsInstance<CheckBox>().firstOrNull { it.text.startsWith(text) }
+
+    private fun codeBox(): CheckBox? = box("Fechar com o código secreto de Rui")
+
+    /** Encripta [text] (sem assinar, para não pedir a palavra-passe) e devolve o que saiu. */
+    private fun encryptNow(text: String): String {
+        box("Assinar com a minha chave")!!.let { if (it.isChecked) it.performClick() }
+        screen().filterIsInstance<EditText>().first { it.hint?.toString() == "Mensagem" }.setText(text)
+        click("Encriptar")
+        waitIdle()
+        return screen().filterIsInstance<EditText>().map { it.text.toString() }.first { it.lines().size > 20 }
+    }
+
+    /** As escolhas guardam-se no cofre em segundo plano: espera que lá chegue [value]. */
+    private fun waitForPref(name: String, value: String?) {
+        val end = System.currentTimeMillis() + 30_000
+        while (Vaults.vault(app).prefs()[name] != value) {
+            check(System.currentTimeMillis() < end) { "$name não ficou $value" }
+            idle()
+            Thread.sleep(30)
+        }
+    }
 
     @Test
     fun oldPlainPrefsMoveIntoTheVault() {
         prefs().edit()
             .putInt("fmt-$ruiFpr", 7).putBoolean("usecode-$ruiFpr", true)
             .putStringSet("backedUp", setOf(myFpr))
-            .putInt("format", 7).putBoolean("useCode", false)
+            .putInt("format", 7).putBoolean("useCode", true)
             .putBoolean("welcomed", true)
             .commit()
         launch()
@@ -121,13 +158,16 @@ class PrivacyFlowTest {
         assertEquals("7", p["fmt-$ruiFpr"])
         assertEquals("1", p["usecode-$ruiFpr"])
         assertEquals("1", p["backedup-$myFpr"])
-        assertEquals("7", p["format"])
+        // A opção geral do código acabou na 1.7 (vem ligado, e fica lembrado com cada contacto): só sai.
         assertFalse(p.containsKey("useCode"))
-        // E a app continua a saber que a chave tem backup e que o formato era a letra de rap.
+        // A app continua a saber que a chave tem backup. O formato era a letra de rap, que deixou de
+        // se escrever na 1.7: passa a poema, também no que fica guardado (sem a passagem para o
+        // cofre, estaria "PGP normal").
         dismissAlerts()
         click("☰")
         click("✉  Escrever (encriptar)")
-        assertEquals(LYRICS, selectedFormat())
+        assertEquals(POEM, selectedFormat())
+        waitForPref("format", "3")
     }
 
     @Test
@@ -138,17 +178,15 @@ class PrivacyFlowTest {
         click("✉  Escrever (encriptar)")
         screen().filterIsInstance<CheckBox>().first { it.text.startsWith("Rui") }.performClick()
         screen().filterIsInstance<CheckBox>().first { it.text.toString() == "Assinar com a minha chave" }.performClick() // sem palavra-passe
-        val spinner = formatSpinner()
-        spinner.setSelection((0 until spinner.adapter.count).first { spinner.adapter.getItem(it).toString() == LYRICS })
-        idle()
+        chooseFormat(POEM)
         screen().filterIsInstance<EditText>().first { it.hint?.toString() == "Mensagem" }.setText("encontro às 8")
         click("Encriptar")
         waitIdle()
         assertTrue(screen().filterIsInstance<EditText>().any { it.text.lines().size > 20 })
 
         val p = Vaults.vault(app).prefs()
-        assertEquals("7", p["fmt-$ruiFpr"])
-        assertEquals("7", p["format"])
+        assertEquals("3", p["fmt-$ruiFpr"])
+        assertEquals("3", p["format"])
         // Nada sobre o Rui fora do cofre: nem nas preferências do Android nem nos nomes dos ficheiros.
         assertFalse(prefs().all.toString().contains(ruiFpr))
         val files = app.noBackupFilesDir.walkTopDown().filter { it.isFile }.map { it.name }.toList()
@@ -160,7 +198,62 @@ class PrivacyFlowTest {
         dismissAlerts()
         click("☰")
         click("✉  Escrever (encriptar)")
-        assertEquals(LYRICS, selectedFormat())
+        assertEquals(POEM, selectedFormat())
+    }
+
+    /**
+     * 1.7: escrevem-se só o PGP normal, o código e o poema. Os outros formatos continuam a abrir,
+     * e quem os tinha escolhido (em geral ou com um contacto) passa a poema.
+     */
+    @Test
+    fun onlyThreeFormatsAreWritten() {
+        launch()
+        openWrite()
+        val s = formatSpinner()
+        assertEquals(listOf("PGP normal", "Disfarçado: código", POEM), (0 until s.adapter.count).map { s.adapter.getItem(it).toString() })
+        for (old in listOf(2, 4, 5, 6, 7, 8, 9)) assertEquals(MainActivity.FORMAT_POEM, MainActivity.formatById(old).id)
+        assertEquals(MainActivity.FORMAT_CODE, MainActivity.formatById(MainActivity.FORMAT_CODE).id)
+        assertEquals(MainActivity.FORMAT_PGP, MainActivity.formatById(42).id)
+    }
+
+    /**
+     * 1.7: com um contacto com quem há código secreto, a opção vem ligada. Desligada, fica
+     * desligada para esse contacto, também depois de fechar e abrir a app.
+     */
+    @Test
+    fun secretCodeComesOnAndStaysOffOnceTurnedOff() {
+        Vaults.vault(app).setCode(ruiFpr, "o gato comeu a sardinha".toCharArray())
+        launch()
+        openWrite()
+        box("Rui")!!.performClick()
+        chooseFormat(POEM)
+        assertTrue(codeBox()!!.isChecked)
+        // Fechada com o código: a chave fixa da app não tira o disfarce, o código do Rui sim.
+        val closed = encryptNow("encontro às 8")
+        assertNull(Disguise.reveal(closed))
+        assertEquals(ruiFpr, Vaults.vault(app).reveal(closed)?.codeFpr)
+
+        codeBox()!!.performClick()
+        assertFalse(codeBox()!!.isChecked)
+        // Tirar e voltar a pôr o Rui (antes de a escrita no cofre acabar) não a volta a ligar.
+        box("Rui")!!.performClick()
+        assertNull(codeBox())
+        box("Rui")!!.performClick()
+        assertFalse(codeBox()!!.isChecked)
+        waitForPref("usecode-$ruiFpr", "0")
+
+        controller.pause().stop().destroy()
+        launch()
+        openWrite()
+        box("Rui")!!.performClick()
+        assertEquals(POEM, selectedFormat())
+        assertFalse(codeBox()!!.isChecked)
+        val open = encryptNow("encontro às 9")
+        assertNotNull(Disguise.reveal(open))
+
+        // E ligada outra vez, fica "1".
+        codeBox()!!.performClick()
+        waitForPref("usecode-$ruiFpr", "1")
     }
 
     @Test
@@ -202,6 +295,6 @@ class PrivacyFlowTest {
     }
 
     private companion object {
-        const val LYRICS = "Disfarçado: letra de rap"
+        const val POEM = "Disfarçado: poema"
     }
 }

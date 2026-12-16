@@ -573,7 +573,8 @@ class MainActivity : Activity(), Ui {
             k.startsWith(LEGACY_CONTACT_CODE) && v == true -> moved[VP_CONTACT_CODE + k.removePrefix(LEGACY_CONTACT_CODE)] = "1"
             k == LEGACY_BACKED_UP && v is Set<*> -> v.filterIsInstance<String>().forEach { moved[VP_BACKED_UP + it] = "1" }
             k == LEGACY_FORMAT && v is Int && v != FORMAT_PGP -> moved[VP_FORMAT] = v.toString()
-            k == LEGACY_USE_CODE && v == true -> moved[VP_USE_CODE] = "1"
+            // LEGACY_USE_CODE só sai das preferências: desde a 1.7 o código vem ligado por omissão,
+            // e o que fica lembrado é a escolha com cada contacto.
         }
         vault.setPrefs(moved.filterKeys { Vault.isPrefName(it) })
         prefs.edit().apply { old.keys.forEach { remove(it) } }.commit()
@@ -1375,8 +1376,8 @@ class MainActivity : Activity(), Ui {
      * [format]: o id do formato ([Format.id]). [codeFpr]: contacto cujo código secreto fecha a camada
      * de fora (só nos formatos disfarçados); [myFpr]: a tua chave que envia (o código é do par).
      */
-    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null, answering: String? = null): String =
-        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering) } ?: armored
+    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null): String =
+        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr) } ?: armored
 
     /** Combinar (ou mudar) o código secreto com um contacto. */
     internal fun askSecretCode(c: Contact) {
@@ -1438,10 +1439,10 @@ class MainActivity : Activity(), Ui {
         const val PREF_STEPS_HIDDEN = "stepsHidden"
         // Preferências privadas, no cofre (cifradas): dizem com quem e como comunicas.
         const val VP_CONTACT_FORMAT = "fmt-"
+        /** Código secreto com cada contacto: "0" desligado, "1" ligado; sem nada guardado vem ligado (1.7). */
         const val VP_CONTACT_CODE = "usecode-"
         const val VP_BACKED_UP = "backedup-"
         const val VP_FORMAT = "format"
-        const val VP_USE_CODE = "useCode"
         // Onde ficavam até à 1.4.2, em claro nas preferências do Android (só para as passar para o cofre).
         const val LEGACY_CONTACT_FORMAT = "fmt-"
         const val LEGACY_CONTACT_CODE = "usecode-"
@@ -1503,41 +1504,28 @@ class MainActivity : Activity(), Ui {
         const val PREF_COMPACT = "compact"
         /** Desde a 1.6 todos os disfarces saem no formato v4 (com a Moldura), que as versões antigas não leem. */
         private const val ONLY_16 = "Quem recebe precisa do Reczi cypher 1.6 ou mais recente."
-        /** Os formatos oferecidos, pela ordem do menu. Os tamanhos são médias medidas (TamanhoTest, chaves ECC). */
+        /**
+         * Os formatos que se escrevem, pela ordem do menu. Desde a 1.7 são só estes três (IDEIAS.md,
+         * "Disfarce: um formato só"). Os outros (crónica, conversa, viagem, futebol, rap e rap 2)
+         * continuam a abrir, porque [Disguise.reveal] lê todos, mas já não se escrevem. Os tamanhos são
+         * médias medidas (TamanhoTest, chaves ECC).
+         */
         val FORMATS = listOf(
             Format(FORMAT_PGP, "PGP normal", null, "",
                 "Mensagem PGP normal: abre em qualquer programa OpenPGP (GnuPG, etc.), mas vê-se logo que é PGP."),
             Format(FORMAT_CODE, "Disfarçado: código", Disguise.Style.Code, "",
-                "Parece um código ao acaso; não se vê que é PGP. É o mais curto. $ONLY_16"),
+                "Parece um código ao acaso; não se vê que é PGP. É o mais curto, o melhor para mensagens compridas. $ONLY_16"),
             Format(FORMAT_POEM, "Disfarçado: poema", Disguise.Style.Poem, "versos",
                 "Parece um poema em português, em quadras. Uma mensagem curta dá à volta de 95 versos (cerca de 40 com o modo compacto); " +
                     "com chaves RSA, bastante mais. $ONLY_16"),
-            Format(FORMAT_CHRONICLE, "Disfarçado: crónica do dia-a-dia", Disguise.Style.Chronicle, "frases",
-                "Parece uma carta com as novidades da semana (\"a tia Rosa foi à praça…\"). Lê-se como texto normal, mas é comprido: " +
-                    "uma mensagem curta dá à volta de 130 frases (60 com o modo compacto). $ONLY_16"),
-            Format(FORMAT_CHAT, "Disfarçado: conversa", Disguise.Style.Chat, "frases",
-                "Parece uma mensagem comprida a um amigo: novidades, perguntas, convites, pedidos. Acaba sempre numa pergunta, " +
-                    "convite, pedido ou notícia; quando respondes (Desencriptar > Responder), a tua resposta começa por lhe responder " +
-                    "(a um convite, sim ou não; a uma pergunta, uma resposta). Uma mensagem curta dá à volta de 230 frases curtas " +
-                    "(100 com o modo compacto). $ONLY_16"),
-            Format(FORMAT_TRIP, "Disfarçado: diário de viagem", Disguise.Style.Trip, "frases",
-                "Parece o diário de uma viagem por Portugal: terras, tascas, monumentos. É o mais comprido dos textos: " +
-                    "uma mensagem curta dá à volta de 180 frases (80 com o modo compacto). $ONLY_16"),
-            Format(FORMAT_FOOTBALL, "Disfarçado: relato de futebol", Disguise.Style.Football, "frases",
-                "Parece o relato de um jogo: cruzamentos, remates, substituições. Uma mensagem curta dá à volta de 120 frases " +
-                    "(55 com o modo compacto). $ONLY_16"),
-            Format(FORMAT_LYRICS, "Disfarçado: letra de rap", Disguise.Style.Lyrics, "barras",
-                "Parece uma letra de rap, com barras rimadas aos pares: deuses antigos, futebol, géneros musicais. Depois do poema, " +
-                    "é o mais curto: uma mensagem curta dá à volta de 110 barras (50 com o modo compacto). $ONLY_16"),
-            Format(FORMAT_LYRICS2, "Disfarçado: letra de rap 2", Disguise.Style.Lyrics2, "barras",
-                "Como a letra de rap, mas mais variada: heróis, musas e criaturas ao lado dos deuses, nunca o mesmo nome duas vezes na " +
-                    "mesma barra, e mais formas de começar e acabar (às vezes nenhuma). Uma mensagem curta dá à volta de 125 barras " +
-                    "(55 com o modo compacto). $ONLY_16")
         )
 
-        /** O formato com este id; o antigo "palavras" passa a crónica, e um id desconhecido a PGP normal. */
+        /** Formatos que deixaram de se escrever na 1.7 (continuam a abrir). Quem os tinha escolhido passa a poema. */
+        private val RETIRED = setOf(FORMAT_WORDS, FORMAT_CHRONICLE, FORMAT_CHAT, FORMAT_TRIP, FORMAT_FOOTBALL, FORMAT_LYRICS, FORMAT_LYRICS2)
+
+        /** O formato com este id; os que deixaram de se escrever passam a poema, e um id desconhecido a PGP normal. */
         fun formatById(id: Int): Format =
-            FORMATS.firstOrNull { it.id == (if (id == FORMAT_WORDS) FORMAT_CHRONICLE else id) } ?: FORMATS[0]
+            FORMATS.firstOrNull { it.id == (if (id in RETIRED) FORMAT_POEM else id) } ?: FORMATS[0]
 
         fun formatPosition(id: Int): Int = FORMATS.indexOf(formatById(id))
         const val EXPIRY_WARN_DAYS = 30L

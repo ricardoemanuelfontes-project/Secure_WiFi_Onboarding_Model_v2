@@ -10,7 +10,6 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.MainActivity.Companion.FORMATS
-import app.reczi.pgp.MainActivity.Companion.FORMAT_CHAT
 import app.reczi.pgp.MainActivity.Companion.FORMAT_PGP
 import app.reczi.pgp.MainActivity.Companion.KIND_FILE_ENC
 import app.reczi.pgp.MainActivity.Companion.MAX_INPUT_TEXT
@@ -19,7 +18,6 @@ import app.reczi.pgp.MainActivity.Companion.TAB_KEYS
 import app.reczi.pgp.MainActivity.Companion.VP_CONTACT_CODE
 import app.reczi.pgp.MainActivity.Companion.VP_CONTACT_FORMAT
 import app.reczi.pgp.MainActivity.Companion.VP_FORMAT
-import app.reczi.pgp.MainActivity.Companion.VP_USE_CODE
 import app.reczi.pgp.MainActivity.Companion.formatPosition
 
 internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
@@ -28,11 +26,6 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     private val boxes = mutableListOf<Pair<CheckBox, String>>()
     /** Destinatários a deixar escolhidos na próxima vez que o ecrã for mostrado (botão "Responder"). */
     private var preselect: Set<String>? = null
-    /**
-     * Resposta a uma conversa: o contacto e o tipo da mensagem dele ("pergunta", "convite"...). Na
-     * conversa, a primeira frase da resposta responde-lhe; só para esse contacto.
-     */
-    private var answering: Pair<String, String>? = null
     private val myKeySpinner = Spinner(a)
     private var myFprs = listOf<String>()
     private val ownWarning = label("").apply { visibility = View.GONE }
@@ -47,6 +40,10 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     /** Contacto cujo código secreto pode fechar a camada de fora (um só destinatário, com código). */
     private var codeFpr: String? = null
     private val useCode = CheckBox(a)
+    /** O contacto para quem a opção do código já foi posta como estava guardada (ver [updateCode]). */
+    private var codeShownFor: String? = null
+    /** O que se escolheu para o código com cada contacto, enquanto a escrita no cofre (em segundo plano) não acaba. */
+    private val codeChoices = HashMap<String, Boolean>()
     /** O formato e o código escolhidos da última vez vêm do cofre, que só se lê depois de aberto. */
     private var choicesRestored = false
     private val output = textArea("", 5, mono = true).apply { keyListener = null; setTextIsSelectable(true) }
@@ -63,14 +60,13 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "• Para: só aparecem contactos verificados. \"Eu\" serve para guardares algo só para ti.\n" +
             "• Assinar: prova que foste tu a escrever; pede a tua palavra-passe.\n" +
             "• Formato: \"PGP normal\" abre em qualquer programa mas vê-se que é PGP; os \"Disfarçados\" não parecem PGP e só abrem no Reczi cypher. " +
-            "Por baixo são todos iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token), poema, crónica (as novidades da semana), " +
-            "conversa (uma mensagem comprida a um amigo; ao responder, a resposta segue o fio), diário de viagem, relato de futebol ou letra de rap " +
-            "(a 2 é mais variada). Os textos corridos lêem-se como texto normal, mas são compridos: " +
-            "depois de encriptar vês quantas frases ficou. Quem recebe não escolhe nada: a app reconhece o formato.\n" +
+            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token) ou poema. " +
+            "Depois de encriptar vês quantos versos ficou. Quem recebe não escolhe nada: a app reconhece o formato, também os " +
+            "das versões anteriores (crónica, conversa, viagem, futebol, rap), que continuam a abrir.\n" +
             "• Modo compacto: a mensagem fica com cerca de metade do tamanho, o que encurta muito o poema. Em troca não leva a tua assinatura " +
             "(o destinatário não confirma que é tua) e não fica encriptada para ti (não a consegues reler depois).\n" +
-            "• Código secreto: opção desligada por omissão. Só aparece com um formato disfarçado e um só destinatário com quem combinaste " +
-            "um código; marca-a quando a quiseres usar (fica lembrada para esse contacto).\n" +
+            "• Código secreto: só aparece com um formato disfarçado e um só destinatário com quem combinaste um código. Vem ligado; " +
+            "se o desligares, fica desligado para esse contacto. Sem ele, quem tiver a app tira o disfarce e vê que por baixo é PGP.\n" +
             "• Palavra-passe: se a ligaste à impressão digital (☰ > As minhas chaves), basta o dedo ou o PIN do telemóvel.\n" +
             "• Só assinar (sem encriptar): está em ☰ > Assinar e verificar.\n" +
             "• Ficheiros e fotografias: usa os destinatários escolhidos acima e guarda um ficheiro .pgp."
@@ -104,7 +100,13 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         }
         col.addView(format)
         col.addView(formatHint)
-        useCode.setOnClickListener { a.setVaultPrefs(listOf(VP_USE_CODE to if (useCode.isChecked) "1" else null)) }
+        // A escolha fica para este contacto: "0" desligado, "1" ligado (sem nada guardado, vem ligado).
+        useCode.setOnClickListener {
+            codeFpr?.let {
+                codeChoices[it] = useCode.isChecked
+                a.setVaultPrefs(listOf(VP_CONTACT_CODE + it to if (useCode.isChecked) "1" else "0"))
+            }
+        }
         col.addView(useCode)
         col.addView(primaryButton("Encriptar") { encrypt() })
         col.addView(button("Encriptar um ficheiro ou fotografia…") { pickFile() })
@@ -124,7 +126,9 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
 
     /**
      * A opção do código secreto só aparece quando faz sentido: formato disfarçado e um único
-     * contacto escolhido (além de ti) com quem tens um código combinado.
+     * contacto escolhido (além de ti) com quem tens um código combinado. Quando aparece para um
+     * contacto, vem como ficou da última vez com ele, e ligada se nunca a desligaste: sem o código,
+     * quem tem a app tira o disfarce e vê que por baixo é PGP.
      */
     private fun updateCode() {
         val mine = a.snap.myKeys.map { it.info.fingerprint }.toSet()
@@ -133,15 +137,16 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         codeFpr = c?.info?.fingerprint?.takeIf { selectedFormat().id != FORMAT_PGP }
         useCode.text = "Fechar com o código secreto de ${c?.info?.userId ?: ""}"
         useCode.visibility = if (codeFpr != null) View.VISIBLE else View.GONE
+        val fpr = codeFpr
+        if (fpr != null && fpr != codeShownFor) useCode.isChecked = codeChoices[fpr] ?: (a.vaultPrefs()[VP_CONTACT_CODE + fpr] != "0")
+        codeShownFor = fpr
     }
 
-    /** O formato e o código escolhidos da última vez (uma vez, depois de o cofre abrir). */
+    /** O formato escolhido da última vez (uma vez, depois de o cofre abrir). */
     private fun restoreChoices() {
         if (choicesRestored || !a.loaded) return
         choicesRestored = true
-        val p = a.vaultPrefs()
-        format.setSelection(formatPosition(p[VP_FORMAT]?.toIntOrNull() ?: FORMAT_PGP))
-        useCode.isChecked = p[VP_USE_CODE] == "1"
+        format.setSelection(formatPosition(a.vaultPrefs()[VP_FORMAT]?.toIntOrNull() ?: FORMAT_PGP))
     }
 
     /** PIN de pânico: volta às escolhas de uma app nova (nada do que estava escolhido fica à vista). */
@@ -149,25 +154,19 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         choicesRestored = false
         format.setSelection(formatPosition(FORMAT_PGP))
         useCode.isChecked = false
+        codeShownFor = null
+        codeChoices.clear()
         compact.isChecked = false
         sign.isEnabled = true
         preselect = null
-        answering = null
     }
 
-    /**
-     * Prepara uma resposta: fica escolhido só este destinatário. [act]: o tipo da mensagem recebida,
-     * se veio disfarçada de conversa.
-     */
-    fun replyTo(fingerprint: String, act: String? = null) {
-        answering = act?.let { fingerprint to it }
+    /** Prepara uma resposta: fica escolhido só este destinatário, com o formato usado da última vez com ele. */
+    fun replyTo(fingerprint: String) {
         restoreChoices()
-        // O formato e a opção do código secreto usados da última vez com este contacto.
-        val p = a.vaultPrefs()
-        p[VP_CONTACT_FORMAT + fingerprint]?.toIntOrNull()?.let { format.setSelection(formatPosition(it)) }
-        // A uma conversa responde-se em conversa: é aí que a primeira frase lhe responde.
-        if (act != null) format.setSelection(formatPosition(FORMAT_CHAT))
-        useCode.isChecked = p[VP_CONTACT_CODE + fingerprint] == "1"
+        a.vaultPrefs()[VP_CONTACT_FORMAT + fingerprint]?.toIntOrNull()?.let { format.setSelection(formatPosition(it)) }
+        // O código fica como estava guardado para este contacto (ligado, se nunca o desligaste): ver updateCode.
+        codeShownFor = null
         preselect = setOf(fingerprint)
         draft.setText("")
         output.setText("")
@@ -239,18 +238,16 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             me == null -> return a.alert("Encriptar", "Cria primeiro a tua chave em ☰ > As minhas chaves.")
             to.isEmpty() -> return a.alert("Encriptar", "Escolhe pelo menos um destinatário (podes escolher-te a ti).")
         }
-        // Com um só contacto (além de ti), lembra o formato e o código para a próxima conversa com ele.
+        // Com um só contacto (além de ti), lembra o formato para a próxima conversa com ele (o código
+        // fica lembrado quando se carrega na opção).
         val mine = a.snap.myKeys.map { it.info.fingerprint }.toSet()
-        val answer = answering?.takeIf { (fpr, _) -> fmt.style == Disguise.Style.Chat && to.filterNot { it in mine }.singleOrNull() == fpr }?.second
-        to.filterNot { it in mine }.singleOrNull()?.let { other ->
-            a.setVaultPrefs(listOf(VP_CONTACT_FORMAT + other to fmt.id.toString(), VP_CONTACT_CODE + other to if (useCode.isChecked) "1" else null))
-        }
+        to.filterNot { it in mine }.singleOrNull()?.let { other -> a.setVaultPrefs(listOf(VP_CONTACT_FORMAT + other to fmt.id.toString())) }
         val run = { chars: CharArray? ->
             a.work("A encriptar…", {
                 // Nos disfarces a mensagem não diz para que chaves é: quem tirar a camada de fora não
                 // fica a saber quem fala com quem.
                 val hide = fmt.style != null
-                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, answer) } finally { chars?.fill('\u0000') }
+                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me) } finally { chars?.fill('\u0000') }
             }) { out ->
                 showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out)
                 outNote.text = sizeNote(out, fmt, small)

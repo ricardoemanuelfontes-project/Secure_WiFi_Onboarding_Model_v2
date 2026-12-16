@@ -154,28 +154,84 @@ class AppFlowTest {
     }
 
     @Test
-    fun disguisedAsRapLyricsAndReadBack() {
+    fun disguisedAsPoemAndReadBack() {
         createKey()
         menu("✉  Escrever (encriptar)")
         screen().filterIsInstance<CheckBox>().first { it.text.startsWith("Eu: Ana") }.performClick()
-        val label = "Disfarçado: letra de rap"
+        val label = "Disfarçado: poema"
         val spinner = screen().filterIsInstance<android.widget.Spinner>().first { s -> (0 until s.adapter.count).any { s.adapter.getItem(it).toString() == label } }
         spinner.setSelection((0 until spinner.adapter.count).first { spinner.adapter.getItem(it).toString() == label })
         idle()
-        assertTrue(textOnScreen().contains("barras rimadas"))
+        assertTrue(textOnScreen().contains("em quadras"))
         field("Mensagem").setText("encontro às 8")
         click("Encriptar")
         typePassphrase() // assinar
         val out = screen().filterIsInstance<EditText>().map { it.text.toString() }.first { it.lines().size > 20 }
         assertTrue(!out.contains("PGP"))
         val shown = textOnScreen()
-        assertTrue(shown, shown.contains(Regex("Tamanho: \\d+ barras, cerca de \\d+ palavras")))
+        assertTrue(shown, shown.contains(Regex("Tamanho: \\d+ versos, cerca de \\d+ palavras")))
 
         menu("📥  Ler (desencriptar)")
         field("Cola aqui a mensagem (normal ou disfarçada)").setText(out)
         click("Desencriptar")
         typePassphrase()
         assertTrue(textOnScreen().contains("encontro às 8"))
+    }
+
+    /** Os formatos que deixaram de se escrever na 1.7 continuam a abrir (quem recebe não escolhe nada). */
+    @Test
+    fun retiredFormatsStillOpen() {
+        createKey()
+        val anaFpr = activity.vault.myKeys().map { Pgp.fingerprint(it) }.single()
+        val retired = listOf(
+            Disguise.Style.Words, Disguise.Style.Chronicle, Disguise.Style.Trip, Disguise.Style.Football,
+            Disguise.Style.Lyrics, Disguise.Style.Lyrics2, Disguise.Style.Chat,
+        )
+        for (style in retired) {
+            val armored = activity.vault.encrypt("ainda abre em $style", listOf(anaFpr), anaFpr, sign = false, passphrase = null, hideRecipients = true)
+            menu("📥  Ler (desencriptar)")
+            field("Cola aqui a mensagem (normal ou disfarçada)").setText(activity.vault.disguise(armored, style))
+            click("Desencriptar")
+            typePassphrase()
+            assertTrue(style.name, textOnScreen().contains("ainda abre em $style"))
+        }
+    }
+
+    /**
+     * Responder (1.7): fica escolhido quem escreveu, com o formato usado da última vez com ele (a
+     * conversa deixou de se escrever: passa a poema) e o código secreto ligado. Até à 1.6,
+     * responder a uma conversa obrigava a responder em conversa.
+     */
+    @Test
+    fun replyToAChatUsesThePoemAndTheCode() {
+        createKey()
+        val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass.toCharArray())
+        val ruiFpr = Pgp.fingerprint(rui)
+        val ana = activity.vault.myKeys().single()
+        activity.change("…", {
+            activity.vault.importContacts(listOf(Pgp.certificateOf(rui)))
+            activity.vault.setVerified(ruiFpr, true)
+            activity.vault.setCode(ruiFpr, "o gato comeu a sardinha".toCharArray())
+            activity.vault.setPrefs(mapOf("fmt-$ruiFpr" to "9")) // conversa, escolhida na 1.6
+        })
+        waitIdle()
+        // O Rui escreve em conversa, com a assinatura dele.
+        val fromRui = Pgp.encrypt("vens jantar?", listOf(Pgp.certificateOf(ana)), rui, pass.toCharArray(), hideRecipients = true)
+        val chat = Disguise.hide(Pgp.dearmor(fromRui), Disguise.Style.Chat)
+        assertTrue(Disguise.lastAct(chat) != null)
+
+        menu("📥  Ler (desencriptar)")
+        field("Cola aqui a mensagem (normal ou disfarçada)").setText(chat)
+        click("Desencriptar")
+        typePassphrase()
+        assertTrue(textOnScreen().contains("vens jantar?"))
+        screen().filterIsInstance<Button>().first { it.text.startsWith("Responder a Rui") }.performClick()
+        idle()
+
+        assertTrue(screen().filterIsInstance<CheckBox>().first { it.text.startsWith("Rui") }.isChecked)
+        val spinner = screen().filterIsInstance<android.widget.Spinner>().first { s -> (0 until s.adapter.count).any { s.adapter.getItem(it).toString() == "Disfarçado: poema" } }
+        assertEquals("Disfarçado: poema", spinner.selectedItem.toString())
+        assertTrue(screen().filterIsInstance<CheckBox>().first { it.text.startsWith("Fechar com o código secreto de Rui") }.isChecked)
     }
 
     /**
