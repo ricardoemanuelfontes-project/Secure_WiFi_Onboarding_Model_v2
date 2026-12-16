@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.6.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.7.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -77,6 +77,9 @@ depende só da chave do Keystore.
 | Com código secreto, nem quem tem a app vê PGP (A3) | Camada ChaCha20 por cima do AES do OpenPGP, com chave derivada da frase por scrypt (N=2^15) | `core/Disguise.kt`; `CypherTest.secretCodeLayerNeedsTheSameCodeOnBothSides` |
 | A cifra própria (Quinas) não pode piorar nada | 1.ª camada, por dentro do ChaCha20 e do HMAC, com chave independente; o HMAC recusa falsificações antes de ela lhes tocar; sem ela não aparece PGP | `core/Quinas.kt`; `QuinasTest.quinasIsTheFirstLayerAndTheOthersStay`, `outerTagRightButQuinasTamperedIsRefused`; vetores fixos tirados do protótipo em Python |
 | Uma tabela de frases não serve contra todos (A10) | Desde a 1.4.6, o sal são as impressões digitais das duas chaves; cada par tem o seu | `Disguise.deriveSecret`; `PairCodeTest` |
+| A frase do código não se adivinha, se for sorteada (A10) | 1.7: 7 palavras de 1024 com `SecureRandom` (70 bits); a frase escrita à mão tem um aviso quando parece fraca | `core/CodeWords.kt`; `CodeWordsTest.everyWordIsEquallyLikely`, `theDrawIsTheRandomNumberAndNothingElse`, `weakPhrasesAreFlagged` |
+| O QR da frase só dá a frase | Disfarçado, com marca própria; ao ler, só aceita 4 a 16 palavras em minúsculas; o leitor de chaves recusa-o | `Qr.ofCode`, `Qr.readCode`; `CodeWordsTest.theQrCarriesThePhrase`, `otherQrsAreNotACode` |
+| Com código combinado, o disfarce vem fechado com ele | 1.7: a opção vem ligada para o único destinatário com código; desligada, fica desligada para esse contacto | `app/EncryptScreen.updateCode`; `PrivacyFlowTest.secretCodeComesOnAndStaysOffOnceTurnedOff` |
 | Qualquer alteração a um disfarce é recusada | Etiqueta HMAC de 4 bytes por fora e, com código, a da Quinas (8 bytes); a Moldura (1.6) repõe o PGP byte a byte e confirma-o ao embrulhar | `core/Disguise.kt`, `core/Moldura.kt`; `Ataques16Test.everyBitFlipIsRefused`, `truncatedOrExtendedIsRefused`, `randomForgeriesNeverOpen`, `editingTheConversationNeverOpensSomethingElse`; `MolduraTest` |
 | A mesma mensagem nunca sai igual (A2, A3) | Nonce aleatório de 12 bytes; a Moldura tira os bytes fixos do PGP antes de cifrar | `Ataques16Test.sameMessageNeverLooksTheSame` (8000 disfarces: nonces únicos, nenhum byte com padrão) |
 | A conversa não deixa uma marca no fim (A2) | O tipo da última frase é sorteado por igual entre pergunta, convite, pedido e notícia | `Prose.write`; `Ataques16Test.endingsAreSpreadOverTheFourActs` |
@@ -96,6 +99,7 @@ depende só da chave do Keystore.
 | Com o telemóvel bloqueado, o cofre não abre (Android 15+) | A chave tem `setUnlockedDeviceRequired`; os cofres antigos mudam de chave na abertura, sem perder nada | `KeystoreStore.upgradeKey`; `UnlockedKeyTest` |
 | Bloqueado não é estragado | Uma leitura que falha por bloqueio nunca vira "ilegível", "lista vazia" ou backup incompleto | `StoreLockedException` em `core/Vault.kt`; `LockedStoreTest`; `UnlockedKeyTest.aLockedPhoneIsNeverABrokenVault` |
 | Backup completo cifrado | scrypt (N=2^15) e AES-256-GCM, com a palavra-passe do backup | `core/Backup.kt`; `PhasesTest.fullBackupMovesEverythingToANewPhone`; `ImportBackupTest` |
+| Um backup que não abre descobre-se antes de fazer falta | 1.7: ao gravar, a app relê o ficheiro e abre-o com a palavra-passe (se não abrir, apaga-o); "Testar um backup…" faz o mesmo a qualquer ficheiro, sem importar nada | `Vault.inspectBackup`; `InspectBackupTest`; `AppFlowTest.savingABackupRehearsesTheRestore`, `testingABackupImportsNothing` |
 
 ### 4.3 Quem pega no telemóvel (A4, A5)
 
@@ -156,22 +160,30 @@ O que a app não garante, e onde isso está.
   e o tipo de chave, mas não de quem são (`HiddenRecipientsTest`).
 - **Sem sigilo futuro.** É OpenPGP, não Signal: quem obtiver a chave privada e a palavra-passe lê
   as mensagens antigas que tiver guardado.
-- **Frases fracas no código secreto** continuam a cair a um ataque dirigido ao vosso par (A10), a uns
-  150 ms por tentativa num portátil: "benfica1904" caiu à 6.ª tentativa de um dicionário pequeno
-  (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Cai só a camada de fora:
-  o PGP por baixo continua fechado e sem destinatários à vista. Os códigos combinados antes da 1.4.6
+- **Frases fracas no código secreto escritas à mão** continuam a cair a um ataque dirigido ao vosso
+  par (A10), a uns 150 ms por tentativa num portátil: "benfica1904" caiu à 6.ª tentativa de um
+  dicionário pequeno (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Cai só
+  a camada de fora: o PGP por baixo continua fechado e sem destinatários à vista. Desde a 1.7 a app
+  sorteia a frase e avisa quando a escrita parece fraca, mas quem aceitar o aviso fica com a frase
+  fraca; e o aviso só apanha o que um ataque tenta primeiro. Os códigos combinados antes da 1.4.6
   ficam com o sal antigo, igual para todos, até serem combinados de novo (`Contact.codeIsOld`).
+- **O QR da frase sorteada mostra a frase a quem o fotografar com a app**, tal como quem a ouvir. A
+  app não lê o QR de uma fotografia (para a frase não ficar na galeria), mas não impede que alguém o
+  fotografe com outra app.
 - **Repetição.** Uma mensagem reenviada mais tarde abre outra vez, igual. A app não guarda o que já
   abriu, de propósito, para não deixar rasto.
 - **Texto acrescentado no fim de um disfarce** abre na mesma, com os mesmos bytes, porque o fim tem
-  espaço para uns bits a mais. O conteúdo e o remetente não mudam; o "Responder" da conversa passa a
-  responder à última frase que se vê (`Ataques16Test.textAddedAtTheEndChangesNothingButTheVisibleLastSentence`).
+  espaço para uns bits a mais. O conteúdo e o remetente não mudam
+  (`Ataques16Test.textAddedAtTheEndChangesNothingButTheVisibleLastSentence`). Na 1.6, o "Responder"
+  da conversa respondia à última frase que se via; desde a 1.7 já não olha para ela.
 - **"Fechada com o código" não é uma assinatura.** No modo compacto, o "Responder" vai para o contacto
   cujo código abriu a mensagem. Isso mostra que veio de alguém que sabe a frase, ou seja, de um dos
   dois. Só a assinatura prova quem escreveu.
 - **Palavras de duplo sentido nos formatos antigos.** Ficaram algumas nos formatos publicados antes da
   1.6 ("carga", "cavalo", "pó", "entrega", "neve", "mousse de chocolate"). Cada formato está preso pelo
-  SHA-256, e mudá-lo partia as mensagens antigas; a lista completa está em `AUDITORIA.md`.
+  SHA-256, e mudá-lo partia as mensagens antigas; a lista completa está em `AUDITORIA.md`. Desde a 1.7
+  os textos corridos já não se escrevem, mas o poema continua a escrever-se e tem "pó", "branco",
+  "cavalo" e "entrega" nas listas. O poema novo (`IDEIAS.md`, ponto 3) é que resolve isto.
 - **Memória da JVM.** O texto em claro passa por `String` e pelo `TextView`, que não se apagam. Os
   `CharArray` das palavras-passe apagam-se depois de usados, onde a biblioteca deixa.
 - **Área de transferência.** Com a app aberta, limpa aos 45 s. Com a app fechada, quem limpa é um
@@ -196,8 +208,6 @@ O que a app não garante, e onde isso está.
 
 Já identificados e ainda não feitos.
 
-- **Ensaio de restauro do backup.** Depois de gravar, a app relê o ficheiro e compara os bytes;
-  ainda não o abre com a palavra-passe para confirmar que restaura.
 - **Esteganografia em imagem**, se for feita: descodificar imagens de fora num processo isolado
   (`isolatedProcess`), porque os descodificadores de imagem do Android são código nativo.
 - **Auditoria independente.**

@@ -1,8 +1,9 @@
 # Ideias para o Reczi cypher
 
 O plano de trabalho, repensado depois da 1.6.0 (dezembro de 2026) e outra vez depois de uma revisão
-dos disfarces. O que já está feito está no `README.md`; os limites, no `THREAT_MODEL.md`. Este
-ficheiro é a memória do plano: quem pegar no projeto noutra sessão começa por aqui.
+dos disfarces. O ponto 1 saiu na 1.7.0. O que já está feito está no `README.md`; os limites, no
+`THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar no projeto noutra sessão começa por
+aqui.
 
 ## O que mudou desde a primeira lista
 
@@ -47,7 +48,7 @@ novo (ponto 3).
 ## Ordem
 
 0. Do teu lado: guardar a chave de assinatura, testar no telemóvel e decidir o GitHub.
-1. Já, porque é barato:
+1. Feito na 1.7.0 (ver "Feito"):
    - menu de escrita só com Poema, Código e PGP normal;
    - código secreto ligado por omissão;
    - testar um backup sem o restaurar;
@@ -70,9 +71,9 @@ Porquê esta ordem:
 ## 0. Do teu lado
 
 - **Chave de assinatura.** O `reczi-release.p12` e a palavra-passe estão só na pasta temporária
-  da sessão que assinou a 1.5 e a 1.6. Essa pasta pode ser limpa a qualquer momento, e desaparece
-  quando a sessão fechar.
-  - Sem a chave, a próxima versão não atualiza por cima da 1.6: seria preciso desinstalar e
+  da sessão que assinou a 1.5, a 1.6 e a 1.7. Essa pasta pode ser limpa a qualquer momento, e
+  desaparece quando a sessão fechar.
+  - Sem a chave, a próxima versão não atualiza por cima da 1.7: seria preciso desinstalar e
     restaurar outra vez, como da 1.4.6 para a 1.5.
   - Guarda-a em dois sítios teus, com a palavra-passe à parte.
   - Não vai para o GitHub, de propósito. Uma sessão nova só consegue assinar versões novas se lha
@@ -81,7 +82,7 @@ Porquê esta ordem:
   (Robolectric), e falta confirmá-los num telemóvel a sério.
   1. Antes de instalar, faz um backup completo (☰ › Definições › Guardar backup…).
   2. Instala:
-     - por cima da 1.5 ou da 1.6, atualiza diretamente;
+     - por cima da 1.5, da 1.6 ou da 1.7, atualiza diretamente;
      - por cima da 1.4.6, faz backup, desinstala, instala a versão nova, restaura o backup e volta
        a pôr os PINs.
   3. Manda uma mensagem com código secreto a quem já tenha a versão nova, em poema, normal e
@@ -131,14 +132,16 @@ Porquê esta ordem:
 
 ### Frase do código gerada pela app
 
-- **"Gerar frase":** a app sorteia 6 palavras de uma lista de 2048 (`SecureRandom`, 66 bits).
+- **"Sortear uma frase":** a app sorteia 7 palavras de uma lista de 1024 (`SecureRandom`, 70 bits).
+  Uma lista de 2048 boas palavras portuguesas sem acentos não se conseguia fazer sem palavras raras;
+  com 1024, e uma palavra a mais, ficam mais bits e palavras mais conhecidas.
   - Mostra-as, para as dizeres ao outro em pessoa ou numa chamada, ou mostra-as em QR para o outro
     telemóvel ler.
   - As palavras ficam em minúsculas e sem acentos: a frase só é normalizada com NFKC, e um acento
     ou uma maiúscula diferente dava outro código.
 - **Aviso quando a frase escrita é fraca:** curta, uma só palavra com números, um clube e um ano.
 - **Porquê:** é o limite A10 do modelo de ameaça. Hoje o mínimo é 8 caracteres, e "benfica1904" caiu
-  à 6.ª tentativa (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Com 66
+  à 6.ª tentativa (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Com 70
   bits sorteados, nem mil computadores dedicados chegavam lá em mil anos.
 - **Nada muda nos formatos:** a frase gerada entra pelo mesmo caminho (`Disguise.deriveSecret`).
   Também prepara o ponto 4, que precisa de uma chave aleatória.
@@ -267,12 +270,12 @@ escrever código, discute-se o desenho, como se fez com a cifra.
 | O que se encontrou | O que fazer |
 |---|---|
 | Quem conhece a app reconhece todos os disfarces (40 de 40, `Ataques16Test`) | Com moldes não tem cura: menos texto (ponto 4), e não prometer mais do que isto. Tornar o repositório privado também ajuda, porque a app não está em lojas e quem não tem o APK não tem as listas. É de graça, mas não se pode contar com isso |
-| Sem código secreto, quem tem a app tira o disfarce e vê que é PGP | Frase gerada pela app, e o código ligado por omissão quando existe (ponto 1) |
-| Frases fracas caem: "benfica1904" à 6.ª tentativa | Frase gerada, e um aviso quando a frase escrita é fraca (ponto 1) |
+| Sem código secreto, quem tem a app tira o disfarce e vê que é PGP | Feito na 1.7: frase sorteada pela app, e o código ligado por omissão quando existe |
+| Frases fracas caem: "benfica1904" à 6.ª tentativa | Feito na 1.7: frase sorteada, e um aviso quando a frase escrita é fraca. Uma frase fraca aceite depois do aviso continua fraca |
 | O tamanho do disfarce denuncia o tamanho da mensagem | Tamanho arredondado no poema novo (ponto 3) |
-| Texto acrescentado no fim abre na mesma, e o "Responder" segue-o | Comprimento cifrado no poema novo (ponto 3) |
+| Texto acrescentado no fim abre na mesma | Comprimento cifrado no poema novo (ponto 3). Desde a 1.7 o "Responder" já não olha para a última frase |
 | Uma mensagem reenviada abre outra vez | Na conversa privada cada chave apaga-se depois de usada (ponto 4) |
-| Palavras de duplo sentido nos formatos antigos | Esses formatos deixam de se escrever (ponto 1); o poema novo nasce sem elas (ponto 3) |
+| Palavras de duplo sentido nos formatos antigos | Os textos corridos já não se escrevem (1.7); o poema, que continua, ainda tem "pó", "branco", "cavalo" e "entrega", e o poema novo nasce sem elas (ponto 3) |
 | Entradas sem limite prendiam a app (achados 2, 3 e 7 da `AUDITORIA.md`) | Cada formato novo nasce com limites e um teste de tempo |
 | A Quinas só foi atacada por quem a fez | Revisão às cegas (ponto 5) |
 
@@ -310,6 +313,14 @@ escrever código, discute-se o desenho, como se fez com a cifra.
 
 ## Feito
 
+- **Ponto 1 (1.7.0).**
+  - Menu de escrita só com PGP normal, código e poema. Os outros formatos continuam a abrir, e quem
+    os tinha escolhido passa a poema. O "Responder" usa o formato do contacto.
+  - Código secreto ligado por omissão para o único destinatário com código; desligado, fica "0" para
+    esse contacto.
+  - Frase do código sorteada pela app: `CodeWords` (1024 palavras, 7 por frase, 70 bits), QR
+    disfarçado com marca própria (`Qr.ofCode`/`Qr.readCode`) e aviso de frase fraca.
+  - Testar um backup sem o restaurar (`Vault.inspectBackup`), e o mesmo ensaio ao gravar.
 - **Mensagens mais curtas (1.6).** O estudo está em `pesquisa/TAMANHO.md`.
   - A Moldura tira os bytes fixos do PGP e repõe-nos do outro lado, byte a byte.
   - O nonce passou de 16 para 12 bytes.

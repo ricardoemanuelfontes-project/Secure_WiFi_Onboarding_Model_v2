@@ -10,8 +10,8 @@ App Android para encriptar e desencriptar mensagens com OpenPGP, compatível com
 - **Encriptar**: para um ou vários destinatários, sempre também para ti, assinado por omissão.
   Também podes escolher só a tua própria chave (uma nota para ti).
 - **Desencriptar**: mostra o texto só depois de confirmar a integridade, e diz quem assinou.
-  O botão "Responder" abre o Encriptar já com o remetente escolhido. Numa conversa disfarçada (1.6),
-  a resposta sai também em conversa e começa por responder à última frase que recebeste.
+  O botão "Responder" abre o Encriptar já com o remetente escolhido e com o formato usado da última
+  vez com ele.
 - **Avisos de validade**: ao abrir, a app avisa das chaves que expiram nos próximos 30 dias.
 - **Assinar e verificar** (sem encriptar): texto assinado em claro, pronto a enviar por email
   (por exemplo a um CERT), e ficheiros com a assinatura à parte (`nome.asc`, que o GnuPG verifica
@@ -65,6 +65,13 @@ outro telemóvel, sem apagar nem substituir o que lá estiver. Os PINs da app n�
 O ficheiro é cifrado com AES-256-GCM, com a chave derivada da palavra-passe do backup por scrypt.
 As chaves privadas lá dentro continuam protegidas pela sua própria palavra-passe.
 
+**Testar um backup (1.7)**: "Testar um backup…" abre o ficheiro com a palavra-passe e diz o que tem
+(as chaves pelo nome, quantos contactos, códigos secretos e notas), sem importar nada. Um backup que
+não abre, ou uma palavra-passe esquecida, descobre-se assim antes de fazer falta. A cópia de uma só
+chave (o `.asc` do "Backup…") testa-se com a palavra-passe da chave. Ao guardar um backup completo,
+a app faz este ensaio sozinha: relê o ficheiro, abre-o e mostra o que tem; se não abrir, apaga-o e
+pede para repetir.
+
 **Importar qualquer backup pela mesma porta** (1.4.1): em ☰ > As minhas chaves > Importar (ou em
 Restaurar) a app reconhece sozinha o que escolheste e leva-o ao sítio certo: a chave de um
 "Backup…" (`.asc`), o backup completo (`.rczbak`), um backup protegido com palavra-passe ou código
@@ -105,6 +112,26 @@ A 1.6 instala-se por cima da 1.5 (é a mesma chave de assinatura) e não perde n
   centenas de cópias falsas da chave de sessão já não prende a app ([AUDITORIA.md](AUDITORIA.md),
   achado 7).
 - As correções da auditoria de dezembro e a BouncyCastle 1.87.
+
+## Da 1.6 para a 1.7
+
+A 1.7 instala-se por cima da 1.6 (é a mesma chave de assinatura) e não perde nada. Nenhum formato de
+mensagem mudou: a 1.6 e a 1.7 abrem as mensagens uma da outra.
+
+- **Escrever tem só três formatos**: PGP normal, código e poema. Os textos corridos (crónica,
+  conversa, diário de viagem, relato de futebol, letras de rap) saíram do menu, mas continuam a
+  abrir. Eram duas a três vezes mais compridos do que o poema e repetiam frases que se notavam
+  ("Logo a seguir", "para toda a família"). Quem os tinha escolhido, em geral ou para um contacto,
+  passa a poema. O porquê está no [IDEIAS.md](IDEIAS.md), em "Disfarce: um formato só".
+- **"Responder" usa o formato do contacto.** Já não obriga a responder em conversa.
+- **O código secreto vem ligado** quando há código com o único destinatário e o formato é
+  disfarçado. Sem ele, quem tem a app tira o disfarce e vê que por baixo está PGP. Se o desligares
+  para um contacto, fica desligado para esse contacto.
+- **A app sorteia a frase do código secreto**: 7 palavras de uma lista de 1024 (70 bits), passadas
+  ao outro telemóvel por QR ou ditas em voz alta. Uma frase escrita à mão continua a servir, com um
+  aviso quando parece fácil de adivinhar.
+- **Testar um backup sem o restaurar**, e o mesmo ensaio, feito sozinho, ao guardar um backup
+  completo (ver Backup completo).
 
 ## Ajuda dentro da app
 
@@ -161,19 +188,23 @@ Uma mensagem PGP normal vê-se logo que é PGP (`-----BEGIN PGP MESSAGE-----`). 
 escolher a aparência. Por baixo são todos iguais (a mesma mensagem OpenPGP, com a mesma camada de
 disfarce); só muda a forma de a escrever, e quem recebe não escolhe nada: a app reconhece o formato.
 
+Desde a 1.7 escrevem-se três:
+
 - **PGP normal**: abre em qualquer programa OpenPGP.
 - **Disfarçado: código**: uma linha de letras e números ao acaso, sem cabeçalhos. O mais curto.
 - **Disfarçado: poema**: versos em português, em quadras ("Sobre o muro querido morre um luar").
   Cada palavra de três listas (substantivos, adjetivos, verbos) leva um byte.
+
+Os outros já não se escrevem, mas continuam a abrir, tal como o antigo formato "palavras":
+
 - **Disfarçado: crónica do dia-a-dia**: as novidades da semana ("No sábado à noite, a avó Graça fez
   cozido à portuguesa para toda a família."), com provérbios e expressões.
 - **Disfarçado: conversa** (1.6): uma mensagem comprida a um amigo, com novidades, perguntas,
   convites e pedidos ("O Rui pediu para ir buscar o miúdo no domingo.", "Bora tomar um café daqui a
   bocado?", "Sabes que a Carolina vai casar?"). Acaba sempre numa pergunta, num convite, num pedido
-  ou numa notícia, sorteados por igual. Quando quem recebe carrega em "Responder", a resposta sai
-  também em conversa e a primeira frase responde à última que chegou. A "O Rui pediu para ir buscar o
-  miúdo no domingo.", por exemplo, pode responder "Posso, mas só ao final do dia.". Quem lê as duas
-  mensagens na app de mensagens vê um diálogo com nexo. Precisa da 1.6.
+  ou numa notícia, sorteados por igual. Na 1.6, quando quem recebia carregava em "Responder", a
+  resposta saía também em conversa e a primeira frase respondia à última que chegou. A "O Rui pediu
+  para ir buscar o miúdo no domingo.", por exemplo, podia responder "Posso, mas só ao final do dia.".
 - **Disfarçado: diário de viagem**: uma volta por Portugal, com terras, tascas e monumentos.
 - **Disfarçado: relato de futebol**: lances, faltas e substituições ("Pouco depois, Rui Matos
   arranca pela esquerda e remata de longe!").
@@ -182,15 +213,13 @@ disfarce); só muda a forma de a escrever, e quem recebe não escolhe nada: a ap
 - **Disfarçado: letra de rap 2** (1.4.4): como a letra de rap, com heróis, musas e criaturas ao
   lado dos deuses ("Sou Anansi no dancehall, sigo a segurança"). O mesmo nome nunca aparece duas
   vezes na mesma barra, há 14 barras diferentes em vez de 10, e 12 aberturas e 12 fechos que às
-  vezes nem aparecem: o princípio e o fim deixam de ser uma marca fácil de procurar. A letra de
-  rap antiga continua no menu e a abrir; quem recebe a 2 precisa da versão 1.4.4.
+  vezes nem aparecem: o princípio e o fim deixam de ser uma marca fácil de procurar.
 
 Os textos corridos são moldes de frase com espaços, e cada espaço tem a sua lista de opções, à
 medida daquele sítio da frase; cada opção guarda alguns bits (ver `Prose.kt` e `Books.kt`).
 As listas evitam palavras de duplo sentido e números. Em todos os formatos de texto, maiúsculas,
 acentos, pontuação e quebras de linha não contam ao ler, por isso sobrevivem ao que as apps de
-mensagens fazem. O antigo formato "palavras" (palavras soltas) já não se oferece, mas continua a
-abrir.
+mensagens fazem.
 
 Tamanho, para uma mensagem curta ("Chego às 8."): média de 20 disfarces, medida no `TamanhoTest`
 (`gradle test -Ptamanho=1`). Depois de encriptar, a app mostra o tamanho. O estudo completo, com
@@ -199,6 +228,7 @@ onde vão os bytes e o que a 1.6 cortou, está em [pesquisa/TAMANHO.md](pesquisa
 | Formato | Chave ECC, normal | ECC, compacto | Chave RSA, normal | RSA, compacto |
 |---|---|---|---|---|
 | Poema | 95 versos | 41 versos | 447 versos | 158 versos |
+| *Já não se escrevem:* | | | | |
 | Crónica | 129 frases | 59 frases | 589 frases | 208 frases |
 | Conversa | 230 frases | 102 frases | 1073 frases | 380 frases |
 | Diário de viagem | 180 frases | 79 frases | 839 frases | 297 frases |
@@ -209,8 +239,8 @@ onde vão os bytes e o que a 1.6 cortou, está em [pesquisa/TAMANHO.md](pesquisa
 As frases da conversa são curtas: em caracteres, fica a meio da tabela. O código secreto acrescenta 1
 a 5 unidades.
 
-Com chaves RSA, as mensagens PGP são cerca de 4 vezes maiores. Para os textos corridos, o modo
-compacto ajuda muito.
+Com chaves RSA, as mensagens PGP são cerca de 4 vezes maiores. Para o poema, o modo compacto ajuda
+muito.
 
 **Modo compacto** (em Escrever): a mensagem vai sem assinatura e sem cópia para ti, e fica com menos
 de metade do tamanho (disfarçada, 159 em vez de 366 bytes numa mensagem curta). Em troca, o destinatário não
@@ -244,10 +274,30 @@ em primeiro lugar na mensagem para o GnuPG de quem recebe acertar à primeira, s
 ### Código secreto por contacto (opcional)
 
 Em Contactos, num contacto verificado, podes combinar um **código secreto**: uma frase que os dois
-escrevem, cada um na sua app (combinada em pessoa ou por chamada). A app mostra seis algarismos de
+guardam, cada um na sua app (combinada em pessoa ou por chamada). A app mostra seis algarismos de
 confirmação, que têm de ser iguais nos dois telemóveis. Depois, em Encriptar, com um formato
-disfarçado e só esse destinatário, aparece a opção "Fechar com o código secreto", desligada por
-omissão: marca-se quando se quer usar, e a escolha fica lembrada para esse contacto.
+disfarçado e só esse destinatário, aparece a opção "Fechar com o código secreto". Desde a 1.7 vem
+ligada; se a desligares para um contacto, fica desligada para esse contacto.
+
+**Frase sorteada (1.7).** "Código secreto…" oferece três caminhos:
+
+- **Sortear uma frase** (o recomendado): 7 palavras de uma lista de 1024, com `SecureRandom`, ou seja
+  70 bits. A app mostra-as para as dizeres ao outro, ou em QR para o outro telemóvel as ler.
+- **Ler o QR do telemóvel do outro**: com a câmara, nunca de uma fotografia, para não ficar uma
+  imagem da frase na galeria. O QR vai disfarçado como os das chaves, por isso um leitor de QR
+  qualquer só vê um código ao acaso. Quem tiver a app e fotografar o QR fica com a frase, tal como
+  quem a ouvir: mostra-se só a quem combina o código.
+- **Escrever uma frase combinada**, como até aqui. Se parecer fácil de adivinhar, a app avisa e diz
+  porquê: curta, com menos de 4 palavras, com um ano, com o nome de um clube, só algarismos, uma
+  palavra-passe muito usada ou uma sequência. O aviso não prova que uma frase é forte: só apanha o que
+  um ataque tenta primeiro.
+
+As palavras da lista (`CodeWords.kt`) estão em minúsculas e sem acentos, e as 4 primeiras letras de
+cada uma não se repetem noutra. Ficaram de fora as palavras com segundo sentido, os pares que só
+mudam na última letra (bela/belo), que se confundem ao telefone, e as palavras que o corretor do
+telemóvel muda ("bebe" para "bebé"). Com 70 bits sorteados, nem mil computadores dedicados chegavam
+lá em mil anos. A frase sorteada entra pelo mesmo caminho de uma escrita à mão (scrypt com as duas
+impressões digitais no sal), por isso nada mudou nos formatos.
 
 Com o código, a camada de fora passa a ser uma segunda cifra a sério (ChaCha20, com chave derivada
 da frase por scrypt): sem a frase, nem com a app se consegue ver que por baixo está PGP. Desde a
@@ -421,12 +471,13 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   usá-la, e o PIN de pânico nunca chega a ser pedido. Com esse risco, usa só o PIN da app.
 - **Quem conhece o Reczi**: a app é pública, por isso quem a conhece sabe que existe PIN de pânico.
   Garante-se que os dados não se recuperam, não que ninguém desconfie.
-- **Frases fracas no código secreto**: desde a 1.4.6 o sal é de cada par de chaves, por isso já não
-  se testa uma frase contra as mensagens de toda a gente de uma vez; mas quem atacar o vosso par em
-  concreto pode experimentar frases comuns, a uns 150 ms por tentativa num portátil (num teste,
-  "benfica1904" caiu à 6.ª tentativa). Cai só a camada de fora: por baixo continua o PGP. Usa uma
-  frase longa e pessoal. Os códigos combinados
-  antes da 1.4.6 continuam com o sal antigo, igual para todos, até os combinarem de novo.
+- **Frases fracas no código secreto escritas à mão**: desde a 1.4.6 o sal é de cada par de chaves,
+  por isso já não se testa uma frase contra as mensagens de toda a gente de uma vez; mas quem atacar
+  o vosso par em concreto pode experimentar frases comuns, a uns 150 ms por tentativa num portátil
+  (num teste, "benfica1904" caiu à 6.ª tentativa). Cai só a camada de fora: por baixo continua o PGP.
+  Desde a 1.7 a app sorteia a frase (70 bits) e avisa quando a escrita parece fraca; mas uma frase
+  fraca escrita à mão, aceite depois do aviso, continua fraca. Os códigos combinados antes da 1.4.6
+  continuam com o sal antigo, igual para todos, até os combinarem de novo.
 - **Perder o telemóvel sem backup**: as chaves vão com ele.
 - **Verificar o destinatário errado**: confirmar o fingerprint de cada contacto é contigo.
 
