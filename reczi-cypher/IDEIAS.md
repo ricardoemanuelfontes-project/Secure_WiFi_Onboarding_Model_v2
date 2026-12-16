@@ -1,7 +1,7 @@
 # Ideias para o Reczi cypher
 
 O plano de trabalho, repensado depois da 1.6.0 (dezembro de 2026) e outra vez depois de uma revisão
-dos disfarces. O ponto 1 saiu na 1.7.0. O que já está feito está no `README.md`; os limites, no
+dos disfarces. O ponto 1 saiu na 1.7.0 e o ponto 2 está na pesquisa. O que já está feito está no `README.md`; os limites, no
 `THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar no projeto noutra sessão começa por
 aqui.
 
@@ -9,8 +9,9 @@ aqui.
 
 - A cifra própria existe (Quinas, 1.5). As mensagens já encurtaram tudo o que dava sem mexer no PGP,
   e a conversa foi um formato (1.6).
-- O que mais incomoda continua igual: o disfarce não engana uma análise estatística. O que mais
-  ajuda é ter menos texto, e o maior corte que falta é o modo só código.
+- O que mais incomoda continua igual: o disfarce não engana uma análise estatística. Agora está
+  medido (ponto 2): sem conhecer a app, um detetor apanha 63% dos poemas com 8 versos e 99% com 16.
+  O que mais ajuda é ter menos texto, e o maior corte que falta é o modo só código.
 - As duas coisas pedidas no início, "uma cifra própria da app, rotativa" e "mensagens sem PGP",
   acabam por ser a mesma: o modo só código com chaves que rodam (ponto 4).
 - A revisão dos disfarces (secção seguinte) deu isto: fica o poema, mas refeito; os outros formatos
@@ -53,8 +54,10 @@ novo (ponto 3).
    - código secreto ligado por omissão;
    - testar um backup sem o restaurar;
    - frase do código gerada pela app.
-2. Detetor: medir o poema atual contra poesia portuguesa verdadeira.
+2. Feito: o detetor mediu o poema atual contra poesia portuguesa verdadeira (ver "Feito" e
+   `pesquisa/detetor/RELATORIO.md`).
 3. Poema novo: protótipo em Python medido com o detetor; depois na app, com resposta em desgarrada.
+   Antes de medir, junta-se à régua um modelo de linguagem neural pequeno.
 4. Conversa privada: só código, com chaves que rodam. Primeiro discute-se o desenho.
 5. Revisão às cegas (precisa do teu OK).
 
@@ -146,23 +149,23 @@ Porquê esta ordem:
 - **Nada muda nos formatos:** a frase gerada entra pelo mesmo caminho (`Disguise.deriveSecret`).
   Também prepara o ponto 4, que precisa de uma chave aleatória.
 
-## 2. Detetor
+## 2. Detetor (feito)
 
-- **O que é:** um detetor que tenta separar os textos disfarçados de texto português escrito por
-  pessoas. Passa a dar um número a "não engana a estatística": que parte dos disfarces apanha, e a
-  partir de quantos versos.
-- **Primeira medição:** o poema atual contra poesia portuguesa verdadeira. Pessoa, Florbela, Cesário
-  Verde e Antero já estão em domínio público, e o Projeto Gutenberg estava acessível em dezembro de
-  2026, tal como a Wikipédia, o corpus Floresta do NLTK (notícias do Público) e as frequências do
-  `wordfreq`.
-- **O que já se sabe sem detetor:** em 907 palavras de poema não aparece nem uma vez "de", "a",
-  "não", "eu" ou "é", e o "o" é quase uma palavra em cada seis. Um teste de frequências deve apanhar
-  o poema em poucas quadras. O detetor confirma-o com números, e passa a ser a régua do poema novo.
-- **Expectativa honesta:**
-  - num texto comprido, um detetor feito de propósito vai apanhar quase tudo;
-  - um modelo de linguagem também reconhece texto feito de moldes, sem sentido de conjunto;
-  - o detetor não esconde melhor: diz onde estamos e o que vale a pena mudar.
-- **Onde fica:** na pesquisa (`pesquisa/`), em Python. Não entra na app.
+Está em `pesquisa/detetor/`, em Python, e não entra na app. O relatório é o `RELATORIO.md`.
+
+- **Corpus:** 600 poemas feitos pelo caminho real da app (`AmostrasPoemaTest`), contra 131 548
+  versos de 58 obras de poetas portugueses em domínio público. Vêm do Gutenberg (de Camões a
+  Florbela) e do Arquivo Pessoa, com a ortografia passada para a atual.
+- **Resultado:** com o alarme afinado para 1% de falsos alarmes, quem só conhece poesia portuguesa
+  apanha 2% a 14% com 1 a 4 versos, 63% com 8, 99% com 16 e todos com 32. Uma mensagem curta tem 41
+  a 116 versos. Com poemas da app para treinar, 2 versos chegam; com as listas da app, chega 1.
+- **O que o denuncia:**
+  - moldes repetidos: 64% dos versos em 16, contra 2,6% na poesia;
+  - nem um "de", "a", "não", "é", "eu" ou "se", e o "o" em 17 de cada 100 palavras, contra 3;
+  - nunca "!", "?", ";", ":", "…" ou "—", que estão em 29% dos versos verdadeiros;
+  - quase não rima: 2,7% dos versos, contra 55%.
+- **Régua do poema novo:** o mesmo comando. Os alvos estão no relatório; a meta é o "todos juntos"
+  abaixo de 10% com 16 versos.
 
 ## 3. Poema novo
 
@@ -313,6 +316,11 @@ escrever código, discute-se o desenho, como se fez com a cifra.
 
 ## Feito
 
+- **Ponto 2: detetor (pesquisa).**
+  - `pesquisa/detetor/`: corpus de poesia portuguesa (Gutenberg e Arquivo Pessoa), oito
+    adversários que não conhecem a app, um classificador treinado e quem tem as listas.
+  - Medido por número de versos, com validação por grupos de obras.
+  - O poema da 1.7 é apanhado sempre no tamanho de uma mensagem (ver "2. Detetor").
 - **Ponto 1 (1.7.0).**
   - Menu de escrita só com PGP normal, código e poema. Os outros formatos continuam a abrir, e quem
     os tinha escolhido passa a poema. O "Responder" usa o formato do contacto.

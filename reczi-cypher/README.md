@@ -460,8 +460,10 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   é só um pedido; usa um teclado de confiança.
 - **Quem conhece a app**: as listas de palavras estão dentro da app, por isso quem as usar reconhece
   um texto disfarçado. Num teste, reconheceu 40 de 40 disfarces e nenhum de 12 textos escritos por
-  pessoas. Com código secreto, não o abre, mas sabe que é do Reczi cypher. É camuflagem para quem lê
-  de passagem ou procura palavras, não esteganografia indetetável.
+  pessoas. Com código secreto, não o abre, mas sabe que é do Reczi cypher. Mesmo sem a app, uma
+  análise estatística apanha o poema a partir de uns 16 versos, e uma mensagem curta tem 41 a 116
+  ([pesquisa/detetor/RELATORIO.md](pesquisa/detetor/RELATORIO.md)). É camuflagem para quem lê de
+  passagem ou procura palavras, não esteganografia indetetável.
 - **Metadados fora da app**: com quem trocas mensagens, quando e quanto, na app de mensagens que
   usas.
 - **O tamanho da mensagem**: o comprimento do texto disfarçado deixa adivinhar o tamanho do que vai

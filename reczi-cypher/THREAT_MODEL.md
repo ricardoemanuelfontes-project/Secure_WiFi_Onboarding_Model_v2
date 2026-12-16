@@ -152,7 +152,10 @@ O que a app não garante, e onde isso está.
   conhece a app tem as listas (estão lá dentro): com elas, um disfarce lê-se até ao fim e um texto
   escrito por uma pessoa não. Medido: 40 de 40 disfarces reconhecidos, 0 de 12 textos normais
   (`Ataques16Test.knownLimitAppAwareObserverRecognisesDisguisedTexts`). Com código secreto, não o
-  abre, mas sabe que é do Reczi cypher.
+  abre, mas sabe que é do Reczi cypher. Mesmo sem a app, a estatística também o apanha
+  (`pesquisa/detetor/RELATORIO.md`): com o alarme afinado para 1% de falsos alarmes em poesia
+  portuguesa verdadeira, apanha 63% dos poemas com 8 versos e 99% com 16. Uma mensagem curta tem 41
+  a 116 versos.
 - **Sem código secreto, a camada do disfarce não acrescenta segredo.** A chave é fixa e está no
   código (`Disguise.fixed`).
 - **O tamanho e a forma da mensagem veem-se.** O comprimento do disfarce deixa adivinhar o tamanho
