@@ -2,7 +2,7 @@
 Detetor do disfarce em poema: quanto se distinguem os poemas de um disfarce de poesia portuguesa
 verdadeira, e a partir de quantos versos.
 
-    python3 -I detetor.py <corpus.jsonl> <poemas.txt> [--nome NOME] [--json saida.json]
+    python3 -I detetor.py <corpus.jsonl> <poemas.txt> [--nome NOME] [--json saida.json] [--neural cache.jsonl ...]
 
 <poemas.txt>: poemas separados por linhas "### ..." (o que AmostrasPoemaTest escreve; um protótipo
 de poema novo só tem de escrever o mesmo formato).
@@ -12,6 +12,8 @@ Os adversários dão cada um uma nota a um texto (quanto mais alta, mais desconf
 - Sem conhecer a app (só sabem como é a poesia portuguesa):
   palavras pequenas, pontuação, moldes repetidos, rima, métrica, modelo de linguagem de letras,
   modelo de linguagem de palavras, e "todos juntos" (dispara se algum achar o texto raro).
+  Com --neural (os bits por verso que o neural.py mediu), também um modelo de linguagem neural
+  pré-treinado; corre só nos poemas que estão nessas medições.
 - Com exemplos da app: um classificador treinado com poemas da app e poesia verdadeira.
 - Com a app: as listas de palavras do poema (Poem.kt).
 
@@ -22,6 +24,7 @@ heterónimo do Pessoa) vão para 3 grupos: um treina, outro afina o alarme, o te
 vezes e faz-se a média.
 """
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -50,6 +53,7 @@ NOMES = {
     "metrica": "Falta de métrica",
     "letras": "Modelo de linguagem (letras)",
     "palavras": "Modelo de linguagem (palavras)",
+    "neural": "Modelo de linguagem neural (Qwen2.5-0.5B), longe do normal para os dois lados",
     "juntos": "Todos os anteriores juntos (Fisher)",
     "treinado": "Classificador treinado com poemas da app",
     "listas": "Quem tem a app (listas do Poem.kt)",
@@ -147,12 +151,13 @@ class Versos:
         self.fw_i = {w: i for i, w in enumerate(PEQUENAS)}
         self.F = len(PEQUENAS) + 1
         self.ids_esq, self.ids_rima, self.ids_pal = {}, {}, {}
-        self.cols = {k: [] for k in ("fim", "dentro", "esq", "rima", "ult", "sil", "ntok", "app", "fw", "tok", "txt")}
+        self.cols = {k: [] for k in ("fim", "dentro", "esq", "rima", "ult", "sil", "ntok", "app", "fw", "tok", "txt", "nb", "nl")}
+        self.gen = list(GENERICOS)
 
     def _id(self, d, x):
         return d.setdefault(x, len(d))
 
-    def junta(self, linha):
+    def junta(self, linha, nb=0.0, nl=0):
         tok = palavras(linha)
         fw = Counter(self.fw_i.get(w, self.F - 1) for w in tok)
         fim, dentro = pontuacao(linha)
@@ -169,6 +174,8 @@ class Versos:
         c["fw"].append(fw)
         c["tok"].append([self._id(self.ids_pal, w) for w in tok])
         c["txt"].append(" ".join(tok))
+        c["nb"].append(nb)
+        c["nl"].append(nl)
         return len(c["fim"]) - 1
 
     def fecha(self):
@@ -183,6 +190,7 @@ class Versos:
         for k in ("esq", "rima", "ult", "sil", "ntok", "app"):
             setattr(self, k.upper(), np.array(c[k], dtype=np.int32))
         self.TOK, self.TXT = c["tok"], c["txt"]
+        self.NB, self.NL = np.array(c["nb"], dtype=np.float64), np.array(c["nl"], dtype=np.int32)
         del c["fw"]
 
 
@@ -283,6 +291,9 @@ class Referencia:
         top = np.argsort(-V.FW[ids].sum(0)[:-1])[:40]
         self.top = top
         self.cache = {}
+        # Bits por letra do modelo neural na poesia de treino: o detetor neural mede a distância
+        # a este valor, para os dois lados (texto estranho demais, ou previsível demais).
+        self.neural_ref = float(V.NB[ids].sum()) / max(1, int(V.NL[ids].sum())) if "neural" in V.gen else 0.0
 
     def lm(self, V, i):
         r = self.cache.get(i)
@@ -336,12 +347,15 @@ def notas(V, R, janela):
     lm = [R.lm(V, i) for i in ids]
     out["letras"] = -sum(x[0] for x in lm) / max(1, sum(x[1] for x in lm))
     out["palavras"] = -sum(x[2] for x in lm) / max(1, sum(x[3] for x in lm))
+    if "neural" in V.gen:
+        out["neural_bpl"] = float(V.NB[a].sum()) / max(1, int(V.NL[a].sum()))
+        out["neural"] = abs(out["neural_bpl"] - R.neural_ref)
     ntok = V.NTOK[a]
     out["listas"] = float(V.APP[a].sum()) / max(1, int(ntok.sum()))
     # Medidas para o classificador treinado.
     sil_a = np.array(sil) if sil else np.zeros(1)
     toks = [t for i in ids for t in V.TOK[i]]
-    vec = [out[k] for k in GENERICOS]
+    vec = [out[k] for k in V.gen]
     vec += [out["pequenas"] / max(N, 1.0)]
     vec += list(fw[R.top] / max(N, 1.0))
     vec += list(fim / n) + list(dentro / n)
@@ -355,11 +369,33 @@ def notas(V, R, janela):
 # ---------------------------------------------------------------------------------------------
 # Janelas de versos
 
-def unidades_obra(V, poemas):
-    """Os poemas de uma obra como listas de ids de versos (-1 entre estrofes)."""
+def chave(versos):
+    """A mesma do neural.py: identifica um poema nas medições do modelo neural."""
+    return hashlib.sha256("\n".join(versos).encode("utf-8")).hexdigest()
+
+
+def ler_neural(paths):
+    out = {}
+    for path in paths or []:
+        for linha in open(path, encoding="utf-8"):
+            r = json.loads(linha)
+            out[r["h"]] = (r["bits"], r["letras"])
+    return out
+
+
+def unidade(V, p, neu=None):
+    """Um poema como lista de ids de versos (-1 entre estrofes), com os bits do modelo neural."""
+    nb, nl = neu.get(chave(p)) if neu else ([0.0] * len(p), [0] * len(p))
+    return [V.junta(v, b, n) if v else -1 for v, b, n in zip(p, nb, nl)]
+
+
+def unidades_obra(V, poemas, neu=None):
+    """Os poemas de uma obra (só os que o modelo neural mediu, se houver medições)."""
     out = []
     for p in poemas:
-        ids = [V.junta(v) if v else -1 for v in p]
+        if neu and chave(p) not in neu:
+            continue
+        ids = unidade(V, p, neu)
         if sum(1 for i in ids if i >= 0) >= 1:
             out.append(ids)
     return out
@@ -488,13 +524,19 @@ def main():
     ap.add_argument("--json")
     ap.add_argument("--por-obra", type=int, default=60)
     ap.add_argument("--semente", type=int, default=2026)
+    ap.add_argument("--neural", action="append", help="medições do neural.py (corpus e disfarces)")
     a = ap.parse_args()
     rng = random.Random(a.semente)
 
     V = Versos(listas_da_app())
+    neu = ler_neural(a.neural)
+    if neu:
+        V.gen.append("neural")
+    GEN = V.gen
     obras = ler_corpus(a.corpus)
-    unid = {o: unidades_obra(V, d["poemas"]) for o, d in obras.items()}
-    disf = [[V.junta(v) if v else -1 for v in p] for p in ler_disfarces(a.poemas)]
+    unid = {o: unidades_obra(V, d["poemas"], neu) for o, d in obras.items()}
+    unid = {o: u for o, u in unid.items() if u}
+    disf = [unidade(V, p, neu) for p in ler_disfarces(a.poemas) if not neu or chave(p) in neu]
     V.fecha()
     tamanho = {o: sum(1 for p in u for i in p if i >= 0) for o, u in unid.items()}
     g = grupos(list(unid), tamanho, {o: obras[o]["epoca"] for o in unid})
@@ -508,8 +550,8 @@ def main():
     print(f"poesia: {len(unid)} obras, {sum(tamanho.values())} versos; {a.nome}: {len(disf)} poemas, "
           f"{sum(comprimentos)} versos (mediana {sorted(comprimentos)[len(comprimentos) // 2]} por poema)", flush=True)
 
-    res = {d: {str(k): [] for k in KS} for d in GENERICOS + ["juntos", "treinado", "listas"]}
-    notas_medias = {d: {str(k): [] for k in KS} for d in GENERICOS}
+    res = {d: {str(k): [] for k in KS} for d in GEN + ["juntos", "treinado", "listas"]}
+    notas_medias = {d: {str(k): [] for k in KS} for d in GEN + (["neural_bpl"] if "neural" in GEN else [])}
     for volta in range(3):
         treino = [o for o in unid if g[o] == volta]
         cal_o = [o for o in unid if g[o] == (volta + 1) % 3]
@@ -522,18 +564,21 @@ def main():
             tes = [notas(V, R, w) for w in janelas_reais([unid[o] for o in tes_o], k, rng, a.por_obra, comprimentos)]
             jan_app = janelas_app(disf, k, rng)
             app = [notas(V, R, w) for w in jan_app]
-            for d in GENERICOS:
+            for d in GEN:
                 c, t, x = (np.array([s[d] for s in v]) for v in (cal, tes, app))
                 res[d][str(k)].append(medir(c, t, x))
                 notas_medias[d][str(k)].append((float(t.mean()), float(x.mean())))
+            if "neural" in GEN:
+                t, x = (np.array([s["neural_bpl"] for s in v]) for v in (tes, app))
+                notas_medias["neural_bpl"][str(k)].append((float(t.mean()), float(x.mean())))
             # Quem tem a app: a regra é "todas as palavras estão nas listas" (o Poem.read lê o texto).
             t, x = (np.array([s["listas"] for s in v]) for v in (tes, app))
             res["listas"][str(k)].append((float(np.mean(x >= 1.0)), float(np.mean(t >= 1.0)), auc(x, t)))
             # Todos juntos (método de Fisher): soma de -log(quão raro é cada nota no grupo de
             # afinação). Dá peso a um texto que é um pouco estranho em várias coisas ao mesmo tempo.
-            ref = {d: np.sort([s[d] for s in cal]) for d in GENERICOS}
+            ref = {d: np.sort([s[d] for s in cal]) for d in GEN}
             jun = lambda v: -np.sum([np.log(1.0 - percentil(ref[d], np.array([s[d] for s in v])) + 0.5 / len(ref[d]))  # noqa: E731
-                                     for d in GENERICOS], axis=0)
+                                     for d in GEN], axis=0)
             res["juntos"][str(k)].append(medir(jun(cal), jun(tes), jun(app)))
             # Treinado: aprende com metade do grupo de afinação e com um terço dos poemas da app; a
             # outra metade afina o alarme; mede com o grupo de teste e com outro terço da app.
@@ -558,6 +603,9 @@ def main():
         print(f"  {NOMES[d]}: " + ", ".join(f"{k}: {media[d][str(k)][1]:.1%}" for k in KS))
     desc = descrever(V, [i for u in unid.values() for p in u for i in p if i >= 0], [i for p in disf for i in p if i >= 0])
     nm = {d: {k: [float(np.mean([r[i] for r in v])) for i in range(2)] for k, v in ks.items()} for d, ks in notas_medias.items()}
+    if "neural" in GEN:
+        desc["poesia"]["modelo neural, bits por letra (16 versos)"] = nm["neural_bpl"]["16"][0]
+        desc["disfarce"]["modelo neural, bits por letra (16 versos)"] = nm["neural_bpl"]["16"][1]
     desc["poesia"]["em 16 versos, versos com molde repetido (%)"] = 100.0 * nm["moldes"]["16"][0]
     desc["disfarce"]["em 16 versos, versos com molde repetido (%)"] = 100.0 * nm["moldes"]["16"][1]
     desc["poesia"]["em 8 versos, versos que rimam (%)"] = 100.0 * (1 - nm["rima"]["8"][0])
@@ -567,12 +615,12 @@ def main():
     desc["poesia"]["modelo de palavras, bits por palavra (16 versos)"] = nm["palavras"]["16"][0]
     desc["disfarce"]["modelo de palavras, bits por palavra (16 versos)"] = nm["palavras"]["16"][1]
     print("\nSem detetor (poesia verdadeira | disfarce):")
-    for chave in desc["poesia"]:
-        x, y = desc["poesia"][chave], desc["disfarce"][chave]
+    for nome in desc["poesia"]:
+        x, y = desc["poesia"][nome], desc["disfarce"][nome]
         if isinstance(x, dict):
-            print(f"  {chave}: " + ", ".join(f"{w} {x[w]} | {y[w]}" for w in x))
+            print(f"  {nome}: " + ", ".join(f"{w} {x[w]} | {y[w]}" for w in x))
         else:
-            print(f"  {chave}: {x:.1f} | {y:.1f}")
+            print(f"  {nome}: {x:.1f} | {y:.1f}")
     if a.json:
         json.dump({"nome": a.nome, "medias": media, "voltas": res, "notas_medias": nm, "descricao": desc, "grupos": {o: g[o] for o in unid}},
                   open(a.json, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
