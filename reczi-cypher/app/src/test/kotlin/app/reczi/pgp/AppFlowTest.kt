@@ -418,29 +418,48 @@ class AppFlowTest {
         assertEquals(listOf("Ana <ana@exemplo.pt>"), activity.vault.myKeys().map { Pgp.info(it).userId })
     }
 
-    /** 1.7: ao guardar um backup completo, a app volta a abri-lo com a palavra-passe e diz o que tem. */
+    /**
+     * 1.7: ao guardar um backup completo, a app volta a abri-lo com a palavra-passe e diz o que tem.
+     * Se um restauro não trouxesse a chave (aqui, a entrada da Ana no cofre tem outra chave lá
+     * dentro), a gravação falha em vez de dizer que o backup ficou guardado.
+     */
     @Test
     fun savingABackupRehearsesTheRestore() {
         createKey()
-        menu("⚙  Definições, bloqueio e backup")
-        click("Guardar backup…")
-        val started = shadowOf(activity).nextStartedActivityForResult
-        // O que o seletor de ficheiros devolve: um content://, que a app escreve e volta a ler.
-        val uri = android.net.Uri.parse("content://teste.documentos/backup.rczbak")
-        val file = java.io.ByteArrayOutputStream()
-        shadowOf(activity.contentResolver).registerOutputStream(uri, file)
-        shadowOf(activity.contentResolver).registerInputStreamSupplier(uri) { java.io.ByteArrayInputStream(file.toByteArray()) }
-        shadowOf(activity).receiveResult(started.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri))
-        idle()
-        val d = dialogs().last()
-        all(d.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText("frase comprida do backup") }
-        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
-        idle()
-        waitIdle()
-        val shown = dialogTexts(dialogs().last()).joinToString("\n")
+        fun save(name: String): Pair<String, ByteArray> {
+            menu("⚙  Definições, bloqueio e backup")
+            click("Guardar backup…")
+            val started = shadowOf(activity).nextStartedActivityForResult
+            // O que o seletor de ficheiros devolve: um content://, que a app escreve e volta a ler.
+            val uri = android.net.Uri.parse("content://teste.documentos/$name")
+            val file = java.io.ByteArrayOutputStream()
+            shadowOf(activity.contentResolver).registerOutputStream(uri, file)
+            shadowOf(activity.contentResolver).registerInputStreamSupplier(uri) { java.io.ByteArrayInputStream(file.toByteArray()) }
+            shadowOf(activity).receiveResult(started.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri))
+            idle()
+            val d = dialogs().last()
+            all(d.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText("frase comprida do backup") }
+            d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            idle()
+            waitIdle()
+            val shown = dialogTexts(dialogs().last()).joinToString("\n")
+            dialogs().last().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            idle()
+            return shown to file.toByteArray()
+        }
+
+        val (shown, file) = save("backup.rczbak")
         assertTrue(shown, shown.contains("Ensaio de restauro: o ficheiro abre com a palavra-passe e tem 1 chave (Ana <ana@exemplo.pt>), " +
             "0 contactos, 0 códigos secretos e 0 notas."))
-        assertEquals(BackupContents(listOf("Ana <ana@exemplo.pt>"), 0, 0, 0), Vault.inspectBackup(file.toByteArray(), "frase comprida do backup".toCharArray()))
+        assertEquals(BackupContents(listOf("Ana <ana@exemplo.pt>"), 0, 0, 0), Vault.inspectBackup(file, "frase comprida do backup".toCharArray()))
+
+        val ana = activity.vault.myKeys().single()
+        val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass.toCharArray())
+        Vaults.store(RuntimeEnvironment.getApplication()).write("sec-${Pgp.fingerprint(ana)}", rui.encoded)
+        activity.vault.clearCache()
+        val (failed, _) = save("estragado.rczbak")
+        assertTrue(failed, failed.contains("O backup não abriu no ensaio de restauro. Repete."))
+        assertTrue(failed, !failed.contains("Backup completo guardado"))
     }
 
     @Test

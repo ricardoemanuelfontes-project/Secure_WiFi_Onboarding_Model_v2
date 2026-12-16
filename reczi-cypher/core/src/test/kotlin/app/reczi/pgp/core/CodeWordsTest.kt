@@ -141,6 +141,10 @@ class CodeWordsTest {
             (1..17).joinToString(" ") { "palavra" },
         )) assertNull(Qr.readCode(forged(bad)), bad)
         assertNotNull(Qr.readCode(forged("quatro palavras chegam aqui")))
+        // A mesma frase sem a marca do código (ou com a das partes de uma chave) não passa.
+        for (mark in listOf<Byte>(0, 1, 3, 'q'.code.toByte())) {
+            assertNull(Qr.readCode(Disguise.hide(byteArrayOf(mark) + "quatro palavras chegam aqui".toByteArray(Charsets.UTF_8))), "marca $mark")
+        }
         val good = Qr.ofCode(CodeWords.generate()).text
         val i = good.length / 2
         assertNull(Qr.readCode(good.substring(0, i) + (if (good[i] == 'A') 'B' else 'A') + good.substring(i + 1)))
