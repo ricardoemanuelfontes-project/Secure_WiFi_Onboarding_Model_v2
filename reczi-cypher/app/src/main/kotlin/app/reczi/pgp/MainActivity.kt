@@ -47,6 +47,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import app.reczi.pgp.core.Backup
+import app.reczi.pgp.core.CodeWords
 import app.reczi.pgp.core.Contact
 import app.reczi.pgp.core.DecryptResult
 import app.reczi.pgp.core.Disguise
@@ -1243,7 +1244,13 @@ class MainActivity : Activity(), Ui {
         if (requestCode != REQ_CAMERA) return
         val kind = pendingScan ?: return
         pendingScan = null
-        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) return scanQr(kind)
+        val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+        if (kind.startsWith(KIND_QR_CODE)) {
+            val c = snap.contacts.firstOrNull { it.info.fingerprint == kind.removePrefix(KIND_QR_CODE) } ?: return
+            return if (granted) scanSecretCode(c)
+            else alert("Câmara", "Sem acesso à câmara não consigo ler o QR. Escreve as palavras: Código secreto… > Escrever uma frase combinada.")
+        }
+        if (granted) return scanQr(kind)
         confirm(
             "Câmara", "Sem acesso à câmara não consigo ler o código diretamente. Podes tirar uma fotografia ao código " +
                 "com a app da câmara e escolhê-la aqui.", "Escolher fotografia",
@@ -1379,31 +1386,144 @@ class MainActivity : Activity(), Ui {
     internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null): String =
         formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr) } ?: armored
 
-    /** Combinar (ou mudar) o código secreto com um contacto. */
+    /**
+     * Combinar (ou mudar) o código secreto com um contacto. Desde a 1.7 a app pode sortear a frase
+     * ([CodeWords], 70 bits) e passá-la ao outro telemóvel por QR; uma frase escrita à mão continua a
+     * servir, com um aviso quando parece fácil de adivinhar.
+     */
     internal fun askSecretCode(c: Contact) {
+        val name = c.info.userId
+        val box = column(dp(20))
+        box.addView(TextView(this).apply {
+            text = "O código secreto fecha os disfarces com uma frase que só tu e $name sabem: sem ela, nem quem tem a app " +
+                "vê que por baixo é PGP. Combinem-na em pessoa ou numa chamada, nunca por mensagem.\n\n" +
+                "O melhor é a app sortear uma: um de vocês sorteia e mostra o QR, o outro lê-o com a câmara.\n\n" +
+                "Se um dia a mudarem, as mensagens antigas com código deixam de abrir."
+        })
+        lateinit var dialog: AlertDialog
+        box.addView(primaryButton("Sortear uma frase (recomendado)") { dialog.dismiss(); showCodePhrase(c, CodeWords.generate(), drawn = true) })
+        box.addView(button("Ler o QR do telemóvel de $name") { dialog.dismiss(); scanSecretCode(c) })
+        box.addView(button("Escrever uma frase combinada") { dialog.dismiss(); typeSecretCode(c) })
+        dialog = AlertDialog.Builder(this).setTitle("Código secreto").setView(scroll(box)).setNegativeButton("Cancelar", null).showSecure()
+    }
+
+    /**
+     * Mostra uma frase de código secreto para a guardar: a que a app sorteou ([drawn], com a opção
+     * de a mostrar em QR) ou a que se leu do QR do outro telemóvel. [phrase] é apagada ao fechar.
+     */
+    private fun showCodePhrase(c: Contact, phrase: CharArray, drawn: Boolean) {
+        val name = c.info.userId
+        val box = column(dp(20))
+        box.addView(TextView(this).apply {
+            text = if (drawn) "Diz estas ${CodeWords.COUNT} palavras a $name, ou mostra-lhe o QR: na app de $name, " +
+                "Contactos > Código secreto… > Ler o QR. Guarda-a também aqui."
+            else "Frase lida do telemóvel de $name:"
+        })
+        val words = TextView(this).apply {
+            setText(phrase, 0, phrase.size)
+            textSize = 22f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(false)
+            setPadding(0, dp(12), 0, dp(12))
+        }
+        box.addView(words)
+        box.addView(TextView(this).apply {
+            text = "Depois de a guardarem, aparecem algarismos de confirmação nos dois telemóveis: têm de ser iguais."
+        })
+        val image = ImageView(this).apply { adjustViewBounds = true; visibility = View.GONE; setBackgroundColor(Color.WHITE) }
+        box.addView(image)
+        val builder = AlertDialog.Builder(this).setTitle(if (drawn) "Frase sorteada" else "Código secreto").setView(scroll(box))
+            .setPositiveButton("Guardar", null).setNegativeButton("Cancelar", null)
+            .setOnDismissListener { words.text = ""; image.setImageDrawable(null); phrase.fill('\u0000') }
+        if (drawn) builder.setNeutralButton("Mostrar QR", null)
+        val dialog = builder.showSecure()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val copy = phrase.copyOf()
+            dialog.dismiss()
+            saveSecretCode(c, copy)
+        }
+        if (drawn) dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { button ->
+            button.isEnabled = false
+            val side = minOf(resources.displayMetrics.widthPixels, resources.displayMetrics.heightPixels) - dp(96)
+            val copy = phrase.copyOf()
+            work("A desenhar o QR…", { try { QrScanner.render(Qr.ofCode(copy).modules, side) } finally { copy.fill('\u0000') } }) { bmp ->
+                if (!dialog.isShowing) return@work
+                image.setImageBitmap(bmp)
+                // Sem suavizar: os quadrados têm de ficar nítidos para a câmara os ler.
+                (image.drawable as? android.graphics.drawable.BitmapDrawable)?.setFilterBitmap(false)
+                image.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    /**
+     * Lê o QR com a frase que o outro telemóvel sorteou. Não aceita fotografias: ficava uma imagem
+     * da frase na galeria.
+     */
+    private fun scanSecretCode(c: Contact) {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            pendingScan = KIND_QR_CODE + c.info.fingerprint
+            return requestPermissions(arrayOf(Manifest.permission.CAMERA), REQ_CAMERA)
+        }
+        val got = java.util.concurrent.atomic.AtomicReference<CharArray?>()
+        QrScanner(
+            this, "Ler o código secreto",
+            accept = { text ->
+                Qr.readCode(text)?.let { got.getAndSet(it)?.fill('\u0000'); true to "" }
+                    ?: (false to "Este QR não é de um código secreto. No telemóvel de ${c.info.userId}: Contactos > " +
+                        "Código secreto… > Sortear uma frase > Mostrar QR.")
+            },
+            onPhoto = {
+                alert("Código secreto", "O código secreto não se lê de fotografias: ficava uma imagem da frase na galeria. " +
+                    "Lê o QR com a câmara, ou escreve as palavras (Código secreto… > Escrever uma frase combinada).")
+            },
+            onDone = { got.getAndSet(null)?.let { showCodePhrase(c, it, drawn = false) } },
+        ).show()
+    }
+
+    /** A frase escrita à mão (as duas apps têm de a escrever igual), com um aviso quando parece fraca. */
+    private fun typeSecretCode(c: Contact) {
+        val name = c.info.userId
         askPassphrase(
             "Código secreto",
-            "Combina uma frase com ${c.info.userId}, em pessoa ou por chamada (nunca por mensagem). " +
-                "Têm os dois de escrever exatamente a mesma frase, cada um na sua app (mín. ${Disguise.MIN_CODE} caracteres; " +
-                "maiúsculas e minúsculas contam).\n\nSe um dia a mudarem, as mensagens antigas com código deixam de abrir.",
+            "Escreve a frase que combinaste com $name. Têm os dois de escrever exatamente a mesma frase, cada um na sua app " +
+                "(mín. ${Disguise.MIN_CODE} caracteres; maiúsculas, minúsculas e acentos contam). Se a frase foi sorteada, " +
+                "escreve as palavras como aparecem, com um espaço entre elas.",
             repeat = true,
             fieldHint = "Frase combinada",
         ) { chars ->
-            change("A guardar…", {
-                try { vault.setCode(c.info.fingerprint, chars) } finally { chars.fill('\u0000') }
-            }) { check ->
-                val names = snap.myKeys.associate { it.info.fingerprint to it.info.userId }
-                val digits = check.digits.values.singleOrNull()?.let { "Confirmação: $it" }
-                    ?: ("Confirmação, conforme a tua chave que ${c.info.userId} tem:\n" +
-                        check.digits.entries.joinToString("\n") { (fpr, d) -> "• $d - ${names[fpr] ?: fpr.takeLast(16)}" })
-                alert(
-                    "Código secreto guardado",
-                    "$digits\n\nNa app de ${c.info.userId} têm de aparecer os mesmos algarismos. " +
-                        "Se forem diferentes, um dos dois escreveu a frase de outra maneira. Se lá aparecer " +
-                        "${check.oldDigits}, a app de ${c.info.userId} é antiga (até à 1.4.5): atualizem os dois antes de usar o código.\n\n" +
-                        "Para o usar: em Mensagens > Escrever, escolhe um formato disfarçado e só este destinatário."
+            val weak = CodeWords.weakness(chars)
+            if (weak.isEmpty() || chars.size < Disguise.MIN_CODE) return@askPassphrase saveSecretCode(c, chars)
+            val reasons = if (weak.size == 1) weak[0] else weak.dropLast(1).joinToString(", ") + " e " + weak.last()
+            AlertDialog.Builder(this).setTitle("Frase fácil de adivinhar")
+                .setMessage(
+                    "Esta frase $reasons.\n\nQuem apanhar uma mensagem e tiver a app pode experimentar frases destas, uma atrás " +
+                        "da outra, sem limite. Uma frase sorteada pela app não se adivinha."
                 )
-            }
+                .setPositiveButton("Sortear uma") { _, _ -> chars.fill('\u0000'); showCodePhrase(c, CodeWords.generate(), drawn = true) }
+                .setNeutralButton("Usar mesmo assim") { _, _ -> saveSecretCode(c, chars) }
+                .setNegativeButton("Cancelar") { _, _ -> chars.fill('\u0000') }
+                .setOnCancelListener { chars.fill('\u0000') }
+                .showSecure()
+        }
+    }
+
+    /** Guarda o código secreto e mostra os algarismos de confirmação. [chars] é apagado. */
+    private fun saveSecretCode(c: Contact, chars: CharArray) {
+        change("A guardar…", {
+            try { vault.setCode(c.info.fingerprint, chars) } finally { chars.fill('\u0000') }
+        }) { check ->
+            val names = snap.myKeys.associate { it.info.fingerprint to it.info.userId }
+            val digits = check.digits.values.singleOrNull()?.let { "Confirmação: $it" }
+                ?: ("Confirmação, conforme a tua chave que ${c.info.userId} tem:\n" +
+                    check.digits.entries.joinToString("\n") { (fpr, d) -> "• $d - ${names[fpr] ?: fpr.takeLast(16)}" })
+            alert(
+                "Código secreto guardado",
+                "$digits\n\nNa app de ${c.info.userId} têm de aparecer os mesmos algarismos. " +
+                    "Se forem diferentes, um dos dois escreveu a frase de outra maneira. Se lá aparecer " +
+                    "${check.oldDigits}, a app de ${c.info.userId} é antiga (até à 1.4.5): atualizem os dois antes de usar o código.\n\n" +
+                    "A partir de agora, ao escreveres só para ${c.info.userId} num formato disfarçado, a opção do código vem ligada."
+            )
         }
     }
 
@@ -1475,6 +1595,8 @@ class MainActivity : Activity(), Ui {
         const val KIND_FILE_DEC = "fileDec"
         const val KIND_QR_PUBLIC = "qrPublic"
         const val KIND_QR_PRIVATE = "qrPrivate"
+        /** Ler o QR de um código secreto: vem seguido da impressão digital do contacto (ver [scanSecretCode]). */
+        const val KIND_QR_CODE = "qrCode-"
         const val PREF_LOCK_BIO = "lockBio"
         const val PREF_PIN_FAILS = "pinFails"
         /** Até à 1.4.4: a hora até quando esperar (saltava-se mudando a hora). Só para apagar. */

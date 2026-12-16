@@ -7,7 +7,9 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
+import app.reczi.pgp.core.CodeWords
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.core.Pgp
 import org.junit.Assert.assertEquals
@@ -106,6 +108,24 @@ class AppFlowTest {
     private fun menu(item: String) {
         click("☰")
         click(item)
+    }
+
+    private fun dialogTexts(d: AlertDialog): List<String> = all(d.window!!.decorView).filterIsInstance<TextView>().map { it.text.toString() }
+
+    private fun clickInDialog(text: String) {
+        val b = all(dialogs().last().window!!.decorView).filterIsInstance<Button>().firstOrNull { it.text.toString() == text }
+        assertNotNull("Não encontrei \"$text\" no diálogo", b)
+        assertTrue(b!!.performClick())
+        idle()
+    }
+
+    /** O Rui, verificado, nos contactos. Devolve a impressão digital dele. */
+    private fun addRui(): String {
+        val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass.toCharArray())
+        val ruiFpr = Pgp.fingerprint(rui)
+        activity.change("…", { activity.vault.importContacts(listOf(Pgp.certificateOf(rui))); activity.vault.setVerified(ruiFpr, true) })
+        waitIdle()
+        return ruiFpr
     }
 
     private fun createKey() {
@@ -267,12 +287,10 @@ class AppFlowTest {
     @Test
     fun secretCodeShowsThePairDigitsAndTheOldOnes() {
         createKey()
-        val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass.toCharArray())
-        val ruiFpr = Pgp.fingerprint(rui)
-        activity.change("…", { activity.vault.importContacts(listOf(Pgp.certificateOf(rui))); activity.vault.setVerified(ruiFpr, true) })
-        waitIdle()
+        val ruiFpr = addRui()
         menu("👥  Contactos")
         click("Código secreto…")
+        clickInDialog("Escrever uma frase combinada")
         val d = dialogs().last()
         all(d.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText("o gato comeu a sardinha") }
         d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
@@ -286,6 +304,73 @@ class AppFlowTest {
         assertTrue(shown, shown.contains("Se lá aparecer $oldDigits, a app de Rui"))
         dismissAlerts()
         assertTrue(textOnScreen().contains("✔ Código secreto combinado (confirmação: $pairDigits)"))
+    }
+
+    /**
+     * 1.7: a app sorteia a frase (7 palavras da lista), mostra-a em QR para o outro telemóvel e
+     * guarda-a; os algarismos são os da frase sorteada.
+     */
+    @Test
+    fun drawnSecretCodeIsShownAsQrAndSaved() {
+        createKey()
+        val ruiFpr = addRui()
+        menu("👥  Contactos")
+        click("Código secreto…")
+        clickInDialog("Sortear uma frase (recomendado)")
+        val d = dialogs().last()
+        val phrase = dialogTexts(d).single { t -> t.split(' ').let { it.size == CodeWords.COUNT && it.all { w -> w in CodeWords.WORDS } } }
+        d.getButton(AlertDialog.BUTTON_NEUTRAL).performClick() // Mostrar QR
+        idle()
+        waitIdle()
+        val qr = all(d.window!!.decorView).filterIsInstance<ImageView>().single { it.visibility == View.VISIBLE }
+        assertNotNull(qr.drawable)
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick() // Guardar
+        idle()
+        waitIdle()
+        val anaFpr = activity.vault.myKeys().map { Pgp.fingerprint(it) }.single()
+        val digits = Disguise.checkDigits(Disguise.deriveSecret(phrase.toCharArray(), anaFpr, ruiFpr))
+        val shown = dialogTexts(dialogs().last()).joinToString("\n")
+        assertTrue(shown, shown.contains("Confirmação: $digits"))
+        // Ao fechar, a frase sai do ecrã.
+        assertTrue(dialogTexts(d).none { it == phrase })
+    }
+
+    /** 1.7: uma frase escrita fraca dá um aviso, com a razão; pode-se usar na mesma ou sortear uma. */
+    @Test
+    fun weakTypedSecretCodeWarns() {
+        createKey()
+        val ruiFpr = addRui()
+        menu("👥  Contactos")
+        click("Código secreto…")
+        clickInDialog("Escrever uma frase combinada")
+        val d = dialogs().last()
+        all(d.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText("benfica1904") }
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        val warning = dialogs().last()
+        val text = dialogTexts(warning).joinToString("\n")
+        assertTrue(text, text.contains("tem um ano (1904)") && text.contains("tem o nome de um clube"))
+        // "Sortear uma" abre a frase sorteada, sem guardar a fraca.
+        warning.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        assertTrue(dialogTexts(dialogs().last()).any { t -> t.split(' ').size == CodeWords.COUNT && t.split(' ').all { it in CodeWords.WORDS } })
+        dialogs().last().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+        assertEquals(null, activity.snap.contacts.single { it.info.fingerprint == ruiFpr }.codeCheck)
+
+        // "Usar mesmo assim" guarda-a.
+        click("Código secreto…")
+        clickInDialog("Escrever uma frase combinada")
+        val d2 = dialogs().last()
+        all(d2.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText("benfica1904") }
+        d2.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        dialogs().last().getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+        idle()
+        waitIdle()
+        val anaFpr = activity.vault.myKeys().map { Pgp.fingerprint(it) }.single()
+        val digits = Disguise.checkDigits(Disguise.deriveSecret("benfica1904".toCharArray(), anaFpr, ruiFpr))
+        assertTrue(dialogTexts(dialogs().last()).joinToString("\n").contains("Confirmação: $digits"))
     }
 
     @Test

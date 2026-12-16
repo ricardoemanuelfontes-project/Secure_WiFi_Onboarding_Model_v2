@@ -11,8 +11,9 @@ import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 /**
- * Códigos QR para trocar chaves públicas em pessoa e para o backup em papel da chave privada.
- * O conteúdo é sempre o texto "disfarçado: código" (ver [Disguise]), que a app já sabe ler.
+ * Códigos QR para trocar chaves públicas em pessoa, para o backup em papel da chave privada e,
+ * desde a 1.7, para passar a frase de um código secreto ([ofCode]). O conteúdo é sempre o texto
+ * "disfarçado: código" (ver [Disguise]), que a app já sabe ler.
  */
 object Qr {
     /** Margem branca à volta, em módulos (o mínimo da norma é 4). */
@@ -104,7 +105,11 @@ object Qr {
         /** Acrescenta um código lido. Devolve true quando a chave está completa. */
         @Synchronized
         fun add(text: String): Boolean {
-            val bytes = Disguise.reveal(text) ?: throw PgpError("Este código QR não é do Reczi cypher.")
+            val bytes = Disguise.reveal(text)?.takeIf { it.isNotEmpty() } ?: throw PgpError("Este código QR não é do Reczi cypher.")
+            if (bytes[0] == CODE_MARK) {
+                bytes.fill(0)
+                throw PgpError("Este QR é de um código secreto, não de uma chave. Lê-o em Contactos > Código secreto… > Ler o QR.")
+            }
             if ((bytes[0].toInt() and 0x80) != 0) { // dados OpenPGP: a chave inteira num só código
                 result = bytes
                 return true
@@ -122,6 +127,57 @@ object Qr {
             if (parts.size < n) return false
             result = (0 until n).fold(ByteArray(0)) { acc, i -> acc + parts.getValue(i) }
             return true
+        }
+    }
+
+    /** Marca dos QR com a frase de um código secreto: nunca é o início de dados OpenPGP nem de uma parte de chave. */
+    private const val CODE_MARK: Byte = 0x02
+
+    /** Tamanho máximo da frase num QR de código secreto (16 palavras compridas). */
+    private const val MAX_CODE_CHARS = 160
+
+    /**
+     * QR com a frase de um código secreto (1.7), para o outro telemóvel a ler em vez de a escrever.
+     * Vai disfarçado como os QR das chaves, com uma marca à frente: um leitor de QR qualquer só vê um
+     * código ao acaso. Mas quem tiver a app e fotografar o QR fica com a frase, tal como quem a
+     * ouvir: mostra-se só a quem combina o código, em pessoa.
+     */
+    fun ofCode(code: CharArray): Code {
+        val bytes = CodeWords.utf8(code)
+        val payload = ByteArray(bytes.size + 1).also { it[0] = CODE_MARK; bytes.copyInto(it, 1) }
+        bytes.fill(0)
+        try {
+            return reliable { Disguise.hide(payload) }
+        } finally {
+            payload.fill(0)
+        }
+    }
+
+    /**
+     * A frase de um QR feito por [ofCode], ou null se o QR não for de um código secreto. Só aceita o
+     * que a app sorteia ou podia sortear numa versão futura: 4 a 16 palavras de letras minúsculas sem
+     * acentos, separadas por um espaço. Quem a recebe apaga-a depois de a usar.
+     */
+    fun readCode(text: String): CharArray? {
+        val bytes = Disguise.reveal(text) ?: return null
+        try {
+            if (bytes.size < 2 || bytes[0] != CODE_MARK || bytes.size - 1 !in Disguise.MIN_CODE..MAX_CODE_CHARS) return null
+            val chars = CharArray(bytes.size - 1)
+            var words = 1
+            var letters = 0
+            for (i in chars.indices) {
+                val b = bytes[i + 1].toInt()
+                when {
+                    b == ' '.code && letters > 0 -> { words++; letters = 0 }
+                    b in 'a'.code..'z'.code -> letters++
+                    else -> { chars.fill('\u0000'); return null }
+                }
+                chars[i] = b.toChar()
+            }
+            if (letters == 0 || words !in 4..16) { chars.fill('\u0000'); return null }
+            return chars
+        } finally {
+            bytes.fill(0)
         }
     }
 

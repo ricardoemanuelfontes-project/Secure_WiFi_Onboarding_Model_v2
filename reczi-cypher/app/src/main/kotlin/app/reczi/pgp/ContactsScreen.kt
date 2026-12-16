@@ -24,7 +24,9 @@ internal class ContactsScreen(a: MainActivity) : Screen(a, "Contactos") {
             "a chave é mesmo dela e não de alguém a meio. Só depois podes encriptar para esse contacto.\n\n" +
             "Conversa: abre as Mensagens já viradas para esse contacto, com o formato e o código secreto que usaste da última vez.\n\n" +
             "Código secreto (opcional): uma frase combinada entre os dois, que fecha as mensagens disfarçadas com uma segunda camada. " +
-            "Os algarismos de confirmação têm de ser iguais nos dois telemóveis. Se mudarem a frase, as mensagens antigas com código deixam de abrir."
+            "O melhor é a app sortear a frase: um sorteia e mostra o QR, o outro lê-o. Os algarismos de confirmação têm de ser iguais " +
+            "nos dois telemóveis. Depois, ao escreveres só para esse contacto num formato disfarçado, o código vem ligado. " +
+            "Se mudarem a frase, as mensagens antigas com código deixam de abrir."
 
     init {
         col.addView(heading("Adicionar destinatário"))
