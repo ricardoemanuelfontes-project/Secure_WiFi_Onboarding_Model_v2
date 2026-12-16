@@ -37,8 +37,8 @@ class CancioneiroTest {
         val r = Cancioneiro.resumo()
         val formato = r.substring(0, r.indexOf("## literais"))
         assertEquals(FORMAT_SHA, sha(formato), "listas, formas, pesos, códigos e tempos")
-        assertEquals(702, Cancioneiro.N.palavras.size)
-        assertEquals(280, Cancioneiro.A.palavras.size)
+        assertEquals(700, Cancioneiro.N.palavras.size)
+        assertEquals(279, Cancioneiro.A.palavras.size)
         assertEquals(87, Cancioneiro.VI.palavras.size)
         assertEquals(191, Cancioneiro.VT.palavras.size)
         assertEquals(16, Cancioneiro.RIMAS.size)
@@ -314,7 +314,7 @@ class CancioneiroTest {
 
     private companion object {
         /** SHA-256 do resumo das tabelas até "## literais" (o mesmo que o exportar.py calcula). */
-        const val FORMAT_SHA = "c256fc4050de5b96ab87ef4c6376abd0ce63060df1438cef61d9c9b683bc0a6e"
+        const val FORMAT_SHA = "089d82880056aa907aca6ee4dd24e05caa81cbc235975c0fb60af10a6f02e9c2"
         const val KAT5_FIXED = "c002612bf90bded5c9e3be48463f81b1680dcc13886e12e663c780262b161add"
         const val KAT5_CODE = "c63f6dab19fbd17ed4e0c1311033b8d67f929b4c7b304e8e14a3db2d264bae98"
 
@@ -322,21 +322,25 @@ class CancioneiroTest {
         val KNOWN_POEM = listOf(
             "O vento",
             "",
-            "Talvez uns filhos originais morem;",
-            "Sinto a tua resposta verdadeira,",
-            "Da chuva vêm umas páginas negras.",
-            "(esse exemplo especial cura a cadeira).",
+            "Já me contaram os túmulos novos;",
+            "Diz-me onde chega a resposta interior,",
+            "Em cada Página há uma irmã velha",
+            "Quem ajuda um Mito não ama o vapor.",
             "",
-            "Só a sensação linda solta um vale,",
-            "Abrigo. Cometa. Sensação",
-            "Meu Deus, como um sonho novo trabalha!",
-            "Ocupa a paz guardada da confusão.",
-            "As uniões cantam nessa guitarra",
-            "Nascendo, o coro lindo enche o recado,",
-            "Uma arte — doente, gelada — reza",
-            "Não há resposta nem Queijo no lugar sagrado?",
+            "Com piloto e com vestido salgado",
+            "Tudo o que toquei foi o hotel leal,",
+            "Seguia o sonho novo do passado!",
+            "",
+            "Naquela esponja estranha, o Céu faltava",
+            "Deus foge nessa Dúvida pesada;",
+            "Longe dum nome antigo, o membro falta,",
+            "A chuva inspirou a bruxa parada",
+            "O chá nasce como sangra um sol velho",
+            "Antes que a sala interior sorria.",
+            "Nem os filhos nem uma festa baixa,",
+            "O quintal escuro insistia e assistia.",
         ).joinToString("\n")
-        const val KNOWN_POEM_BYTES = "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d1424"
+        const val KNOWN_POEM_BYTES = "030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d149f630286870192dd"
 
         /** Palavras com outro sentido (drogas, armas, comércio, polícia, números, dias e horas). */
         val BANNED = """
@@ -347,7 +351,7 @@ class CancioneiroTest {
             mercadoria pacote quilo grama gramas moeda cheque polícia prisão cadeia cárcere grades juiz tribunal crime
             ladrão roubo algema cela esquadra dois três quatro cinco seis sete oito nove dez cem mil milhão segunda terça
             quarta quinta sexta sábado domingo hora horas minuto minutos amanhã reunião esquina janeiro fevereiro março
-            abril maio junho julho agosto setembro outubro novembro dezembro
+            abril maio junho julho agosto setembro outubro novembro dezembro branco branca prata papel
         """.trim().split(Regex("\\s+"))
     }
 }

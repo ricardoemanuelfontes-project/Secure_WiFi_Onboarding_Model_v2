@@ -47,19 +47,19 @@ túmulo#486 telhado#477 trono#492 trigo#404 trovão/trovões#265 universo#1210 v
 veleiro#128 verão/verões#1577 verso#508 vestido#1046 vidro#759 vulto#133 véu#292 vinho#1048
 zumbido#144 modo#2226 pastor#844 raio#1232 cavaleiro#668 esforço#1385 moço#294 resto#1749 leite#1127
 lar#840 muro#721 comboio#532 oceano#764 exemplo#3177 cabo#1558 tom#1476 centro#3233 mestre#1358
-termo#2218 costume#835 papel#2606 palácio#922 solo#1337 conselho#2221 assento#575 engenho#228
-leme#293 perfil#1663 cérebro#932 louro#231 pano#556 touro#440 império#724 poço#622 princípio#1515
-veneno#476 nariz#777 terreno#1073 ritmo#850 símbolo#1010 globo#1611 mato#1154 motivo#2312
-talento#954 chá#830 bico#518 recado#611 teatro#1218 tio#1005 propósito#1082 reflexo#501 estilo#1725
-licor#177 copo#843 mosteiro#304 impulso#554 galo#487 lavrador#160 metal#879 pescoço#798 botão#713
-baile#711 instrumento#1197 excesso#567 osso#763 herói#1135 intervalo#731 carvalho#850 freio#355
-discurso#1199 piloto#1075 drama#892 granito#250 banquete#234 bicho#523 instinto#318 arrepio#214
-anseio#202 tumulto#283 limite#1539 triunfo#386 esqueleto#278 traço#549 piano#521 foco#1254 farol#440
-autor#2179 conceito#1422 aposento#183 membro#2754 pomar#165 conforto#477 busto#192 prato#904
-capricho#250 peixe#1311 padrão#1571 marinheiro#357 gato#1169 mago#370 leitor#1078 soneto#116
-planeta#1442 estômago#514 café#1693 lustre#106 banho#1316 barulho#877 juízo#577 labirinto#274
-arbusto#272 imperador#537 herdeiro#425 cordão#327 traje#422 portal#1201 travesseiro#292 palhaço#581
-duque#424 mensageiro#330 pesadelo#549 verbo#394 pintor#372 vulcão#353 avô#638 grupo#4881 parque#1630
+termo#2218 costume#835 palácio#922 solo#1337 conselho#2221 assento#575 engenho#228 leme#293
+perfil#1663 cérebro#932 louro#231 pano#556 touro#440 império#724 poço#622 princípio#1515 veneno#476
+nariz#777 terreno#1073 ritmo#850 símbolo#1010 globo#1611 mato#1154 motivo#2312 talento#954 chá#830
+bico#518 recado#611 teatro#1218 tio#1005 propósito#1082 reflexo#501 estilo#1725 licor#177 copo#843
+mosteiro#304 impulso#554 galo#487 lavrador#160 metal#879 pescoço#798 botão#713 baile#711
+instrumento#1197 excesso#567 osso#763 herói#1135 intervalo#731 carvalho#850 freio#355 discurso#1199
+piloto#1075 drama#892 granito#250 banquete#234 bicho#523 instinto#318 arrepio#214 anseio#202
+tumulto#283 limite#1539 triunfo#386 esqueleto#278 traço#549 piano#521 foco#1254 farol#440 autor#2179
+conceito#1422 aposento#183 membro#2754 pomar#165 conforto#477 busto#192 prato#904 capricho#250
+peixe#1311 padrão#1571 marinheiro#357 gato#1169 mago#370 leitor#1078 soneto#116 planeta#1442
+estômago#514 café#1693 lustre#106 banho#1316 barulho#877 juízo#577 labirinto#274 arbusto#272
+imperador#537 herdeiro#425 cordão#327 traje#422 portal#1201 travesseiro#292 palhaço#581 duque#424
+mensageiro#330 pesadelo#549 verbo#394 pintor#372 vulcão#353 avô#638 grupo#4881 parque#1630
 monumento#500 arroio#146 hábito#732 ofício#443 candeeiro#110 paraíso#727 ambiente#1908 boi#516
 contraste#465 ferreiro#235 compasso#167 buraco#756 salão#871 mordomo#193 estandarte#153 pente#223
 trilho#394 sobrinho#587 rito#281 nascimento#1097 volume#1194 romance#954 atalho#211 macaco#634
@@ -93,9 +93,9 @@ mulher/mulheres#5254 menina#2168 musa#351 mancha#553 mansão/mansões#465 nave#6
 natureza#1550 origem/origens#1632 ovelha#386 página#2355 paisagem/paisagens#689 palavra#3285
 pálpebra#142 paz/pazes#2453 pele#1205 pena#2439 planície#236 porta#2166 prece#261 promessa#915
 pomba#230 presença#1736 pressa#615 princesa#1172 pupila#172 palma#698 parede#1378
-passagem/passagens#1443 perna#1235 pintura#921 prata#781 raiz/raízes#942 rainha#1429 roda#974
-romã#100 ruína#435 rocha#887 rede#3326 relva#168 sala#2256 sede#1511 serra#1271 sereia#333
-sorte#1635 seda#351 selva#402 saia#877 terra#3341 tinta#594 torre#1019 teia#252 tenda#326 toalha#481
+passagem/passagens#1443 perna#1235 pintura#921 raiz/raízes#942 rainha#1429 roda#974 romã#100
+ruína#435 rocha#887 rede#3326 relva#168 sala#2256 sede#1511 serra#1271 sereia#333 sorte#1635
+seda#351 selva#402 saia#877 terra#3341 tinta#594 torre#1019 teia#252 tenda#326 toalha#481
 tristeza#748 trovoada#235 tormenta#144 varanda#376 viagem/viagens#2041 vila#1534 viola#537
 voz/vozes#2300 vela#719 vergonha#1147 vaidade#230 virtude#612 visão/visões#1655 viúva#450
 janela#1197 ideia#2744 arte#2335 consciência#1153 frente#3279 honra#1020 taça#718 treva#386
@@ -119,12 +119,12 @@ profecia#322 separação#612 regra#1706 preguiça#315 sensibilidade#424 metáfor
     /** Adjetivos. */
     const val ADJETIVOS = """
 alto#3461 amargo#396 amarelo#1076 antigo#2489 ardente#318 áspero#195 atento#647 azul#2382 baixo#2862
-belo#2141 bom/boa/bons/boas#8584 bravo#738 breve#2091 brando#247 branco#2521 calado#597 calmo#1320
-cansado#1198 claro#3172 cego#765 celeste#475 cheio#1990 cinzento#325 comum#3647 contente#842
-cruel#856 curto#1744 delicado#552 distante#1293 divino#739 doce#2122 doente#1684 dourado#762
-escuro#1062 esguio#75 esquecido#736 estranho#1872 eterno#808 feliz#4386 feroz#431 fiel#1295 fino#723
-firme#1186 forte#4265 frágil/frágil/frágeis/frágeis#732 fresco#672 frio#1651 gelado#599 gentil#656
-grande#10324 grave#1946 húmido#168 humilde#765 imenso#1015 infinito#616 inquieto#205 inteiro#1892
+belo#2141 bom/boa/bons/boas#8584 bravo#738 breve#2091 brando#247 calado#597 calmo#1320 cansado#1198
+claro#3172 cego#765 celeste#475 cheio#1990 cinzento#325 comum#3647 contente#842 cruel#856 curto#1744
+delicado#552 distante#1293 divino#739 doce#2122 doente#1684 dourado#762 escuro#1062 esguio#75
+esquecido#736 estranho#1872 eterno#808 feliz#4386 feroz#431 fiel#1295 fino#723 firme#1186 forte#4265
+frágil/frágil/frágeis/frágeis#732 fresco#672 frio#1651 gelado#599 gentil#656 grande#10324 grave#1946
+húmido#168 humilde#765 imenso#1015 infinito#616 inquieto#205 inteiro#1892
 jovem/jovem/jovens/jovens#4579 largo#1193 lento#823 ligeiro#336 limpo#1164 lindo#2526 longo#3102
 louco#1726 luminoso#300 macio#388 magro#492 manso#254 maduro#559 meigo#217 morno#230 negro#2157
 nobre#1215 novo#8070 nu/nua/nus/nuas#786 oculto#446 ousado#401 pálido#231 pequeno#3547 perdido#1466

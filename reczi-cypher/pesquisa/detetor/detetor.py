@@ -15,7 +15,8 @@ Os adversários dão cada um uma nota a um texto (quanto mais alta, mais desconf
   Com --neural (os bits por verso que o neural.py mediu), também um modelo de linguagem neural
   pré-treinado; corre só nos poemas que estão nessas medições.
 - Com exemplos da app: um classificador treinado com poemas da app e poesia verdadeira.
-- Com a app: as listas de palavras do poema (Poem.kt).
+- Com a app: as listas de palavras do poema (Poem.kt, ou com --listas cancioneiro as do poema da
+  1.8: as palavras de dados e as dos moldes, tiradas do protótipo em ../poema).
 
 Medida: o alarme é afinado para disparar em 1% dos textos verdadeiros, numa parte do corpus que não
 serviu para treinar; mede-se que parte dos disfarces apanha, quantos falsos alarmes dá de facto
@@ -91,6 +92,18 @@ def ler_disfarces(path):
             p.pop(0)
         out.append(p)
     return out
+
+
+def listas_do_cancioneiro():
+    """Todas as palavras que o poema da 1.8 escreve: as formas das listas e as dos moldes, sem acentos."""
+    try:
+        import wordfreq  # noqa: F401
+    except ImportError:
+        sys.exit("--listas cancioneiro precisa do wordfreq (sem ele o verso.py monta outras listas, que não são as da app).")
+    sys.path.insert(0, os.path.join(AQUI, "..", "poema"))
+    import verso  # noqa: E402
+    F = verso.Formato()
+    return set(F.ler) | set(F.literais)
 
 
 def listas_da_app():
@@ -525,10 +538,14 @@ def main():
     ap.add_argument("--por-obra", type=int, default=60)
     ap.add_argument("--semente", type=int, default=2026)
     ap.add_argument("--neural", action="append", help="medições do neural.py (corpus e disfarces)")
+    ap.add_argument("--listas", choices=["poem", "cancioneiro"], default="poem",
+                    help="as listas de quem tem a app: as do Poem.kt (até à 1.7) ou as do Cancioneiro (1.8)")
     a = ap.parse_args()
     rng = random.Random(a.semente)
 
-    V = Versos(listas_da_app())
+    if a.listas == "cancioneiro":
+        NOMES["listas"] = "Quem tem a app (listas do Cancioneiro)"
+    V = Versos(listas_do_cancioneiro() if a.listas == "cancioneiro" else listas_da_app())
     neu = ler_neural(a.neural)
     if neu:
         V.gen.append("neural")

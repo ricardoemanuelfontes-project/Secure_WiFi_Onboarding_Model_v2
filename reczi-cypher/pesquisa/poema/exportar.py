@@ -163,6 +163,12 @@ def kotlin(F):
 
 def main():
     saida_kt, saida_resumo = sys.argv[1], sys.argv[2]
+    # Sem o wordfreq o verso.py não falha: dá pesos todos iguais e resolve as colisões de outra
+    # maneira, ou seja, outro formato. Aqui isso seria um léxico errado: recusa.
+    try:
+        import wordfreq  # noqa: F401
+    except ImportError:
+        sys.exit("Precisa do wordfreq: sem ele as listas e os pesos saem diferentes dos da app.")
     F = verso.Formato()
     r = resumo(F)
     with open(saida_resumo, "w", encoding="utf-8") as f:

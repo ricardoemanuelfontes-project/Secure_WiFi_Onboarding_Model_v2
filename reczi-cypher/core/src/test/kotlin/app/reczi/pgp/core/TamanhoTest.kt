@@ -55,9 +55,12 @@ class TamanhoTest {
         else -> null
     }
 
-    /** Média de unidades (frases, versos, barras) em 20 disfarces de [bin]. */
+    /**
+     * Média de unidades (frases, versos, barras) em 20 disfarces de [bin]. No poema da 1.8 são 100:
+     * o número de versos varia mais (cerca de 8%), porque cada palavra leva um número de bits diferente.
+     */
     private fun units(bin: ByteArray, st: Disguise.Style, secret: ByteArray?) =
-        (1..20).map { Disguise.units(Disguise.hide(bin, st, secret), st)!! }.average()
+        (1..if (st == Disguise.Style.Cancioneiro) 100 else 20).map { Disguise.units(Disguise.hide(bin, st, secret), st)!! }.average()
 
     @Test fun medir() {
         val alice = Pgp.generate("Alice", "alice@exemplo.pt", pass)
@@ -90,6 +93,12 @@ class TamanhoTest {
         println("  bytes do disfarce (chave da app): " + cases.joinToString { (n, b) -> "$n ${Disguise.hide(b, Disguise.Style.Code).length * 6 / 8}" })
         for (st in styles) println("  %-10s %s".format(st, cases.joinToString(" | ") { (n, b) -> "$n %.0f".format(units(b, st, null)) }))
         println("  com código, ECC: " + styles.joinToString(" | ") { st -> "$st %.0f / %.0f".format(units(cases[0].second, st, secret), units(cases[1].second, st, secret)) })
+        // Conversa privada (1.8): a mesma frase num poema da conversa, que não leva PGP por dentro.
+        val chat = (1..100).map {
+            val m = ConversaPrivada.encrypt(ConversaPrivada.start(secret, Pgp.fingerprint(bob)), "Chego às 8.")
+            Disguise.units(Disguise.hideChat(m, secret, Disguise.Style.Cancioneiro), Disguise.Style.Cancioneiro)!!
+        }.average()
+        println("  conversa privada (poema, 100): %.0f versos".format(chat))
 
         // Densidade de cada estilo: bits por carácter e por palavra, com 2000 bytes aleatórios.
         val r = java.util.Random(1).let { rnd -> ByteArray(2000).also(rnd::nextBytes) }

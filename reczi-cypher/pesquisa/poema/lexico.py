@@ -17,7 +17,8 @@ Formato (o mesmo que vai para a app): uma entrada por palavra, separadas por esp
 
 Regras de limpeza (IDEIAS.md, "Regras que continuam"): sem números, sem palavras de duplo
 sentido (drogas, armas, compras e vendas, polícia e prisão), sem horas nem dias nem encontros, e sem palavras com
-outro sentido nessas áreas (ferro, arco, cogumelo, tiro, lança, notas, marcar, esquina).
+outro sentido nessas áreas (ferro, arco, cogumelo, tiro, lança, notas, marcar, esquina, e ainda
+branco, prata e papel, que são calão de droga).
 """
 
 SUBST_M = """
@@ -72,7 +73,7 @@ nave névoa natureza
 origem/origens ovelha
 página paisagem/paisagens palavra pálpebra paz/pazes pele pena planície porta prece
 promessa pomba presença pressa princesa pupila palma parede passagem/passagens perna
-pintura prata
+pintura
 raiz/raízes rainha roda romã ruína rocha rede relva
 sala sede serra sereia sorte seda selva saia
 tarde terra tinta torre teia tenda toalha tristeza trovoada tormenta
@@ -83,7 +84,7 @@ viúva
 # Adjetivos: masc (regra) ou masc/fem/mascpl/fempl.
 ADJ = """
 alto amargo amarelo antigo ardente áspero atento azul baixo belo bom/boa/bons/boas
-bravo breve brando branco calado calmo cansado claro cego celeste certo cheio cinzento
+bravo breve brando calado calmo cansado claro cego celeste certo cheio cinzento
 comum contente cruel curto delicado distante divino doce doente dourado duro escuro esguio
 esquecido estranho eterno feliz feroz fiel fino firme forte frágil/frágil/frágeis/frágeis
 fresco frio gelado gentil grande grave húmido humilde imenso infinito inquieto inteiro
@@ -164,7 +165,7 @@ tempo: tempo/m memória/f retrato/m fotografia/f infância/f outono/m; O tempo |
 # Mais palavras (1.8), escolhidas à mão dos candidatos do corpus com as mesmas regras de limpeza.
 SUBST_M += """
 lado modo pastor raio cavaleiro infinito esforço moço resto leite lar muro comboio oceano
-exemplo cabo tom perdão centro mestre termo costume papel palácio solo conselho assento
+exemplo cabo tom perdão centro mestre termo costume palácio solo conselho assento
 engenho leme perfil cérebro louro pano touro império poço princípio veneno nariz terreno
 ritmo símbolo globo mato motivo talento chá bico recado teatro tio propósito reflexo estilo
 licor copo mosteiro impulso galo lavrador metal pescoço botão baile instrumento excesso osso

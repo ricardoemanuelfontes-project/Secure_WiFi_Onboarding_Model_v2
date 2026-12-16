@@ -14,6 +14,11 @@ da chave de sessão prendiam a app (achado 7).
 backup) não encontraram nenhum problema novo, e as 16 mutações das defesas novas foram apanhadas
 (ver "1.7").
 
+**Estado na 1.8.0:** uma revisão às cegas confirmou cinco problemas e deu outros três como
+prováveis; foram todos corrigidos (achados 8 a 15). Os ataques ao poema novo e à conversa privada
+não encontraram nenhum. Das 32 mutações das defesas novas, 31 foram apanhadas; a que sobrou é
+equivalente (ver "1.8").
+
 ## Achados
 
 | # | Gravidade | Onde | O quê | Prova | Estado |
@@ -214,6 +219,134 @@ traria as chaves (M25).
 - **O ensaio confirma o ficheiro, não o sítio onde ficou.** Se o ficheiro se perder ou se estragar
   depois, só um novo "Testar um backup…" o descobre.
 
+## 1.8: poema novo, conversa privada e revisão às cegas
+
+A 1.8 trouxe três coisas que se podem atacar:
+
+- o selo v5 e o leitor do poema novo;
+- a conversa privada (Double Ratchet sobre o código secreto, sem PGP);
+- as correções de uma revisão às cegas.
+
+Os ataques estão em `CancioneiroTest`, `ConversaPrivadaTest` e `RevisaoCegaTest` (núcleo) e em
+`ConversaPrivadaAppTest` e `RevisaoCegaAppTest` (app), e correm com a suíte normal.
+
+### Revisão às cegas
+
+Um agente novo leu o código à procura de problemas, sem ver o histórico nem estas auditorias. A
+revisão foi feita antes de a conversa privada e o poema novo existirem na app, por isso não os viu.
+
+- **Confirmados:** cinco problemas, cada um com um teste que falhava.
+- **Prováveis:** outros três.
+- **Gravidade:** a que a revisão deu.
+- **Estado:** foram todos corrigidos.
+
+| # | Gravidade | Onde | O quê | Teste |
+|---|---|---|---|---|
+| 8 | Média | `Pgp.verify`, ecrã Assinar e verificar | O ecrã dava "VERIFICADA" ao lado do texto colado, que podia ter partes não assinadas, e nunca mostrava o que a assinatura cobre. A biblioteca aceitava cabeçalhos inventados por cima do texto ("Nota: afinal são 1000 euros"), texto depois da assinatura e um segundo bloco. Agora o cabeçalho só pode ter "Hash:", o texto depois da assinatura fica de fora com um aviso, e o ecrã mostra o texto assinado. | `RevisaoCegaTest.cleartextInjectionsAreRefusedOrFlagged`, `textAfterTheSignatureIsFlaggedAndLeftOut`; `RevisaoCegaAppTest.theVerdictComesWithTheSignedTextOnly` |
+| 9 | Baixa | `Vault.setCode` | Com a mesma frase em dois contactos, um deles fechava mensagens com o código do outro, e a app dizia que vinham do outro. Agora a frase é recusada, com o nome do contacto que já a tem. | `RevisaoCegaTest.theSamePhraseWithTwoContactsIsRefused` |
+| 10 | Baixa | `CodeWords` | Sete palavras da lista nunca davam aviso, mesmo repetidas ("vida vida vida…", uns 10 bits). Agora as repetidas dão aviso, e o sorteio nunca repete palavras. | `RevisaoCegaTest.repeatedListWordsAreFlaggedAsWeak` |
+| 11 | Baixa | `Vault.importBackup` | Restaurar o backup de outra pessoa marcava como verificados contactos que já cá estavam por verificar, e punha-lhes o código dela. Agora a verificação e os códigos só entram para contactos novos. | `RevisaoCegaTest.someoneElsesBackupDoesNotTouchMyExistingContacts` |
+| 12 | Baixa | `ClipboardClearReceiver` | A limpeza dos 45 s apagava o que outra app tivesse copiado entretanto (por exemplo um código do banco). Agora só apaga a cópia da app. | `RevisaoCegaAppTest.clipboardClearOnlyRemovesWhatTheAppCopied` |
+| 13 | Baixa (provável) | ecrã | Uma mensagem de 886 caracteres abre em 4 MB de texto, que iam todos para o ecrã. Agora o ecrã mostra o início e diz quantos caracteres tem. | `RevisaoCegaAppTest.hugeTextIsCutOnScreen` |
+| 14 | Baixa (provável) | `Pgp.displayName`, `Pgp.generate` | U+2028 e U+2029 podem mudar de linha num ecrã sem serem caracteres de controlo: um nome podia simular uma segunda linha ("… VERIFICADA - assinada por Alice"). Agora passam a espaço, e uma chave nova não os aceita. | `RevisaoCegaTest.namesCannotBreakLines` |
+| 15 | Informativa (provável) | bloqueio da app | O desbloqueio da app aceitava biometria fraca, ao contrário da palavra-passe com impressão digital. Agora só aceita a forte, ou o PIN do telemóvel. | revisão de código |
+
+A revisão também achou quatro afirmações da documentação exageradas ou em falta, e foram corrigidas:
+
+- **"Qualquer alteração a um disfarce é recusada."** Sem código secreto, a chave da etiqueta é
+  pública: quem tem a app pode mudar o PGP de dentro e voltar a fechá-lo. O conteúdo não se forja
+  (`RevisaoCegaTest.noCodeDisguiseCanBeResealedLimit`).
+- **"As notas vivem só neste telemóvel."** O backup completo leva-as.
+- **"Os leitores são Kotlin puro."** Um QR lido de uma imagem passa antes pelo descodificador de
+  imagens do Android, que é código nativo.
+- **Faltava dizer que uma mensagem assinada pode ser reencriptada** para outra pessoa, que a vê como
+  assinada por ti. É assim no OpenPGP.
+
+O que a revisão atacou e aguentou:
+
+- **A Quinas:** uma cópia em Python bate com os vetores de teste, e um bit mudado espalha-se por
+  completo em 3 a 4 das 21 voltas.
+- **Nonces e chaves**, a **Moldura** e as **listas de palavras**.
+- **Os leitores e as verificações do PGP.**
+- **Os backups, o PIN e o manifesto.**
+
+### Ataques ao poema novo e à conversa privada
+
+| Ataque | Resultado |
+|---|---|
+| Mudar cada bit de um selo v5 (nonce, etiqueta e corpo), com a chave da app e com código | todos recusados |
+| Acrescentar bytes no fim do selo | ignorados: a etiqueta cobre só o corpo, porque o leitor pode apanhar versos a mais no fim |
+| Saber o tamanho da mensagem pelo poema | só se vê o degrau: 8 degraus por oitava, no máximo 12,5% acima do necessário |
+| Textos hostis ao leitor do poema: vazio, 1,2 MB de "o mar canta", 50 000 "é", caracteres inválidos, 2000 caracteres Unicode ao acaso, um poema ao contrário | nenhum rebenta e nenhum abre; cada um demora menos de 5 s |
+| Conversa privada: mudar cada bit de uma mensagem, cortá-la, acrescentar 1 byte | todas recusadas, e o estado guardado não muda |
+| Repetir uma mensagem, também uma que chegou fora de ordem, ou o começo de uma conversa | cada uma abre uma só vez |
+| Saltar mais de 50 mensagens de uma vez (para obrigar o telemóvel a calcular milhares de chaves) | recusado; nunca ficam guardadas mais de 200 chaves saltadas |
+| 207 mensagens forjadas: vazias, curtas, 5000 bytes ao acaso, contadores no máximo | nenhuma abre e nenhuma rebenta; tudo em menos de 10 s |
+| Chaves de ordem baixa do X25519 no cabeçalho | recusadas; com um estado roubado, também não forçam chaves conhecidas |
+| Copiar o telemóvel mais tarde e abrir mensagens antigas guardadas | não abrem (sigilo futuro) |
+| Ler com um estado roubado | deixa de dar depois de uma ida e volta (cura) |
+| Os dois começam a conversa ao mesmo tempo | ficam numa só conversa |
+| Código errado; estado guardado estragado | não abre nada; o estado estragado é recusado |
+
+### Mutação das defesas da 1.8
+
+Das 32 mutações (25 no núcleo, 7 na app), foram apanhadas 31. A que sobreviveu (M41) é equivalente:
+tira uma verificação que a BouncyCastle já faz. Depois de cada uma, o ficheiro voltou ao original.
+Duas (M37 e M47) deram primeiro erro de compilação, porque a mutação partia o Kotlin; foram
+reescritas e repetidas, e as duas foram apanhadas.
+
+| Mutação | Apanhada por |
+|---|---|
+| M28: o selo abre sem ver a etiqueta | `CancioneiroTest.seal5RefusesEveryChangeButIgnoresTrailingBytes`, `CancioneiroTest.hostileTextsNeverBreakTheReader` |
+| M29: sem tamanhos fixos (o tamanho da mensagem fica à vista) | 4 testes falham, entre eles `CancioneiroTest.bucketSizes` |
+| M30: a etiqueta cobre também o lixo do fim do poema | `CancioneiroTest.seal5RefusesEveryChangeButIgnoresTrailingBytes`, `CancioneiroTest.aConversationInPoems`, `CancioneiroTest.throughTheDisguiseWithAndWithoutCode` |
+| M31: a conversa usa as chaves do poema (sem separação) | `ConversaPrivadaTest.theFormatIsTheDocumentedOneAndNeverChanges`, `ConversaPrivadaTest.theChatSeal`, `ConversaPrivadaTest.throughTheVault` |
+| M32: o desafio ignora o título | `CancioneiroTest.theReplyAnswersInDesgarrada` |
+| M33: o último verso pode acabar em dois pontos ou vírgula | `CancioneiroTest.itLooksLikeAPoem` |
+| M34: o desafio não chega ao Responder (PGP) | `CancioneiroTest.aConversationInPoems` |
+| M35: AD sem o cabeçalho | `ConversaPrivadaTest.theFormatIsTheDocumentedOneAndNeverChanges`, `ConversaPrivadaTest.tamperedMessagesAreRefusedAndChangeNothing`, `ConversaPrivadaTest.hostileMessagesNeverBreakIt` |
+| M36: uma mensagem saltada abre mais de uma vez | `ConversaPrivadaTest.eachMessageOpensOnlyOnce` |
+| M37: repetir o começo de uma conversa reabre-o | `ConversaPrivadaTest.eachMessageOpensOnlyOnce`, `ConversaPrivadaTest.aRestartedConversationIsAdoptedAndTheOldOneEnds`, `ConversaPrivadaTest.throughTheVault` |
+| M38: sem limite de mensagens saltadas | `ConversaPrivadaTest.tooManySkippedMessagesAreRefused`, `ConversaPrivadaTest.hostileMessagesNeverBreakIt` |
+| M39: desempate: adota sempre a conversa do outro | `ConversaPrivadaTest.bothStartingAtTheSameTimeEndsInOneConversation` |
+| M40: abrir muda o estado dado (sem cópia) | 4 testes falham, entre eles `ConversaPrivadaTest.aStolenStateStopsWorkingAfterARoundTrip` |
+| M41: sem a verificação explícita de ordem baixa | **sobreviveu** (equivalente: a BouncyCastle já recusa estas chaves, como mostra `lowOrderKeysAreRefused`) |
+| M42: enviar não guarda o estado (a chave repetia-se) | `ConversaPrivadaTest.throughTheVault` |
+| M43: receber não guarda o estado (abria outra vez) | `ConversaPrivadaTest.throughTheVault` |
+| M44: o estado da conversa vai no backup | `ConversaPrivadaTest.throughTheVault` |
+| M45: mudar o código não acaba a conversa | `ConversaPrivadaTest.throughTheVault` |
+| M46: apagar o contacto não apaga a conversa | `ConversaPrivadaTest.throughTheVault` |
+| M47: a mesma frase com dois contactos é aceite | `RevisaoCegaTest.theSamePhraseWithTwoContactsIsRefused` |
+| M48: o backup de outra pessoa mexe nos contactos que já cá estavam | `RevisaoCegaTest.someoneElsesBackupDoesNotTouchMyExistingContacts` |
+| M49: palavras repetidas sem aviso | `RevisaoCegaTest.repeatedListWordsAreFlaggedAsWeak` |
+| M50: o sorteio pode repetir palavras | `RevisaoCegaTest.repeatedListWordsAreFlaggedAsWeak`, `CodeWordsTest.weakPhrasesAreFlagged` |
+| M51: o cabeçalho do texto assinado aceita outras linhas | `RevisaoCegaTest.cleartextInjectionsAreRefusedOrFlagged` |
+| M52: texto depois da assinatura sem aviso | `RevisaoCegaTest.textAfterTheSignatureIsFlaggedAndLeftOut`, `RevisaoCegaTest.cleartextInjectionsAreRefusedOrFlagged` |
+| M53 (app): a área de transferência apaga o que outra app copiou | `RevisaoCegaAppTest.clipboardClearOnlyRemovesWhatTheAppCopied` |
+| M54 (app): texto enorme no ecrã sem corte | `RevisaoCegaAppTest.hugeTextIsCutOnScreen` |
+| M55 (app): conversa privada ligada por omissão | `ConversaPrivadaAppTest.theOptionNeedsACodeAndIsRememberedForTheContact` |
+| M56 (app): assinar fica ligado na conversa | `ConversaPrivadaAppTest.theOptionNeedsACodeAndIsRememberedForTheContact` |
+| M57 (app): Encriptar ignora a conversa | `ConversaPrivadaAppTest.receiveOnceAndReplyInTheConversation` |
+| M58 (app): Ler não tenta a conversa | `ConversaPrivadaAppTest.receiveOnceAndReplyInTheConversation` |
+| M59 (app): Responder a uma conversa sai em PGP | `ConversaPrivadaAppTest.receiveOnceAndReplyInTheConversation` |
+
+### Limites da 1.8
+
+- **Na conversa privada, o código é tudo.** Quem souber a frase e apanhar as mensagens lê-as até à
+  primeira resposta. Também pode fazer-se passar por um dos dois, ou recomeçar a conversa. Não há
+  chave de longo prazo nem assinatura: é o preço de não usar o PGP.
+- **Cada mensagem da conversa abre uma vez, e o estado não vai no backup.** Depois de restaurar um
+  backup, a conversa recomeça; as mensagens antigas já não abrem.
+- **O sigilo futuro conta com o telemóvel.** A app apaga as chaves usadas, mas a memória flash pode
+  guardar cópias antigas durante algum tempo.
+- **O tamanho distingue a conversa do PGP.** Uma mensagem curta da conversa tem um corpo de menos de
+  128 bytes, coisa que o poema PGP nunca tem. Quem tem a app vê qual é pelo tamanho, não pelo
+  conteúdo.
+- **Sem código, o disfarce pode ser refeito** (`RevisaoCegaTest.noCodeDisguiseCanBeResealedLimit`).
+  A etiqueta usa então a chave da app, que é pública: quem tem a app pode mudar os bytes PGP de um
+  disfarce e voltar a fechá-lo. O conteúdo não se forja, porque a integridade e a assinatura são as
+  do OpenPGP.
+
 ## Palavras de duplo sentido nos formatos antigos
 
 A bateria também passou as listas a pente fino. A conversa não tem nenhuma das palavras proibidas
@@ -222,3 +355,8 @@ formatos já publicados ficaram algumas, que não se podem mudar sem partir as m
 (cada lista está presa pelo SHA-256): no futebol, "aguenta a carga"; na crónica, o provérbio "a
 cavalo dado…" e o "mousse de chocolate" (também no diário de viagem); no poema, "cavalo", "pó" e
 "entrega"; nas palavras antigas, "neve" e "cavalo". Para as tirar, só um formato novo.
+
+O poema novo (1.8) é esse formato novo, e foi feito sem nenhuma. `CancioneiroTest.itLooksLikeAPoem`
+procura as palavras proibidas em todas as formas das listas e em todas as palavras fixas, e não só
+nos poemas que saem. Na revisão final saíram ainda "branco", "prata" e "papel", que são calão de
+droga.

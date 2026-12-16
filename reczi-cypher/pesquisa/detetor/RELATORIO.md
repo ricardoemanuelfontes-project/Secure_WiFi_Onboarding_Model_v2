@@ -22,6 +22,12 @@ um detetor apanha, e a partir de quantos versos. Esta régua serve também para 
   - quase não rima.
 - **O que isto confirma:** o poema atual é camuflagem para olhos, não para máquinas. O
   `THREAT_MODEL.md` já o dizia; agora há números, e uma régua para o poema novo.
+- **O poema da 1.8** (ver "O poema da app (1.8)"):
+  - passa pelos detetores de forma e pelo modelo neural, mesmo todos juntos;
+  - um modelo de pares de palavras sozinho apanha 42% dos trechos de 16 versos e 96% das mensagens
+    inteiras;
+  - o que o denuncia são as palavras de conteúdo, sorteadas sem ligação entre si, e o próximo passo
+    é escolhê-las pelo contexto.
 
 ## Que parte apanha cada adversário
 
@@ -118,10 +124,11 @@ Limite honesto: o classificador treinado com exemplos do poema novo deve continu
 Texto feito por moldes deixa sempre marcas que um modelo com exemplos aprende. O objetivo é passar
 por filtros que só conhecem a língua, que é o que se encontra em escala.
 
-## O poema novo (1.8)
+## O protótipo do poema novo
 
 O poema novo foi desenhado em Python (`pesquisa/poema`) e medido com esta régua antes de passar para
-a app. Desde a 1.8 a régua tem também um modelo de linguagem neural (`neural.py`, Qwen2.5-0.5B num
+a app. Esta secção mede esse protótipo, no corpus mais pequeno que o modelo neural mediu. O poema que
+a app escreve está medido na secção seguinte, no corpus inteiro, e são esses os números que contam. Desde a 1.8 a régua tem também um modelo de linguagem neural (`neural.py`, Qwen2.5-0.5B num
 processador comum): mede quantos bits por letra o modelo gasta com o texto e dispara quando o
 texto fica longe do normal, para cima (texto sem sentido) ou para baixo (texto previsível de mais).
 O modelo neural é lento, por isso esta comparação usa os trechos de poesia verdadeira que ele mediu
@@ -153,8 +160,9 @@ O que mudou, medido sem detetor (poesia verdadeira | poema da 1.7 | poema novo):
 | Modelo neural, bits por letra (16 versos) | 2,6 | 2,1 | 2,1 |
 | Versos de uma mensagem curta (mediana) | | 104 | 139 |
 
-- **Contra quem só conhece o português**, o poema novo passa: o "todos juntos" fica em 0% até 32
-  versos e em 3% no poema inteiro, que é o nível dos falsos alarmes. Era 71% com 16 versos.
+- **Contra quem só conhece o português**, o poema novo passa neste corpus: o "todos juntos" fica em
+  0% até 32 versos e em 3% no poema inteiro, que é o nível dos falsos alarmes. Era 71% com 16 versos.
+  No corpus inteiro, o modelo de pares de palavras sozinho apanha muito mais (secção seguinte).
 - **O modelo neural não o separa** (1% com 16 versos). O texto é gramatical, e o modelo até o acha
   um pouco mais previsível do que a poesia do corpus, que é antiga e mais difícil para ele.
 - **Com exemplos do poema novo para treinar**, apanha-se com 16 versos, como se previa: o texto feito
@@ -163,7 +171,112 @@ O que mudou, medido sem detetor (poesia verdadeira | poema da 1.7 | poema novo):
 - **Custa versos:** as palavras de ligação e a rima não levam dados, por isso uma mensagem curta dá
   139 versos em vez de 104. O selo v5 arredonda o tamanho (no máximo +12,5%) para não o revelar.
 
-Os números do poema escrito pela app (em Kotlin) ficam em `resultados-poema-1.8.json`.
+## O poema da app (1.8)
+
+O poema que a app escreve (em Kotlin, com o léxico final) foi medido com a mesma régua no corpus
+inteiro: 131 548 versos de 58 obras.
+
+- **Amostras:** 300 poemas de mensagens PGP e 300 da conversa privada, com os mesmos textos.
+- **Tamanho:** mediana de 129 e de 69 versos por poema.
+- **Quem tem a app** usa as listas do Cancioneiro (`--listas cancioneiro`).
+
+Os valores de cada volta estão em `resultados-poema-1.8.json`.
+
+| Adversário | 1 verso | 2 versos | 4 versos | 8 versos | 16 versos | 32 versos | Poema inteiro |
+|---|---|---|---|---|---|---|---|
+| Modelo de palavras, poema da 1.7 | 3% (0,73) | 6% (0,81) | 16% (0,89) | 43% (0,95) | 76% (0,99) | 97% (1,00) | 100% (1,00) |
+| Modelo de palavras, poema da 1.8 | 2% (0,69) | 5% (0,74) | 12% (0,81) | 22% (0,88) | 42% (0,94) | 70% (0,98) | 96% (1,00) |
+| Modelo de palavras, conversa privada | 2% (0,68) | 9% (0,75) | 13% (0,82) | 29% (0,89) | 41% (0,94) | 71% (0,98) | 89% (1,00) |
+| **Todos juntos, poema da 1.7** | **2% (0,70)** | **3% (0,83)** | **14% (0,93)** | **63% (0,98)** | **99% (0,99)** | **100% (1,00)** | **100% (1,00)** |
+| **Todos juntos, poema da 1.8** | **2% (0,57)** | **2% (0,60)** | **1% (0,63)** | **0% (0,69)** | **0% (0,76)** | **0% (0,85)** | **7% (0,94)** |
+| **Todos juntos, conversa privada** | **1% (0,56)** | **2% (0,61)** | **1% (0,64)** | **0% (0,70)** | **0% (0,77)** | **0% (0,85)** | **9% (0,89)** |
+| Classificador treinado, poema da 1.7 | 74% (0,99) | 100% (1,00) | 100% (1,00) | 100% (1,00) | 100% (1,00) | 100% (1,00) | 100% (1,00) |
+| Classificador treinado, poema da 1.8 | 7% (0,81) | 30% (0,90) | 68% (0,97) | 86% (0,99) | 100% (1,00) | 100% (1,00) | 100% (1,00) |
+| Classificador treinado, conversa privada | 11% (0,81) | 30% (0,90) | 56% (0,96) | 91% (0,99) | 100% (1,00) | 100% (1,00) | 100% (1,00) |
+| Quem tem a app, poema da 1.8 e conversa | 100% (0,94) | 100% (0,99) | 100% (1,00) | 100% (1,00) | 100% (1,00) | 100% (1,00) | 100% (1,00) |
+
+Os outros adversários sozinhos (palavras pequenas, pontuação, moldes, rima, métrica, letras) não
+apanham nenhum trecho até 32 versos. No poema inteiro, o que mais apanha são os moldes, com 8%.
+
+Falsos alarmes:
+- **Quem tem a app:** 12,8% dos versos soltos de poesia verdadeira (11,9% na conversa), 2,9% com 2
+  versos, 0,3% com 4 e nenhum a partir de 8. Um verso solto de poesia cabe muitas vezes nas listas.
+- **Os outros:** entre 0% e 4,7%.
+
+O que se vê:
+
+- **O adversário mais forte sem a app é o modelo de palavras sozinho.** O "todos juntos" junta as
+  raridades de todos os testes (Fisher). Os testes em que o poema novo passa diluem o modelo de
+  palavras, por isso juntos apanham menos do que ele sozinho. Quem olhar só para os pares de palavras
+  apanha:
+  - 42% dos trechos de 16 versos;
+  - 96% das mensagens inteiras;
+  - 89% na conversa privada, que tem poemas mais curtos.
+- **Correção à secção anterior.** O protótipo foi medido nos 42 102 versos que o modelo neural
+  mediu. Com menos texto para aprender, o modelo de palavras fica mais fraco:
+
+  | Modelo de palavras, 16 versos | 42 102 versos | Corpus inteiro |
+  |---|---|---|
+  | Protótipo | 9% | 40% |
+  | Poema da app (1.8) | 6% | 42% |
+  | Poema da 1.7 | 10% | 76% |
+
+  A comparação entre versões aguenta-se, mas os números absolutos não. "O poema novo passa" só vale
+  contra o "todos juntos".
+- **Com exemplos do poema**, um classificador apanha-o com 16 versos, como se previa.
+- **Tamanho:** "Chego às 8." dá 115 versos no poema da 1.8 e 95 no da 1.7, com uma chave ECC no modo
+  normal. Na conversa privada dá 33 versos.
+
+O modelo neural, nos 42 102 versos que mediu (150 poemas de cada lado):
+
+| Adversário | 1 verso | 4 versos | 8 versos | 16 versos | 32 versos | Poema inteiro |
+|---|---|---|---|---|---|---|
+| Modelo neural, poema da 1.7 | 0% (0,56) | 2% (0,64) | 5% (0,64) | 10% (0,65) | 17% (0,69) | 3% (0,78) |
+| Modelo neural, poema da 1.8 | 0% (0,50) | 0% (0,59) | 0% (0,59) | 0% (0,61) | 0% (0,63) | 0% (0,72) |
+| Modelo neural, conversa privada | 0% (0,43) | 0% (0,45) | 0% (0,45) | 0% (0,45) | 0% (0,44) | 0% (0,48) |
+| Todos juntos com o neural, poema da 1.8 | 1% (0,53) | 0% (0,58) | 0% (0,60) | 0% (0,62) | 0% (0,70) | 1% (0,85) |
+| Todos juntos com o neural, conversa privada | 1% (0,50) | 0% (0,55) | 0% (0,57) | 0% (0,58) | 0% (0,66) | 3% (0,72) |
+
+O modelo neural não o separa. O texto é gramatical, e o modelo acha-o mais previsível do que a
+poesia do corpus: 2,2 bits por letra, contra 2,6.
+
+Sem detetor (poesia verdadeira | poema da 1.8 | conversa privada):
+
+| | Poesia | Poema da 1.8 | Conversa privada |
+|---|---|---|---|
+| Palavras pequenas | 49% | 43% | 43% |
+| "de" / "a" / "o" / "não" / "que", por 100 palavras | 2,5 / 3,7 / 3,2 / 1,3 / 3,7 | 1,5 / 5,9 / 5,4 / 0,9 / 2,5 | 1,5 / 5,9 / 5,4 / 0,9 / 2,5 |
+| Em 16 versos, versos com um molde repetido | 2,6% | 0,5% | 0,6% |
+| Versos com "!", "?", ";", ":", "…" ou "—" | 29% | 28% | 27% |
+| Maiúsculas a meio do verso, por 100 versos | 21 | 18 | 18 |
+| Em 8 versos, versos que rimam | 56% | 50% | 49% |
+| Em 8 versos, versos na métrica mais comum (±1) | 88% | 89% | 91% |
+| Modelo de palavras, bits por palavra (16 versos) | 7,7 | 8,7 | 8,7 |
+
+### De onde vêm os bits a mais
+
+O modelo de pares foi treinado com dois terços das obras e medido no outro terço e nos poemas da
+app. Na poesia verdadeira cada par de palavras custa 8,03 bits; no poema da 1.8, 9,16 (+1,13). Por
+tipo de par (C: palavra de conteúdo, F: palavra pequena):
+
+| Par | Poesia: parte dos pares | Poesia: bits | App: parte dos pares | App: bits | Contributo |
+|---|---|---|---|---|---|
+| C seguida de C ("rei vago", "hotel leal") | 8,3% | 13,7 | 14,3% | 14,9 | +0,98 |
+| F seguida de C ("a hera", "do trovão") | 23,3% | 11,6 | 26,7% | 13,2 | +0,83 |
+| F seguida de F ("de que", "não me") | 15,5% | 6,5 | 8,4% | 5,5 | −0,55 |
+| Os outros (C seguida de F, princípio e fim de verso, palavras raras) | | | | | −0,14 |
+
+- **A causa:** as palavras de conteúdo são sorteadas cada uma por si. Cada palavra sai com uma
+  frequência perto da que tem na língua (um pouco achatada), mas falta a ligação entre palavras. Na língua, um nome traz os seus adjetivos e um
+  verbo os seus complementos; aqui juntam-se ao acaso. Também há mais pares de duas palavras de
+  conteúdo do que na poesia.
+- **Por que não se resolve com os moldes:** os moldes já fazem bem a parte das palavras pequenas.
+  Os bits a mais estão nas palavras que levam os dados.
+- **O próximo passo:** um escritor que escolha cada palavra pelo contexto. O código de Huffman de
+  cada palavra passa a depender da palavra anterior, com uma tabela de pares tirada da poesia.
+  - Custa uma tabela de pares dentro da app.
+  - Os dois telemóveis têm de calcular exatamente as mesmas probabilidades, com aritmética inteira.
+  - É um formato novo.
 
 ## Como se mediu
 
@@ -198,6 +311,11 @@ São 600 poemas feitos pelo caminho real (`AmostrasPoemaTest`, com `-Pamostras=<
 
 Cada poema foi confirmado a abrir. Têm 41 a 224 versos, com mediana de 103.
 
+Para a 1.8, o mesmo teste escreve o poema novo, com `-Pamostras.estilo=cancioneiro`, e o da conversa
+privada, com `-Pamostras.estilo=conversa` (sempre com código). Saíram 300 de cada, com mediana de 129
+e de 69 versos. O título sai antes de medir (`tira_titulos.py`), porque a poesia do corpus não tem
+títulos.
+
 ### Adversários
 
 Os oito primeiros só sabem como é a poesia portuguesa (aprendem-no com um grupo de obras):
@@ -219,7 +337,10 @@ Os oito primeiros só sabem como é a poesia portuguesa (aprendem-no com um grup
 - **Classificador treinado:** regressão logística sobre todas as medidas, com poemas da app para
   aprender.
 - **Quem tem a app:** todas as palavras do trecho estão nas listas ou nas palavras de ligação do
-  `Poem.kt`. É o mesmo teste que o `Poem.read` faz para ler.
+  `Poem.kt`. É o mesmo teste que o `Poem.read` faz para ler. Para a 1.8 (`--listas cancioneiro`),
+  são as listas e as palavras fixas do Cancioneiro, tiradas do protótipo em `pesquisa/poema`. Este
+  passo precisa do `wordfreq`: sem ele, as listas saem diferentes das da app, e o detetor recusa-se a
+  correr.
 
 ### Validação
 
@@ -239,6 +360,9 @@ Os oito primeiros só sabem como é a poesia portuguesa (aprendem-no com um grup
 
 ## Limites
 
+- **O adversário pode ter mais texto.** O modelo de palavras melhorou muito de 42 mil para 131 mil
+  versos. Treinado com mais poesia, ou com texto de hoje, apanharia ainda mais. Contra quem tiver
+  muito texto, o poema da 1.8 não chega.
 - **Modelos de linguagem:** os n-gramas são treinados com uns 44 000 versos, e o neural é pequeno
   (0,5 mil milhões de parâmetros) e treinado sobretudo com texto moderno. Um modelo grande, ou um
   treinado com poesia, pode separar melhor; e a poesia do corpus é antiga, o que o confunde. Um
@@ -268,6 +392,19 @@ Com o modelo neural (precisa do onnxruntime, do tokenizers e da pasta do modelo,
 venv/bin/python -I neural.py <modelo> corpus dados/corpus.jsonl dados/neural-corpus.jsonl
 venv/bin/python -I neural.py <modelo> poemas dados/poemas-app.txt dados/neural-app.jsonl --max 150
 python3 -I detetor.py dados/neural-corpus.corpus.jsonl dados/poemas-app.txt --neural dados/neural-corpus.jsonl --neural dados/neural-app.jsonl --nome "Poema"
+```
+
+Para a 1.8 (com o `wordfreq` instalado, para as listas do Cancioneiro):
+
+```sh
+cd ../../core
+gradle --offline test --tests app.reczi.pgp.core.AmostrasPoemaTest -Pamostras=$PWD/../pesquisa/detetor/dados -Pamostras.estilo=cancioneiro -Pamostras.n=300
+gradle --offline test --tests app.reczi.pgp.core.AmostrasPoemaTest -Pamostras=$PWD/../pesquisa/detetor/dados -Pamostras.estilo=conversa -Pamostras.n=300
+cd ../pesquisa/detetor
+python3 -I tira_titulos.py dados/poemas-app-18.txt dados/app18.txt
+python3 -I tira_titulos.py dados/poemas-conversa-18.txt dados/conversa18.txt
+venv/bin/python -I detetor.py dados/corpus.jsonl dados/app18.txt --nome "Poema da 1.8 (app)" --listas cancioneiro
+venv/bin/python -I detetor.py dados/corpus.jsonl dados/conversa18.txt --nome "Conversa privada em poema (1.8)" --listas cancioneiro
 ```
 
 O detetor sem o modelo neural demora cerca de um minuto e só precisa do Python 3 e do numpy; o modelo

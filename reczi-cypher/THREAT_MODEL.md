@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.7.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.8.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -21,7 +21,8 @@ A app nunca teve uma auditoria independente. Foi desenhada, atacada e medida por
 | Notas | Cofre | OpenPGP para as tuas chaves e cifra do cofre |
 | PIN da app e PIN de pânico | Cofre | scrypt (N=2^14, r=8, p=1) com sal, e cifra do cofre |
 | Preferências pessoais (formato por contacto, backups feitos) | Cofre | Cifra do cofre |
-| Mensagens em trânsito | A app de mensagens que escolheres | OpenPGP, e opcionalmente disfarce e código secreto |
+| Mensagens em trânsito | A app de mensagens que escolheres | OpenPGP, e opcionalmente disfarce e código secreto; ou, na conversa privada (1.8), só o código e as chaves da conversa |
+| Estado da conversa privada (as chaves atuais de cada conversa) | Cofre (`chat-<impressão digital>`), um por contacto | Cifra do cofre; nunca vai no backup; apaga-se quando o código muda ou é apagado, e quando o contacto é apagado |
 
 A "cifra do cofre" é AES-256-GCM por ficheiro, com uma chave do Android Keystore que não sai do chip
 de segurança (StrongBox, quando existe). Atenção: só as chaves privadas e as notas precisam também
@@ -73,8 +74,10 @@ depende só da chave do Keystore.
 | Uma mensagem alterada não abre | O texto só é devolvido depois de lida até ao fim e verificada a integridade (MDC/AEAD); a assinatura vai à parte | `Pgp.decrypt`; `PgpTest.failureCases`; `CypherTest.damagedDisguiseIsRejected` |
 | Assinaturas que não enganam | Uma subchave alheia não tapa um contacto verificado; chaves revogadas ou expiradas não contam | `ReviewFixesTest.foreignSubkeyCannotShadowAVerifiedContact` e seguintes |
 | Os disfarces não dizem quem fala com quem (A3) | Destinatários escondidos: os ids das chaves vão a zeros; a assinatura vai cifrada | `HiddenRecipientsTest`; `GnuPgInteropTest.hiddenRecipientsBothWays` |
-| Os disfarces passam por texto (A2) | Formatos de prosa sem "BEGIN PGP", sem base64, sem números nem palavras de duplo sentido (nos formatos novos; nos antigos ficaram algumas, ver secção 5) | `core/Prose.kt`, `core/Books.kt`; `ProseTest`; `ConversaTest.noDoubleMeaningWords` |
-| Um formato publicado nunca muda | Cada formato fixado por SHA-256 nos testes; melhorias vão para formatos novos | `ProseTest` (lista de digests) |
+| Os disfarces passam por texto (A2) | Formatos de prosa sem "BEGIN PGP", sem base64, sem números nem palavras de duplo sentido (nos formatos novos; nos antigos ficaram algumas, ver secção 5) | `core/Prose.kt`, `core/Books.kt`; `ProseTest`; `ConversaTest.noDoubleMeaningWords`; `CancioneiroTest.itLooksLikeAPoem` (o léxico inteiro do poema da 1.8) |
+| O poema da 1.8 lê-se sempre de volta, e só as palavras das listas contam | Dados só nas palavras de conteúdo (substantivos, adjetivos, verbos, rimas), com um código de Huffman por lista; as palavras de ligação, a pontuação, as maiúsculas e a disposição não contam | `core/Cancioneiro.kt`; `CancioneiroTest.everythingWrittenReadsBack`, `layoutCaseAccentsAndPunctuationDontMatter`, `aKnownPoemReadsToKnownBytes`, `noDecorationWordIsADataWordAndEveryFormHasOneOwner`, `hostileTextsNeverBreakTheReader` |
+| O tamanho da mensagem vai em degraus (poema da 1.8 e conversa privada) | Selo v5: o comprimento vai cifrado lá dentro e o corpo tem um de oito tamanhos por oitava (no máximo +12,5%), com enchimento aleatório; texto acrescentado no fim não conta | `Disguise.bucket`, `sealSized`/`openSized`; `CancioneiroTest.bucketSizes`, `seal5RefusesEveryChangeButIgnoresTrailingBytes` |
+| Um formato publicado nunca muda | Cada formato fixado por SHA-256 nos testes; melhorias vão para formatos novos | `ProseTest` (lista de digests); `CancioneiroTest.theTablesAreThePrototypesAndNeverChange`, `seal5KnownAnswersNeverChange`; `ConversaPrivadaTest.theFormatIsTheDocumentedOneAndNeverChanges` |
 | Por baixo do disfarce só há OpenPGP | O desfazedor, com o mesmo código, mostra o que está por baixo | `core/Desfazer.kt`; `DesfazerTest` |
 | Com código secreto, nem quem tem a app vê PGP (A3) | Camada ChaCha20 por cima do AES do OpenPGP, com chave derivada da frase por scrypt (N=2^15) | `core/Disguise.kt`; `CypherTest.secretCodeLayerNeedsTheSameCodeOnBothSides` |
 | A cifra própria (Quinas) não pode piorar nada | 1.ª camada, por dentro do ChaCha20 e do HMAC, com chave independente; o HMAC recusa falsificações antes de ela lhes tocar; sem ela não aparece PGP | `core/Quinas.kt`; `QuinasTest.quinasIsTheFirstLayerAndTheOthersStay`, `outerTagRightButQuinasTamperedIsRefused`; vetores fixos tirados do protótipo em Python |
@@ -87,7 +90,15 @@ depende só da chave do Keystore.
 | A conversa não deixa uma marca no fim (A2) | O tipo da última frase é sorteado por igual entre pergunta, convite, pedido e notícia | `Prose.write`; `Ataques16Test.endingsAreSpreadOverTheFourActs` |
 | O "Responder" de uma mensagem sem assinatura vai só para quem tem o código | Vai para o contacto cujo código abriu a mensagem; a chave da app (pública) nunca dá "Responder" | `DecryptResult.secretCodeFpr` em `core/Vault.kt`, `app/DecryptScreen.kt`; `Ataques16Test.replyTargetComesOnlyFromTheCodeThatOpenedIt` |
 | Muitas cópias da chave de sessão não prendem a app | A chave privada abre uma vez por subchave (antes, uma vez por cópia experimentada); acima de 64 cópias que obriguem a experimentar uma chave tua, recusa com uma explicação | `Pgp.consume`, `Pgp.MAX_KEY_COPIES`; `Ataques16Test.fakeKeyCopiesCostLittle` |
-| Pontos de ordem baixa do X25519 não passam | A BouncyCastle recusa o acordo de chaves, e a app diz "danificada" | `Ataques16Test.lowOrderX25519PointsAreRefusedCleanly` |
+| Pontos de ordem baixa do X25519 não passam | A BouncyCastle recusa o acordo de chaves, e a app diz "danificada"; na conversa privada há ainda uma verificação própria (redundante: a mutação que a tira sobrevive, porque a BouncyCastle já recusa) | `Ataques16Test.lowOrderX25519PointsAreRefusedCleanly`; `ConversaPrivadaTest.lowOrderKeysAreRefused`, `aStolenStateCannotForceKnownKeysWithALowOrderKey` |
+| Conversa privada: copiar um telemóvel mais tarde não abre as mensagens que já passaram (sigilo para trás) | Double Ratchet (o do Signal) com X25519, HKDF-SHA256, HMAC-SHA256 e ChaCha20-Poly1305 da BouncyCastle, e a Quinas por dentro; cada mensagem tem a sua chave, apagada ao abrir. Exceção: as mensagens antes da primeira resposta (ver secção 5) | `core/ConversaPrivada.kt`; `ConversaPrivadaTest.copyingThePhoneLaterDoesNotOpenOldMessages` |
+| Conversa privada: um estado roubado deixa de servir depois de uma volta (cura) | Cada resposta traz uma chave X25519 nova, que muda a raiz | `ConversaPrivadaTest.aStolenStateStopsWorkingAfterARoundTrip` |
+| Conversa privada: cada mensagem abre uma só vez; repetida, alterada ou de uma conversa que já acabou, é recusada e não muda nada | O estado novo só se guarda depois de a mensagem abrir; as chaves de começo já vistas não voltam a abrir; o cabeçalho vai autenticado | `ConversaPrivadaTest.eachMessageOpensOnlyOnce`, `tamperedMessagesAreRefusedAndChangeNothing`, `throughTheVault` |
+| Conversa privada: mensagens perdidas ou fora de ordem abrem, sem deixar prender a app | Guardam-se até 50 chaves saltadas por corrente e 200 no total; mais do que isso é recusado | `ConversaPrivadaTest.outOfOrderAndLostMessagesStillOpen`, `tooManySkippedMessagesAreRefused`, `hostileMessagesNeverBreakIt` |
+| Conversa privada: começarem os dois ao mesmo tempo acaba numa conversa só, e um recomeço do contacto é aceite | Desempate pela chave de começo menor, igual dos dois lados | `ConversaPrivadaTest.bothStartingAtTheSameTimeEndsInOneConversation`, `aRestartedConversationIsAdoptedAndTheOldOneEnds` |
+| Conversa privada: só quem tem o código do par abre, ou vê que é uma conversa | Chaves e selo derivados do código do par (com as duas impressões digitais), com nomes próprios, separados dos do poema | `ConversaPrivadaTest.theWrongCodeOpensNothing`, `theChatSeal`; `Disguise.chatKeysOf` |
+| Conversa privada: o estado nunca vai no backup, e acaba quando o código muda | Fora dos tipos do backup; apagado em `setCode`, `clearCode` e `deleteContact`; cada envio guarda o estado antes de a mensagem sair (uma chave nunca serve duas vezes) | `Vault.chatSend`, `chatReceive`; `ConversaPrivadaTest.throughTheVault` |
+| Conversa privada, na app: vem desligada, fica lembrada por contacto, sem assinatura nem modo compacto; abre sem palavra-passe e o "Responder" segue na conversa | `app/EncryptScreen.kt`, `app/DecryptScreen.kt` | `ConversaPrivadaAppTest` |
 | Um backup que não se sabe abrir é recusado | Só devolve o que foi de facto decifrado com a palavra-passe | `Pgp.openPasswordBackup`; `AuditoriaCorrecoesTest.passwordBackupOpensOrRefusesNeverReturnsTheInputAsIs` |
 
 ### 4.2 O cofre e os ficheiros (A6)
@@ -149,22 +160,51 @@ O que a app não garante, e onde isso está.
 - **Desbloqueio "fraco"** (rosto que não seja de classe 3, Smart Lock): enquanto vale, o Android
   guarda a chave do cofre em memória com o telemóvel bloqueado, e a proteção do Android 15 perde-se
   nesse tempo (Keystore do Android, `keystore2/src/super_key.rs`, `lock_unlocked_device_required_keys`).
-- **O disfarce é camuflagem, não esteganografia indetetável.** Vocabulário fixo e repetitivo, sem
-  sentido global: engana filtros de palavras e leituras rápidas, não uma análise dirigida. Quem
-  conhece a app tem as listas (estão lá dentro): com elas, um disfarce lê-se até ao fim e um texto
-  escrito por uma pessoa não. Medido: 40 de 40 disfarces reconhecidos, 0 de 12 textos normais
-  (`Ataques16Test.knownLimitAppAwareObserverRecognisesDisguisedTexts`). Com código secreto, não o
-  abre, mas sabe que é do Reczi cypher. Mesmo sem a app, a estatística também o apanha
-  (`pesquisa/detetor/RELATORIO.md`): com o alarme afinado para 1% de falsos alarmes em poesia
-  portuguesa verdadeira, apanha 63% dos poemas com 8 versos e 99% com 16. Uma mensagem curta tem 41
-  a 116 versos.
+- **O disfarce é camuflagem, não esteganografia indetetável.** Texto feito de listas e moldes, sem
+  sentido global: engana filtros de palavras e leituras rápidas, não uma análise dirigida.
+  - **Quem conhece a app** tem as listas (estão lá dentro): com elas, um disfarce lê-se até ao fim e
+    um texto escrito por uma pessoa não. Medido: 40 de 40 disfarces reconhecidos, 0 de 12 textos
+    normais (`Ataques16Test.knownLimitAppAwareObserverRecognisesDisguisedTexts`). No poema da 1.8
+    todas as palavras são das listas: o detetor reconhece 100% dos trechos, com falsos alarmes só em
+    versos soltos de poesia verdadeira (13% com 1 verso, 0% a partir de 8). Com código secreto não o
+    abre, mas sabe que é do Reczi cypher.
+  - **Sem a app**, a estatística (`pesquisa/detetor/RELATORIO.md`, com o alarme afinado para 1% de
+    falsos alarmes em poesia portuguesa verdadeira): o poema da 1.7 era apanhado em 63% dos trechos
+    de 8 versos e em 99% dos de 16. O poema da 1.8 passa os detetores de forma (rima, métrica,
+    pontuação, moldes, palavras pequenas: 0% com 16 versos, mesmo todos juntos), mas um modelo de
+    pares de palavras treinado com 131 548 versos apanha 42% dos trechos de 16 versos e 96% dos
+    poemas inteiros, porque as palavras de conteúdo são sorteadas e juntam-se sem sentido.
+  - **Com exemplos do poema para treinar**, um classificador apanha-o com 16 versos.
+  - Uma mensagem curta ("Chego às 8.") dá 115 versos no poema e 33 na conversa privada.
 - **Sem código secreto, a camada do disfarce não acrescenta segredo.** A chave é fixa e está no
   código (`Disguise.fixed`).
 - **O tamanho e a forma da mensagem veem-se.** O comprimento do disfarce deixa adivinhar o tamanho
-  do texto. Sem código secreto, também se vê quantas cópias leva (uma por destinatário, mais a tua)
-  e o tipo de chave, mas não de quem são (`HiddenRecipientsTest`).
-- **Sem sigilo futuro.** É OpenPGP, não Signal: quem obtiver a chave privada e a palavra-passe lê
-  as mensagens antigas que tiver guardado.
+  do texto. Desde a 1.8, no poema e na conversa privada, o tamanho vai em degraus de até 12,5%:
+  vê-se a ordem de grandeza, não o tamanho exato; o formato código continua a mostrar o tamanho.
+  Sem código secreto, também se vê quantas cópias leva (uma por destinatário, mais a tua) e o tipo de
+  chave, mas não de quem são (`HiddenRecipientsTest`).
+- **Sem sigilo futuro no PGP.** É OpenPGP: quem obtiver a chave privada e a palavra-passe lê as
+  mensagens antigas que tiver guardado. A conversa privada (1.8) tem-no, com os limites seguintes.
+- **Conversa privada: o código é tudo.** Não há PGP nem assinaturas: a conversa abre-se e escreve-se
+  com o código secreto do par.
+  - Quem souber o código lê as mensagens de uma conversa até à primeira resposta, porque a chave
+    inicial de cada um sai do código. Depois da primeira resposta, já não
+    (`ConversaPrivadaTest.copyingThePhoneLaterDoesNotOpenOldMessages`, a última verificação). Para
+    o sigilo valer desde o início, a primeira mensagem de uma conversa pode ser banal.
+  - Quem souber o código e estiver no meio desde o início pode fazer-se passar por qualquer dos dois.
+    Também pode começar uma conversa nova em nome do contacto: a app aceita-a, como quando o contacto
+    muda de telemóvel, e avisa que começou uma conversa nova. Por isso o código combina-se em pessoa
+    ou por QR.
+  - Cada mensagem abre uma vez. Depois de aberta, só fica o que estiver no ecrã ou numa nota. Uma
+    mensagem que chegue depois de restaurar um backup, de mudar de telemóvel ou de mudar o código já
+    não abre.
+  - O sigilo para trás depende de o telemóvel apagar de facto o estado antigo. O cofre reescreve o
+    ficheiro, mas numa memória flash os blocos antigos podem ficar até serem reutilizados: quem
+    copiar a memória e conseguir também a chave do Keystore pode, em teoria, recuperar um estado
+    antigo.
+  - Quem tem a app vê que é um poema (ou um código) do Reczi cypher. Pelo tamanho, uma mensagem curta
+    da conversa distingue-se de uma mensagem PGP, porque é mais pequena do que qualquer PGP. Sem o
+    código não se vê mais nada: nem o cabeçalho, nem de quem é.
 - **Frases fracas no código secreto escritas à mão** continuam a cair a um ataque dirigido ao vosso
   par (A10), a uns 150 ms por tentativa num portátil: "benfica1904" caiu à 6.ª tentativa de um
   dicionário pequeno (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Cai só
@@ -175,8 +215,9 @@ O que a app não garante, e onde isso está.
 - **O QR da frase sorteada mostra a frase a quem o fotografar com a app**, tal como quem a ouvir. A
   app não lê o QR de uma fotografia (para a frase não ficar na galeria), mas não impede que alguém o
   fotografe com outra app.
-- **Repetição.** Uma mensagem reenviada mais tarde abre outra vez, igual. A app não guarda o que já
-  abriu, de propósito, para não deixar rasto.
+- **Repetição (PGP).** Uma mensagem PGP reenviada mais tarde abre outra vez, igual. A app não guarda o
+  que já abriu, de propósito, para não deixar rasto. Na conversa privada é ao contrário: cada mensagem
+  abre uma só vez.
 - **Texto acrescentado no fim de um disfarce** abre na mesma, com os mesmos bytes, porque o fim tem
   espaço para uns bits a mais. O conteúdo e o remetente não mudam
   (`Ataques16Test.textAddedAtTheEndChangesNothingButTheVisibleLastSentence`). Na 1.6, o "Responder"
@@ -189,8 +230,9 @@ O que a app não garante, e onde isso está.
 - **Palavras de duplo sentido nos formatos antigos.** Ficaram algumas nos formatos publicados antes da
   1.6 ("carga", "cavalo", "pó", "entrega", "neve", "mousse de chocolate"). Cada formato está preso pelo
   SHA-256, e mudá-lo partia as mensagens antigas; a lista completa está em `AUDITORIA.md`. Desde a 1.7
-  os textos corridos já não se escrevem, mas o poema continua a escrever-se e tem "pó", "branco",
-  "cavalo" e "entrega" nas listas. O poema novo (`IDEIAS.md`, ponto 3) é que resolve isto.
+  os textos corridos já não se escrevem. O poema da 1.7 tinha "pó", "branco", "cavalo" e "entrega" nas
+  listas; desde a 1.8 só se lê, e o poema que se escreve é o novo, cujo léxico inteiro (formas e
+  moldes) não tem nenhuma das palavras a evitar (`CancioneiroTest.itLooksLikeAPoem`).
 - **Memória da JVM.** O texto em claro passa por `String` e pelo `TextView`, que não se apagam. Os
   `CharArray` das palavras-passe apagam-se depois de usados, onde a biblioteca deixa.
 - **Área de transferência.** Com a app aberta, limpa aos 45 s. Com a app fechada, quem limpa é um
@@ -233,6 +275,13 @@ Já identificados e ainda não feitos.
 - **Esteganografia em imagem**, se for feita: descodificar imagens de fora num processo isolado
   (`isolatedProcess`), porque os descodificadores de imagem do Android são código nativo.
 - **Auditoria independente.**
+- **Um poema que escolha as palavras pelo contexto.** O que ainda denuncia o poema da 1.8 a um modelo
+  de pares de palavras são as palavras de conteúdo, sorteadas sem ligação entre si
+  (`pesquisa/detetor/RELATORIO.md`). Escolhê-las pelo contexto obriga os dois telemóveis a calcular
+  exatamente as mesmas probabilidades.
+- **A conversa privada não foi revista por mais ninguém.** Segue a especificação do Double Ratchet
+  do Signal, com primitivas da BouncyCastle, e passou a bateria de ataques e as mutações; mas é o
+  código mais delicado da app.
 - **A Quinas não foi analisada por mais ninguém.** Passou os ataques da pesquisa (`pesquisa/cifras/`)
   com margem de 7×, mas um só atacante durante horas não prova que seja forte. Por isso fica por
   dentro do ChaCha20 e do HMAC, e nunca sozinha.
@@ -250,8 +299,10 @@ Já identificados e ainda não feitos.
 1. Corre os testes: `./gradlew :core:test :app:testDebugUnitTest`. Têm de ficar verdes.
 2. Escolhe uma defesa, tira-a do código e corre outra vez. Se nada falhar, a defesa não estava a ser
    medida, e isso é um achado. Foi assim que se validaram `AttackTest`, `UnlockedKeyTest`,
-   `LockedStoreTest`, `AuditoriaCorrecoesTest`, `Ataques16Test` e, na 1.7, `CodeWordsTest`,
-   `InspectBackupTest` e os fluxos da app (as mutações estão em `AUDITORIA.md`).
+   `LockedStoreTest`, `AuditoriaCorrecoesTest`, `Ataques16Test`, na 1.7 `CodeWordsTest`,
+   `InspectBackupTest` e os fluxos da app, e na 1.8 `CancioneiroTest`, `ConversaPrivadaTest`,
+   `ConversaPrivadaAppTest`, `RevisaoCegaTest` e `RevisaoCegaAppTest` (as mutações estão em
+   `AUDITORIA.md`).
 3. Corre `tools/auditar-apk.sh` sobre o APK que tens instalado.
 4. Compila de novo e compara o SHA-256 do APK (secção Compilação reprodutível do `README.md`).
 5. Usa o desfazedor (`reczi-desfazer.jar`) para confirmar que por baixo de um disfarce só está

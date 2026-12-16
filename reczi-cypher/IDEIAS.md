@@ -1,9 +1,10 @@
 # Ideias para o Reczi cypher
 
-O plano de trabalho, repensado depois da 1.6.0 (dezembro de 2026) e outra vez depois de uma revisão
-dos disfarces. O ponto 1 saiu na 1.7.0 e o ponto 2 está na pesquisa. O que já está feito está no `README.md`; os limites, no
-`THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar no projeto noutra sessão começa por
-aqui.
+O plano de trabalho, repensado depois da 1.6.0 (dezembro de 2026), outra vez depois de uma revisão
+dos disfarces, e outra vez no fim da 1.8.0. O ponto 1 saiu na 1.7.0, o ponto 2 está na pesquisa e
+os pontos 3, 4 e 5 saíram na 1.8.0. O que vem a seguir está em "Depois da 1.8". O que já está feito
+está no `README.md`; os limites, no `THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar
+no projeto noutra sessão começa por aqui.
 
 ## O que mudou desde a primeira lista
 
@@ -18,6 +19,9 @@ aqui.
   deixam de se escrever e continuam a abrir.
 - O menu de email está parado, porque o pedido foi não mexer na parte de enviar emails.
 - O repositório no GitHub é público.
+- Na 1.8 saíram o poema novo, a conversa privada e a revisão às cegas. O detetor mostrou o que ainda
+  falta ao poema: as palavras de conteúdo juntam-se sem sentido, e um modelo de pares de palavras
+  apanha quase todas as mensagens inteiras.
 
 ## Disfarce: um formato só
 
@@ -49,34 +53,26 @@ novo (ponto 3).
 ## Ordem
 
 0. Do teu lado: guardar a chave de assinatura, testar no telemóvel e decidir o GitHub.
-1. Feito na 1.7.0 (ver "Feito"):
-   - menu de escrita só com Poema, Código e PGP normal;
-   - código secreto ligado por omissão;
-   - testar um backup sem o restaurar;
-   - frase do código gerada pela app.
-2. Feito: o detetor mediu o poema atual contra poesia portuguesa verdadeira (ver "Feito" e
-   `pesquisa/detetor/RELATORIO.md`).
-3. Poema novo: protótipo em Python medido com o detetor; depois na app, com resposta em desgarrada.
-   Antes de medir, junta-se à régua um modelo de linguagem neural pequeno.
-4. Conversa privada: só código, com chaves que rodam. Primeiro discute-se o desenho.
-5. Revisão às cegas (precisa do teu OK).
+1. Feito na 1.7.0: menu de escrita com três formatos, código ligado por omissão, testar um backup,
+   frase sorteada.
+2. Feito: o detetor (`pesquisa/detetor/RELATORIO.md`).
+3. Feito na 1.8.0: o poema novo.
+4. Feito na 1.8.0: a conversa privada.
+5. Feito na 1.8.0: a revisão às cegas, e as correções do que encontrou.
+6. A seguir: ligar o começo da conversa privada às chaves PGP.
+7. Um poema que escolha as palavras pelo contexto.
+8. Repetir a revisão às cegas na conversa privada e no poema novo (precisa do teu OK).
+9. Pôr pessoas a ler poemas.
+10. Regra nova: não acrescentar formatos.
 
-Porquê esta ordem:
-
-- Primeiro o que é pequeno e protege já.
-- Depois medir: o número diz o que vale a pena mudar no poema e quanto vale encurtar.
-- O poema novo vem antes da conversa privada: serve também as mensagens PGP de hoje, e arrisca
-  menos do que um protocolo.
-- A conversa privada é a maior e a mais delicada, por isso só avança com o desenho discutido, como
-  se fez com a cifra.
-- A revisão às cegas cabe em qualquer altura, e vale a pena repeti-la depois do 4.
+Os pontos 6 a 10 estão em "Depois da 1.8", com o porquê desta ordem.
 
 ## 0. Do teu lado
 
 - **Chave de assinatura.** O `reczi-release.p12` e a palavra-passe estão só na pasta temporária
-  da sessão que assinou a 1.5, a 1.6 e a 1.7. Essa pasta pode ser limpa a qualquer momento, e
+  da sessão que assinou a 1.5, a 1.6, a 1.7 e a 1.8. Essa pasta pode ser limpa a qualquer momento, e
   desaparece quando a sessão fechar.
-  - Sem a chave, a próxima versão não atualiza por cima da 1.7: seria preciso desinstalar e
+  - Sem a chave, a próxima versão não atualiza por cima da 1.8: seria preciso desinstalar e
     restaurar outra vez, como da 1.4.6 para a 1.5.
   - Guarda-a em dois sítios teus, com a palavra-passe à parte.
   - Não vai para o GitHub, de propósito. Uma sessão nova só consegue assinar versões novas se lha
@@ -86,16 +82,22 @@ Porquê esta ordem:
   1. Antes de instalar, faz um backup completo (☰ › Definições › Guardar backup…).
   2. Instala:
      - por cima da 1.5, da 1.6 ou da 1.7, atualiza diretamente;
+     - a 1.8 escreve o poema num formato novo: quem recebe também precisa da 1.8;
      - por cima da 1.4.6, faz backup, desinstala, instala a versão nova, restaura o backup e volta
        a pôr os PINs.
   3. Manda uma mensagem com código secreto a quem já tenha a versão nova, em poema, normal e
      compacta, e abre a resposta.
-  4. Abre uma mensagem antiga (da 1.5 ou anterior, em qualquer formato) que ainda tenhas numa
+  4. Experimenta a conversa privada com quem tenha a 1.8:
+     - liga-a em Escrever;
+     - manda duas mensagens seguidas;
+     - responde do outro lado;
+     - confirma que uma mensagem já aberta não abre outra vez.
+  5. Abre uma mensagem antiga (da 1.5 ou anterior, em qualquer formato) que ainda tenhas numa
      conversa. Tem de abrir.
-  5. Se o telemóvel tiver Android 15: usa a app, bloqueia o telemóvel uns minutos, desbloqueia e
+  6. Se o telemóvel tiver Android 15: usa a app, bloqueia o telemóvel uns minutos, desbloqueia e
      confirma que abre tudo como antes (contactos, códigos, notas). A chave do cofre "só
      desbloqueado" só foi testada no computador.
-  6. Se alguma coisa falhar, guarda o que aparece no ecrã.
+  7. Se alguma coisa falhar, guarda o que aparece no ecrã.
 - **GitHub.** O repositório é público: qualquer pessoa vê o código, os documentos e a pesquisa. A
   chave de assinatura nunca lá esteve. Para passar o projeto para outra conta:
   1. copia-o com `git clone` (o ZIP não traz o histórico);
@@ -167,9 +169,32 @@ Está em `pesquisa/detetor/`, em Python, e não entra na app. O relatório é o 
 - **Régua do poema novo:** o mesmo comando. Os alvos estão no relatório; a meta é o "todos juntos"
   abaixo de 10% com 16 versos.
 
-## 3. Poema novo
+## 3. Poema novo (feito na 1.8.0)
 
-O que está mal no poema atual (`core/Poem.kt`):
+Como acabou, ponto a ponto (o plano está a seguir):
+
+- **1 a 5 e 7:** feitos.
+  - Gramática completa.
+  - 315 moldes.
+  - Tema e título.
+  - Frequências do português, um pouco achatadas.
+  - Nenhuma palavra de duplo sentido em todo o léxico, confirmado pelo teste.
+  - Desgarrada: a resposta aceita o desafio, fica no tema e rima com o último verso.
+- **6 (tamanho escondido):** feito. É o selo v5: o comprimento vai cifrado, o tamanho vai aos degraus
+  (no máximo +12,5%), e os versos acrescentados no fim não contam.
+- **8 (rima e métrica):** ficou a versão com rima e métrica, perto da poesia verdadeira (50% dos versos
+  rimam em 8, e 89% têm a métrica do poema, contra 56% e 88%).
+- **9 (mais curto com a conversa privada):** ficou aquém da conta. "Chego às 8." dá 33 versos na
+  conversa privada, contra 57 no poema compacto, e não os 8 a 20 previstos:
+  - o selo da conversa começa nos 64 bytes;
+  - cada palavra do poema novo leva menos bits do que uma do poema da 1.7.
+- **Resultado no detetor:**
+  - passa os detetores de forma e o neural, mesmo todos juntos;
+  - o modelo de pares de palavras apanha 42% dos trechos de 16 versos e 96% das mensagens inteiras
+    (ver ponto 7 em "Depois da 1.8").
+- **Custa versos:** 115 numa mensagem curta, contra 95 no poema da 1.7.
+
+O que estava mal no poema da 1.7 (`core/Poem.kt`):
 
 - **Faltam as palavras mais comuns do português.** As listas só têm palavras no masculino e no
   singular, e verbos na 3.ª pessoa do presente. Por isso nunca aparecem "de", "a", "não", "eu" ou
@@ -209,10 +234,25 @@ Limites honestos:
   telemóveis. Os dois teriam de calcular exatamente as mesmas probabilidades, e processadores
   diferentes arredondam de maneira diferente.
 
-## 4. Conversa privada: só código, com chaves que rodam
+## 4. Conversa privada: só código, com chaves que rodam (feito na 1.8.0)
 
-Junta os antigos pontos 2 e 3 da primeira lista, que são as duas coisas pedidas no início. Antes de
-escrever código, discute-se o desenho, como se fez com a cifra.
+O desenho ficou decidido assim (`core/ConversaPrivada.kt`):
+
+- **Como começa:** a partir do código secreto que o par já tem, sem nada novo para combinar. As
+  chaves de arranque de cada um saem do segredo do par.
+  - Custo: quem souber o código lê as mensagens até à primeira resposta, e pode fazer-se passar por
+    um dos dois (ponto 6 de "Depois da 1.8").
+- **Quanto roda:** o Double Ratchet completo. A cura depois de um roubo está testada.
+- **A Quinas vai por dentro.**
+- **Tamanho:** "Chego às 8." leva 73 bytes por dentro (cabeçalho de 37, texto, 8 da Quinas e 16 da
+  etiqueta) e dá 33 versos.
+- **Limites:**
+  - 50 mensagens saltadas de cada vez, e 200 guardadas no total;
+  - o estado não vai no backup;
+  - a conversa acaba quando o código muda ou o contacto é apagado;
+  - se os dois começarem ao mesmo tempo, fica a conversa da chave mais pequena.
+
+O plano, como estava:
 
 - **O que é:** uma opção para conversas a dois, ao lado do PGP. Cada mensagem vai cifrada com uma
   chave que só serve para ela e que se apaga depois de usada. O PGP, os formatos que existem e o
@@ -258,7 +298,17 @@ escrever código, discute-se o desenho, como se fez com a cifra.
   - compatibilidade com o GnuPG;
   - falar com quem ainda não combinou nada contigo.
 
-## 5. Revisão às cegas
+## 5. Revisão às cegas (feita na 1.8.0)
+
+Resultados (pormenores no `AUDITORIA.md`, achados 8 a 15):
+
+- **Confirmou cinco problemas** e deu outros três como prováveis. Foram todos corrigidos.
+- **O pior:** o ecrã de verificar dava "VERIFICADA" ao lado de texto não assinado.
+- **Aguentaram:** a Quinas, os nonces, a Moldura e os backups.
+- **O que não viu:** a revisão foi feita antes da conversa privada e do poema novo (ver ponto 8 de
+  "Depois da 1.8").
+
+O plano, como estava:
 
 - **O que é:** uma sessão nova, sem esta conversa nem estas notas, recebe o repositório e uma só
   ordem: partir a Quinas, o disfarce e a app.
@@ -268,19 +318,91 @@ escrever código, discute-se o desenho, como se fez com a cifra.
 - **Precisa do teu OK**, porque é outra sessão a correr.
 - **Quando:** pode ser já, para a Quinas e a 1.6, e outra vez depois do ponto 4.
 
+## Depois da 1.8
+
+O projeto repensado no fim da 1.8.
+
+**O que está bem e não se mexe:**
+- O PGP vem de uma biblioteca padrão, e foi testado contra o GnuPG nos dois sentidos.
+- O cofre protege o telemóvel: Keystore, só desbloqueado, PIN de pânico.
+- Há baterias de ataque, e cada defesa tem um teste confirmado por mutação.
+- A compilação é reprodutível.
+- Os limites estão escritos com números.
+
+**O que pesa:**
+- **Os formatos acumulam-se.** Oito disfarces antigos, cinco selos, a Moldura, a Quinas, o
+  Cancioneiro e a conversa privada têm de abrir para sempre. A superfície de leitura só cresce.
+- **O disfarce chegou ao limite dos moldes.** Passa por quem lê de passagem e por filtros de
+  palavras e de forma. Não passa por quem tem a app, nem por um modelo de pares com muito texto.
+- **O código mais delicado só foi revisto por quem o escreveu.** São a conversa privada e a Quinas.
+- **Tudo foi feito por um só autor com um modelo de IA**, sem auditoria humana.
+
+### 6. Ligar o começo da conversa privada às chaves PGP
+
+- **O problema:** na conversa privada, o código é tudo. Quem o souber lê as mensagens até à primeira
+  resposta e pode fazer-se passar por um dos dois.
+- **A ideia, ao estilo do X3DH do Signal:**
+  - a primeira mensagem de cada conversa junta ao arranque uma troca com a subchave de encriptação
+    PGP do contacto (cv25519);
+  - essa troca vai assinada com a chave de quem envia.
+  - Assim, só o dono da chave lê o começo, e só o contacto verdadeiro o pode ter escrito. O código
+    continua a fechar a camada de fora.
+- **O que custa:**
+  - a primeira mensagem de cada conversa pede a palavra-passe da chave, dos dois lados;
+  - só dá com chaves Curve25519, não com RSA;
+  - é um formato novo da conversa, e a versão 1 continua a abrir.
+
+### 7. Um poema que escolha as palavras pelo contexto
+
+- **O problema medido:** um modelo de pares de palavras apanha o poema da 1.8 em 42% dos trechos de
+  16 versos e em 96% das mensagens inteiras. Os bits a mais vêm das palavras de conteúdo, que se
+  juntam ao acaso (`pesquisa/detetor/RELATORIO.md`).
+- **A ideia:** o código de Huffman de cada palavra passa a depender da palavra anterior, com uma
+  tabela de pares tirada da poesia.
+  - Os dois telemóveis têm de calcular as mesmas tabelas, só com aritmética inteira.
+  - É um formato novo.
+- **Como:** primeiro em Python, medido com a mesma régua no corpus inteiro, como se fez na 1.8. Só
+  passa para a app se ganhar.
+- **Meta:** o modelo de pares abaixo de 10% com 16 versos.
+
+### 8. Repetir a revisão às cegas
+
+- **O quê:** a conversa privada, o poema novo e o selo v5, que a primeira revisão não viu.
+- **Precisa do teu OK**, porque é outra sessão a correr.
+
+### 9. Pôr pessoas a ler
+
+- **Porquê:** o detetor não mede olhos humanos, e é para eles que o poema foi feito.
+- **Um teste barato:**
+  - 10 poemas verdadeiros e 10 da app, misturados e sem título de autor;
+  - dados a umas cinco pessoas, que dizem quais acham falsos.
+
+### 10. Regra nova: não acrescentar formatos
+
+Cada formato publicado tem de abrir para sempre. A partir da 1.8, um formato novo só entra se
+substituir um que se escreve (como o 7 substituiria o poema da 1.8).
+
+Porquê esta ordem:
+- O 6 fecha o maior limite do que é novo, e é pequeno.
+- O 7 é o maior e o mais incerto, por isso vem depois e só com medida.
+- O 8 e o 9 podem ir em qualquer altura.
+
 ## Vulnerabilidades e o que fazer
 
 | O que se encontrou | O que fazer |
 |---|---|
-| Quem conhece a app reconhece todos os disfarces (40 de 40, `Ataques16Test`) | Com moldes não tem cura: menos texto (ponto 4), e não prometer mais do que isto. Tornar o repositório privado também ajuda, porque a app não está em lojas e quem não tem o APK não tem as listas. É de graça, mas não se pode contar com isso |
+| Quem conhece a app reconhece todos os disfarces (40 de 40, `Ataques16Test`; 100% dos trechos do poema da 1.8) | Com moldes não tem cura: menos texto (a conversa privada dá 33 versos em vez de 57), e não prometer mais do que isto. Tornar o repositório privado também ajuda, porque a app não está em lojas e quem não tem o APK não tem as listas. É de graça, mas não se pode contar com isso |
 | Sem código secreto, quem tem a app tira o disfarce e vê que é PGP | Feito na 1.7: frase sorteada pela app, e o código ligado por omissão quando existe |
 | Frases fracas caem: "benfica1904" à 6.ª tentativa | Feito na 1.7: frase sorteada, e um aviso quando a frase escrita é fraca. Uma frase fraca aceite depois do aviso continua fraca |
-| O tamanho do disfarce denuncia o tamanho da mensagem | Tamanho arredondado no poema novo (ponto 3) |
-| Texto acrescentado no fim abre na mesma | Comprimento cifrado no poema novo (ponto 3). Desde a 1.7 o "Responder" já não olha para a última frase |
-| Uma mensagem reenviada abre outra vez | Na conversa privada cada chave apaga-se depois de usada (ponto 4) |
-| Palavras de duplo sentido nos formatos antigos | Os textos corridos já não se escrevem (1.7); o poema, que continua, ainda tem "pó", "branco", "cavalo" e "entrega", e o poema novo nasce sem elas (ponto 3) |
-| Entradas sem limite prendiam a app (achados 2, 3 e 7 da `AUDITORIA.md`) | Cada formato novo nasce com limites e um teste de tempo |
-| A Quinas só foi atacada por quem a fez | Revisão às cegas (ponto 5) |
+| O tamanho do disfarce denuncia o tamanho da mensagem | Feito na 1.8: no poema e na conversa privada, o tamanho vai aos degraus. O código continua a mostrá-lo |
+| Texto acrescentado no fim abre na mesma | Feito na 1.8: no poema novo o comprimento vai cifrado, e o que vem depois não conta |
+| Uma mensagem reenviada abre outra vez | Feito na 1.8 para a conversa privada: cada mensagem abre uma vez. No PGP continua |
+| Palavras de duplo sentido nos formatos antigos | Os antigos já não se escrevem; o poema da 1.8 não tem nenhuma, e o teste olha para o léxico inteiro |
+| Entradas sem limite prendiam a app (achados 2, 3 e 7 da `AUDITORIA.md`) | Cada formato novo nasce com limites e um teste de tempo (a conversa privada e o leitor do poema também) |
+| A Quinas só foi atacada por quem a fez | A revisão às cegas atacou-a e ela aguentou. Ainda não é uma análise independente |
+| Um modelo de pares de palavras apanha 96% das mensagens inteiras no poema da 1.8 | Ponto 7 |
+| Na conversa privada, quem tem o código lê até à primeira resposta e faz-se passar | Ponto 6 |
+| A conversa privada e o poema novo não foram revistos por mais ninguém | Ponto 8 |
 
 ## Parado: menu de email
 
@@ -307,15 +429,29 @@ escrever código, discute-se o desenho, como se fez com a cifra.
 
 ## Regras que continuam
 
-- Cada defesa nova tem um teste que falha sem ela, confirmado por mutação. Na 1.6 foram apanhadas 11
-  de 11, e na 1.7 16 de 16 (ver `AUDITORIA.md`).
+- Cada defesa nova tem um teste que falha sem ela, confirmado por mutação. Foram apanhadas:
+  - na 1.6, 11 de 11;
+  - na 1.7, 16 de 16;
+  - na 1.8, 31 de 32 (a que sobrou é equivalente).
+
+  Ver `AUDITORIA.md`.
 - Um formato publicado nunca muda. As melhorias vão para formatos novos, e as mensagens antigas
   continuam a abrir.
 - Nos formatos novos não entram números nem palavras de duplo sentido.
+- Um formato novo só entra se substituir um que se escreve (ponto 10).
 - O PGP e o envio de emails não se mexem.
 
 ## Feito
 
+- **Pontos 3, 4 e 5 (1.8.0).** Ver as secções 3, 4 e 5, e a secção da 1.8 no `AUDITORIA.md`.
+  - **Poema novo (Cancioneiro):** dados só nas palavras de conteúdo, com rima, métrica, tema, título
+    e desgarrada. O selo v5 esconde o tamanho. O léxico é gerado do protótipo em Python e fica preso
+    por SHA-256.
+  - **Conversa privada:** Double Ratchet a partir do código, com a Quinas por dentro. Cada mensagem
+    abre uma vez, e o estado não vai no backup.
+  - **Revisão às cegas:** oito correções (cinco problemas confirmados e três prováveis), e quatro
+    afirmações da documentação acertadas.
+  - **Ajuda reescrita** em todos os ecrãs.
 - **Ponto 2: detetor (pesquisa).**
   - `pesquisa/detetor/`: corpus de poesia portuguesa (Gutenberg e Arquivo Pessoa), oito
     adversários que não conhecem a app, um classificador treinado e quem tem as listas.

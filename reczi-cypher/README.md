@@ -133,6 +133,31 @@ mensagem mudou: a 1.6 e a 1.7 abrem as mensagens uma da outra.
 - **Testar um backup sem o restaurar**, e o mesmo ensaio, feito sozinho, ao guardar um backup
   completo (ver Backup completo).
 
+## Da 1.7 para a 1.8
+
+A 1.8 instala-se por cima da 1.7 (é a mesma chave de assinatura) e não perde nada. O PGP normal e o
+código não mudaram. O poema mudou: quem recebe precisa da 1.8 para abrir um poema novo, e a 1.8
+continua a abrir os poemas e os disfarces de todas as versões. Enquanto o outro não atualizar, usa o
+código ou o PGP normal.
+
+- **Poema novo**, com título, estrofes, rima, métrica, pontuação e as palavras pequenas do
+  português (ver Modo disfarçado). Contra quem só conhece poesia portuguesa, passa muito melhor do
+  que o da 1.7, mas não passa por tudo (ver Modelo de ameaça e
+  [pesquisa/detetor/RELATORIO.md](pesquisa/detetor/RELATORIO.md)). É mais comprido: 115 versos em
+  vez de 95 numa mensagem curta.
+- **O tamanho da mensagem fica escondido**: o poema cresce aos degraus, no máximo 12,5% acima do
+  necessário.
+- **Responder em desgarrada**: a resposta a um poema aceita o desafio. Fica no mesmo tema e começa a
+  rimar com o último verso que chegou.
+- **Conversa privada** (opcional, por contacto, só com código secreto): mensagens sem PGP, cada uma
+  com uma chave nova. Quem copiar o telemóvel mais tarde não abre as mensagens antigas, e cada
+  mensagem abre uma só vez (ver Conversa privada).
+- **As correções de uma revisão às cegas** ([AUDITORIA.md](AUDITORIA.md), achados 8 a 15). Entre
+  elas:
+  - o aviso de texto acrescentado a um texto assinado;
+  - a recusa da mesma frase secreta com dois contactos.
+- **A ajuda foi reescrita** em todos os ecrãs, e "Como funciona" explica a app toda.
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -192,10 +217,29 @@ Desde a 1.7 escrevem-se três:
 
 - **PGP normal**: abre em qualquer programa OpenPGP.
 - **Disfarçado: código**: uma linha de letras e números ao acaso, sem cabeçalhos. O mais curto.
-- **Disfarçado: poema**: versos em português, em quadras ("Sobre o muro querido morre um luar").
-  Cada palavra de três listas (substantivos, adjetivos, verbos) leva um byte.
+- **Disfarçado: poema** (novo na 1.8): um poema com título, estrofes, rima, métrica, pontuação e
+  as palavras pequenas do português. Por exemplo, o início de uma amostra, tal como saiu:
+
+  > Praça
+  >
+  > Ó grande porto, sorri!
+  > O Ambiente é de frente
+  > A hera volta transparente…
+  > Não há rei vago nesta gente,
+
+  Os dados vão só nas palavras de conteúdo (substantivos, adjetivos, verbos e as palavras de rima).
+  Cada uma tem um código de Huffman feito com a frequência da palavra no português, por isso as
+  palavras comuns aparecem mais. O resto é sorteado e não leva dados: o tema, o título, os moldes dos
+  versos, as palavras de ligação, a pontuação e as maiúsculas. Para cada verso, a app experimenta
+  vários moldes e fica com o que rima e tem a métrica do poema. O poema cresce aos degraus, para não
+  mostrar o tamanho certo da mensagem. Ao "Responder", a resposta aceita o desafio: fica no mesmo
+  tema e começa a rimar com o último verso que chegou.
 
 Os outros já não se escrevem, mas continuam a abrir, tal como o antigo formato "palavras":
+
+- **Disfarçado: poema da 1.7**: versos em quadras ("Sobre o muro querido morre um luar"). Cada
+  palavra de três listas (substantivos, adjetivos, verbos) leva um byte. É mais curto do que o novo,
+  mas uma análise estatística apanha-o com 16 versos.
 
 - **Disfarçado: crónica do dia-a-dia**: as novidades da semana ("No sábado à noite, a avó Graça fez
   cozido à portuguesa para toda a família."), com provérbios e expressões.
@@ -221,23 +265,30 @@ As listas evitam palavras de duplo sentido e números. Em todos os formatos de t
 acentos, pontuação e quebras de linha não contam ao ler, por isso sobrevivem ao que as apps de
 mensagens fazem.
 
-Tamanho, para uma mensagem curta ("Chego às 8."): média de 20 disfarces, medida no `TamanhoTest`
-(`gradle test -Ptamanho=1`). Depois de encriptar, a app mostra o tamanho. O estudo completo, com
+Tamanho, para uma mensagem curta ("Chego às 8."): média de 20 disfarces (100 no poema da 1.8), medida
+no `TamanhoTest` (`gradle test -Ptamanho=1`). Depois de encriptar, a app mostra o tamanho. O estudo completo, com
 onde vão os bytes e o que a 1.6 cortou, está em [pesquisa/TAMANHO.md](pesquisa/TAMANHO.md).
 
 | Formato | Chave ECC, normal | ECC, compacto | Chave RSA, normal | RSA, compacto |
 |---|---|---|---|---|
-| Poema | 95 versos | 41 versos | 447 versos | 158 versos |
+| Poema (1.8) | 115 versos | 57 versos | 565 versos | 212 versos |
 | *Já não se escrevem:* | | | | |
-| Crónica | 129 frases | 59 frases | 589 frases | 208 frases |
-| Conversa | 230 frases | 102 frases | 1073 frases | 380 frases |
-| Diário de viagem | 180 frases | 79 frases | 839 frases | 297 frases |
-| Relato de futebol | 121 frases | 54 frases | 563 frases | 200 frases |
-| Letra de rap | 108 barras | 48 barras | 508 barras | 180 barras |
-| Letra de rap 2 | 123 barras | 54 barras | 572 barras | 203 barras |
+| Poema da 1.7 | 95 versos | 42 versos | 446 versos | 159 versos |
+| Crónica | 128 frases | 58 frases | 590 frases | 212 frases |
+| Conversa | 228 frases | 101 frases | 1078 frases | 378 frases |
+| Diário de viagem | 180 frases | 79 frases | 833 frases | 296 frases |
+| Relato de futebol | 121 frases | 55 frases | 560 frases | 200 frases |
+| Letra de rap | 108 barras | 48 barras | 507 barras | 180 barras |
+| Letra de rap 2 | 122 barras | 54 barras | 571 barras | 202 barras |
 
-As frases da conversa são curtas: em caracteres, fica a meio da tabela. O código secreto acrescenta 1
-a 5 unidades.
+- **Poema da 1.8:** o número de versos varia uns 8% de mensagem para mensagem, porque cada palavra leva
+  um número de bits diferente.
+- **Conversa privada (1.8):** não leva PGP, por isso o tipo de chave não conta. "Chego às 8." dá
+  33 versos.
+- **Conversa (formato antigo):** as frases são curtas; em caracteres, fica a meio da tabela.
+- **Código secreto:** acrescenta 1 a 5 unidades nos formatos antigos. No poema da 1.8, só conta
+  quando os 8 bytes a mais passam para o degrau seguinte (com chave ECC, no modo normal, 128 versos
+  em vez de 115).
 
 Com chaves RSA, as mensagens PGP são cerca de 4 vezes maiores. Para o poema, o modo compacto ajuda
 muito.
@@ -355,6 +406,28 @@ porque pode ir para outros programas OpenPGP. Se tiveres várias chaves e a pala
 impressão digital) abrir a errada, a app diz-te e pede a da outra. As versões anteriores da app já
 abriam mensagens assim.
 
+### Conversa privada (1.8, opcional)
+
+Com um só destinatário que tenha código secreto, Escrever mostra também "Conversa privada com …
+(sem PGP, chave nova em cada mensagem)". Vem desligada, e a escolha fica guardada para esse
+contacto. Ligada, a mensagem não leva PGP. Vai num protocolo à parte, o Double Ratchet (o desenho do
+Signal), começado a partir do código secreto dos dois. Sai em poema com o formato poema e em código
+com os outros.
+
+- **Uma chave nova em cada mensagem**, apagada depois de usada. Quem copiar o telemóvel mais tarde não
+  abre as mensagens antigas. E quem roubar o estado de um telemóvel deixa de ler depois de uma ida e
+  volta.
+- **Cada mensagem abre uma só vez.** Para a guardares, copia-a para uma nota. Mensagens perdidas ou
+  fora de ordem abrem na mesma (até 50 saltadas de cada vez).
+- **Não pede a palavra-passe da chave**: chega o código. Também não leva assinatura.
+- **"Responder" segue na conversa.**
+- **Mudar o código ou apagar o contacto acaba a conversa.** O estado da conversa não vai no backup;
+  depois de restaurar um, a conversa recomeça.
+
+O que não faz: quem souber o código e apanhar as mensagens lê-as até à primeira resposta, e pode
+fazer-se passar por um de vocês. Na conversa privada o código é tudo: sorteia-o e passa-o em pessoa.
+Os pormenores estão em `ConversaPrivada.kt` e no [THREAT_MODEL.md](THREAT_MODEL.md).
+
 ## Segurança
 
 - **Sem Internet**: a app não tem acesso à rede. Os ficheiros só entram e saem quando os
@@ -438,6 +511,8 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   base64 e leem-se como texto. Com o código secreto, sem a frase nem se percebe que há PGP por baixo.
 - **Quem tira o disfarce** (com a app ou o desfazedor): vê PGP, mas não para quem é nem quem o
   enviou, porque os disfarces não levam os ids das chaves (1.4.6).
+- **Quem copia o telemóvel mais tarde, na conversa privada** (1.8): cada mensagem usa uma chave nova,
+  apagada depois de usada, por isso as mensagens antigas não abrem.
 - **Quem pega no telemóvel desbloqueado**: PIN da app ou impressão digital, bloqueio ao fim de
   1 minuto fora, e o texto em claro sai do ecrã ao fim de 5 minutos fora.
 - **Coação para abrir a app**: o PIN de pânico destrói as chaves do Keystore (o que sobrar no
@@ -462,14 +537,19 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
 - **Quem conhece a app**: as listas de palavras estão dentro da app, por isso quem as usar reconhece
   um texto disfarçado. Num teste, reconheceu 40 de 40 disfarces e nenhum de 12 textos escritos por
   pessoas. Com código secreto, não o abre, mas sabe que é do Reczi cypher. Mesmo sem a app, uma
-  análise estatística apanha o poema a partir de uns 16 versos, e uma mensagem curta tem 41 a 116
+  análise estatística apanha o poema da 1.7 a partir de uns 16 versos. O poema da 1.8 passa pelo
+  detetor que junta tudo (0% com 16 versos), mas um modelo de pares de palavras, treinado com muita
+  poesia, apanha 42% dos trechos de 16 versos e 96% das mensagens inteiras, que têm mais de 100 versos
   ([pesquisa/detetor/RELATORIO.md](pesquisa/detetor/RELATORIO.md)). É camuflagem para quem lê de
   passagem ou procura palavras, não esteganografia indetetável.
 - **Metadados fora da app**: com quem trocas mensagens, quando e quanto, na app de mensagens que
   usas.
-- **O tamanho da mensagem**: o comprimento do texto disfarçado deixa adivinhar o tamanho do que vai
-  lá dentro, como em qualquer encriptação sem enchimento. Também se vê quantas cópias leva (uma
-  por destinatário, mais a tua) e o tipo de chave (ECC ou RSA), mas não de quem são.
+- **O tamanho da mensagem**: no código e no PGP normal, o comprimento deixa adivinhar o tamanho do
+  que vai lá dentro, como em qualquer encriptação sem enchimento. No poema da 1.8 e na conversa
+  privada só se vê o degrau (no máximo 12,5% a mais). Também se vê quantas cópias leva (uma por
+  destinatário, mais a tua) e o tipo de chave (ECC ou RSA), mas não de quem são.
+- **Quem sabe o código, na conversa privada**: lê as mensagens que apanhar até à primeira resposta, e
+  pode fazer-se passar por um de vocês. Não há assinatura.
 - **Desbloqueio forçado com o dedo**: se ligares a impressão digital, alguém pode obrigar-te a
   usá-la, e o PIN de pânico nunca chega a ser pedido. Com esse risco, usa só o PIN da app.
 - **Quem conhece o Reczi**: a app é pública, por isso quem a conhece sabe que existe PIN de pânico.
@@ -560,6 +640,20 @@ marca, e o leitor de chaves recusa o QR de um código. O teste de um backup cont
 restauro traria e não importa nada. Ao gravar, um backup cuja chave não voltaria num restauro
 falha, em vez de dizer que ficou guardado. Não apareceu nenhum problema novo. Estragou-se de
 propósito cada defesa nova (16 mutações, 10 no núcleo e 6 na app), e os testes apanharam todas.
+
+**`CancioneiroTest`**, **`ConversaPrivadaTest`** e **`RevisaoCegaTest`** (núcleo, 1.8), com
+`ConversaPrivadaAppTest` e `RevisaoCegaAppTest` na app, atacam o que a 1.8 trouxe:
+
+- cada bit do selo v5 e de uma mensagem da conversa privada;
+- textos hostis ao leitor do poema;
+- mensagens repetidas, fora de ordem, forjadas, ou com saltos de mais;
+- chaves de ordem baixa, estados roubados e telemóveis copiados mais tarde.
+
+A revisão às cegas confirmou cinco problemas e deu outros três como prováveis. Foram todos corrigidos,
+e todos menos um têm um teste que falha sem a correção.
+Estragou-se de propósito cada defesa nova (32 mutações, 25 no núcleo e 7 na app), e os testes
+apanharam 31. A que sobrou é equivalente: tira uma verificação que a BouncyCastle já faz. Resultados
+em [AUDITORIA.md](AUDITORIA.md).
 
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um
 falha sem a sua correção.
