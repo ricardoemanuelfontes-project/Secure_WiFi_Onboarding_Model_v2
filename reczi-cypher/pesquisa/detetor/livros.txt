@@ -1,0 +1,54 @@
+# id época autor | título  (Projeto Gutenberg, domínio público; poetas portugueses)
+17610 moderno Florbela Espanca | Livro de Mágoas
+68691 moderno Florbela Espanca | Livro de Sóror Saudade
+21799 moderno Mário de Sá-Carneiro | Dispersão
+22330 moderno Camilo Pessanha | Clepsydra
+22679 moderno António Botto | Canções
+23105 moderno Teixeira de Pascoaes | Elegias
+22632 moderno Teixeira de Pascoaes | À ventura
+22907 moderno Teixeira de Pascoaes | Elegia da solidão
+24291 moderno Teixeira de Pascoaes | O doido e a morte
+17962 moderno Augusto Gil | Luar de Janeiro
+30920 moderno Augusto Gil | Musa Cerula
+19532 moderno António Feijó | Sol de Inverno
+22468 moderno Mário Beirão | Cintra
+34293 moderno Augusto Casimiro | A tentação do mar
+22615 moderno Almada Negreiros | A cena do ódio
+22802 moderno Almada Negreiros | Litoral
+22723 moderno Raul Proença | Os sinos
+27498 moderno Acúrcio Correia da Silva | Dor e luz
+8698 xix Cesário Verde | O Livro de Cesário Verde
+20142 xix Antero de Quental | Sonetos completos
+20874 xix Antero de Quental | Raios de extinta luz
+17193 xix António Nobre | Só
+27535 xix António Nobre | Despedidas
+17534 xix Guerra Junqueiro | Os Simples
+23526 xix Guerra Junqueiro | A Velhice do Padre Eterno
+22395 xix Guerra Junqueiro | O melro
+20940 xix Gomes Leal | Claridades do sul
+21855 xix Gomes Leal | A fome de Camões
+27599 xix João de Deus | Flores do campo
+44211 xix Gonçalves Crespo | Nocturnos
+71330 xix Almeida Garrett | Fábulas e Folhas caídas
+24411 xix Almeida Garrett | Miragaia
+25840 xix Bulhão Pato | Versos
+65021 xix António Feliciano de Castilho | A Primavera
+25925 xix Alexandre Herculano | Poesias
+39992 xix Soares de Passos | Poesias
+34952 xix Camilo Castelo Branco | Nas trevas
+17639 xix Guilherme de Azevedo | A alma nova
+27940 xix Francisco Palha | Musa velha
+23156 xix António Florêncio Ferreira | Trovas
+22678 xix Arnaldo Forte | 13 sonetos
+22647 xix Júlio Dumont | A velha disciplina
+23442 xix Faustino da Fonseca | Lira da mocidade
+24646 xix João de Lemos | O livro de Elisa
+63438 xix Almeida Garrett (recolha) | Romanceiro I
+71173 xix Teófilo Braga (recolha) | Romanceiro geral
+3333 classico Luís de Camões | Os Lusíadas
+31509 classico Luís de Camões | Obras completas II
+58689 classico Bocage | Poesias eróticas, burlescas e satíricas
+22817 classico Bocage | Mágoas amorosas de Elmano
+16385 classico Nicolau Tolentino | Obras poéticas II
+18082 classico Tomás António Gonzaga | Marília de Dirceu
+20581 classico Bandarra | Trovas

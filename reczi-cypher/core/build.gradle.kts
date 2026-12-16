@@ -28,6 +28,9 @@ tasks.test {
     providers.gradleProperty("auditoria").orNull?.let { systemProperty("auditoria", it) }
     // Estudos de tamanho (TamanhoTest): só com -Ptamanho=1.
     providers.gradleProperty("tamanho").orNull?.let { systemProperty("tamanho", it) }
+    // Amostras do poema para o detetor (AmostrasPoemaTest): só com -Pamostras=<pasta>.
+    providers.gradleProperty("amostras").orNull?.let { systemProperty("amostras", it) }
+    providers.gradleProperty("amostras.n").orNull?.let { systemProperty("amostras.n", it) }
 }
 
 dependencies {
