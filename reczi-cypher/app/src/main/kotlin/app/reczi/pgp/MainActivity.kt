@@ -47,6 +47,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import app.reczi.pgp.core.Backup
+import app.reczi.pgp.core.BackupContents
 import app.reczi.pgp.core.CodeWords
 import app.reczi.pgp.core.Contact
 import app.reczi.pgp.core.DecryptResult
@@ -1081,6 +1082,7 @@ class MainActivity : Activity(), Ui {
                     }
                 }
                 KIND_BACKUP_ALL -> work("A ler o ficheiro…", { readUri(uri, MAX_BACKUP) }) { bytes -> restoreAll(bytes) }
+                KIND_TEST_BACKUP -> work("A ler o ficheiro…", { readUri(uri, MAX_BACKUP) }) { bytes -> testBackup(bytes) }
                 KIND_SIGN_FILE -> signing.signFile(uri)
                 KIND_VERIFY_DATA -> signing.verifyPickSignature(uri)
                 KIND_VERIFY_SIG -> signing.verifyFile(uri)
@@ -1144,18 +1146,62 @@ class MainActivity : Activity(), Ui {
                 try {
                     val bytes = vault.exportBackup(chars)
                     writeTo(out) { it.write(bytes) }
-                    // Confirma que ficou bem escrito.
-                    if (!readUri(out, MAX_BACKUP).contentEquals(bytes)) { deleteDocument(out); throw PgpError("O backup ficou incompleto. Repete.") }
+                    // Confirma que ficou bem escrito e (1.7) ensaia o restauro: o que ficou no ficheiro
+                    // abre com a palavra-passe e traz as chaves.
+                    val written = readUri(out, MAX_BACKUP)
+                    if (!written.contentEquals(bytes)) { deleteDocument(out); throw PgpError("O backup ficou incompleto. Repete.") }
+                    val seen = try { Vault.inspectBackup(written, chars) } catch (e: PgpError) { null }
+                    if (seen == null || seen.keys.isEmpty()) { deleteDocument(out); throw PgpError("O backup não abriu no ensaio de restauro. Repete.") }
+                    seen
                 } finally {
                     chars.fill('\u0000')
                 }
-            }) {
+            }) { seen ->
                 markBackedUp(snap.myKeys.map { it.info.fingerprint })
                 alert(
                     "Backup completo guardado",
-                    "Leva as tuas chaves, os contactos (e quais verificaste), os códigos secretos e as notas. " +
-                        "Não leva os PINs da app. Guarda o ficheiro num local seguro e offline, e faz um novo quando acrescentares contactos ou notas."
+                    "Ensaio de restauro: o ficheiro abre com a palavra-passe e tem ${contents(seen)}.\n\n" +
+                        "Não leva os PINs da app. Guarda o ficheiro num local seguro e offline, e faz um novo quando acrescentares contactos ou notas. " +
+                        "Para o voltares a ensaiar mais tarde: Definições > Testar um backup."
                 )
+            }
+        }
+    }
+
+    /** "1 chave (Ana <…>), 2 contactos, 1 código secreto e 0 notas". */
+    private fun contents(c: BackupContents): String {
+        fun n(k: Int, one: String, many: String) = "$k ${if (k == 1) one else many}"
+        val keys = n(c.keys.size, "chave", "chaves") + if (c.keys.isEmpty()) "" else " (${c.keys.joinToString(", ")})"
+        return "$keys, ${n(c.contacts, "contacto", "contactos")}, ${n(c.codes, "código secreto", "códigos secretos")} e ${n(c.notes, "nota", "notas")}"
+    }
+
+    /**
+     * Testar um backup sem o restaurar (1.7): diz se abre com a palavra-passe e o que lá está, sem
+     * importar nada. Serve para o backup completo e para a cópia de uma só chave (.asc), que se
+     * testa com a palavra-passe da chave.
+     */
+    internal fun testBackup(bytes: ByteArray) {
+        if (Backup.isBackup(bytes)) {
+            return askPassphrase("Testar backup", "Palavra-passe que deste a este backup. Não se importa nada: a app só diz o que lá está.") { chars ->
+                work("A abrir o backup…", {
+                    try { Result.success(Vault.inspectBackup(bytes, chars)) } catch (e: PgpError) { Result.failure(e) } finally { chars.fill('\u0000') }
+                }) { r ->
+                    r.onSuccess { c ->
+                        alert("O backup abre", "Abre com esta palavra-passe e tem ${contents(c)}.\n\nNão foi importado nada.")
+                    }.onFailure { e ->
+                        alert("O backup NÃO abre", "${e.message}\n\nNão foi importado nada. Se a palavra-passe estiver certa, o ficheiro está " +
+                            "estragado: faz um backup novo enquanto tens este telemóvel.")
+                    }
+                }
+            }
+        }
+        val rings = runCatching { Pgp.parseSecretKeys(bytes) }.getOrNull()
+            ?: return alert("Testar backup", "Este ficheiro não é um backup completo do Reczi cypher nem a cópia de uma chave privada. Não foi importado nada.")
+        val names = rings.joinToString(", ") { runCatching { Pgp.info(it).userId }.getOrDefault(Pgp.fingerprint(it).takeLast(16)) }
+        askPassphrase("Testar backup", "Cópia da chave $names. Escreve a palavra-passe da chave: a app só confirma que a abre, sem importar nada.") { chars ->
+            work("A abrir a chave…", { try { rings.all { Pgp.checkPassphrase(it, chars) } } finally { chars.fill('\u0000') } }) { ok ->
+                if (ok) alert("A cópia abre", "A palavra-passe abre a chave $names.\n\nNão foi importado nada.")
+                else alert("A cópia NÃO abre", "Esta palavra-passe não abre a chave $names. Não foi importado nada.")
             }
         }
     }
@@ -1578,6 +1624,8 @@ class MainActivity : Activity(), Ui {
                 "A app não usa a Internet: és tu que copias ou partilhas o que ela produz."
         const val REQ_SAVE_ALL = 6
         const val KIND_BACKUP_ALL = "backupAll"
+        /** Testar um backup sem o restaurar (1.7). */
+        const val KIND_TEST_BACKUP = "testBackup"
         const val MAX_BACKUP = 64 shl 20
         const val REQ_SAVE_FILE = 3
         const val REQ_UNLOCK = 4

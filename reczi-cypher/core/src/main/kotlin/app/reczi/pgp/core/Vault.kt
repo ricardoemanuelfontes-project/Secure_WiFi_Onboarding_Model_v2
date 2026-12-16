@@ -84,6 +84,9 @@ enum class PinResult { Ok, Panic, Wrong }
 /** O que um backup completo acrescentou ao cofre (o que já existia não conta). */
 data class RestoreResult(val keys: Int, val contacts: Int, val notes: Int, val codes: Int)
 
+/** O que um backup completo tem, visto sem o restaurar ([Vault.inspectBackup]): as chaves pelo nome e quantos do resto. */
+data class BackupContents(val keys: List<String>, val contacts: Int, val codes: Int, val notes: Int)
+
 /**
  * As tuas chaves privadas e as chaves públicas dos destinatários. Só deixa encriptar
  * para destinatários cuja impressão digital confirmaste ([setVerified]).
@@ -493,37 +496,28 @@ class Vault(private val store: Store) {
     fun importBackup(data: ByteArray, passphrase: CharArray): RestoreResult {
         val entries = Backup.open(data, passphrase) // lento (scrypt): fora do bloqueio do cofre
         synchronized(this) {
-            val hex = Regex("[0-9A-F]{40,64}")
             var keys = 0
             var notes = 0
             var codes = 0
             for ((name, bytes) in entries.filterKeys { it.startsWith(SEC) }) {
-                val ring = runCatching { PGPainless.readKeyRing().secretKeyRing(bytes) }.getOrNull() ?: continue
-                if (name != SEC + Pgp.fingerprint(ring) || load(name) != null) continue
+                val ring = backupKey(name, bytes) ?: continue
+                if (load(name) != null) continue
                 if (succeeds { addMyKey(ring) }) keys++
             }
-            val certs = entries.filterKeys { it.startsWith(PUB) }.mapNotNull { (name, bytes) ->
-                runCatching { PGPainless.readKeyRing().publicKeyRing(bytes) }.getOrNull()?.takeIf { name == PUB + Pgp.fingerprint(it) }
-            }
+            val certs = entries.filterKeys { it.startsWith(PUB) }.mapNotNull { (name, bytes) -> backupContact(name, bytes) }
             val imported = if (certs.isEmpty()) ImportResult(emptyList(), 0, emptyList())
             else orNull { importContacts(certs) } ?: ImportResult(emptyList(), 0, emptyList())
             val known = snapshot().contacts.map { it.info.fingerprint }.toSet()
             // O backup está autenticado pela palavra-passe: as verificações que lá vêm são as tuas.
             entries[VERIFIED]?.toString(Charsets.UTF_8)?.lines()?.filter { it in known }?.forEach { setVerified(it, true) }
             val withCode = HashSet<String>()
-            for ((name, bytes) in entries.filterKeys { it.startsWith(CODE) }) {
-                val fpr = name.removePrefix(CODE)
-                if (fpr in known && bytes.size == 32 && load(name) == null) { save(name, bytes); withCode += fpr }
-            }
-            for ((name, bytes) in entries.filterKeys { it.startsWith(PAIR) }) {
-                val fpr = name.removePrefix(PAIR)
-                if (fpr in known && decodePairs(bytes) != null && load(name) == null) { save(name, bytes); withCode += fpr }
+            for ((name, bytes) in entries) {
+                val fpr = backupCode(name, bytes) ?: continue
+                if (fpr in known && load(name) == null) { save(name, bytes); withCode += fpr }
             }
             codes = withCode.size
             for ((name, bytes) in entries.filterKeys { it.startsWith(NOTE) }) {
-                val parts = String(bytes, Charsets.UTF_8).split("\n", limit = 3)
-                val ok = hex.matches(name.removePrefix(NOTE)) && parts.size == 3 && parts[0].toLongOrNull() != null && "BEGIN PGP MESSAGE" in parts[2]
-                if (ok && load(name) == null) { save(name, bytes); notes++ }
+                if (backupNote(name, bytes) && load(name) == null) { save(name, bytes); notes++ }
             }
             return RestoreResult(keys, imported.added.size, notes, codes)
         }
@@ -776,6 +770,49 @@ class Vault(private val store: Store) {
         fun isPrefName(name: String) = PREF_NAME.matches(name)
         /** O que entra num backup completo (além da lista de verificados). */
         private val KINDS = listOf(SEC, PUB, CODE, PAIR, NOTE)
+
+        /**
+         * Abre um backup completo com a palavra-passe e diz o que se restauraria, sem tocar em
+         * nenhum cofre (1.7): as chaves privadas (pelo nome), os contactos, os códigos secretos e as
+         * notas que passam as validações de [importBackup]. É o ensaio do restauro, para se saber se
+         * o backup abre antes de ele fazer falta. Palavra-passe errada, ficheiro estragado ou que
+         * não é um backup: [PgpError].
+         */
+        fun inspectBackup(data: ByteArray, passphrase: CharArray): BackupContents {
+            val entries = Backup.open(data, passphrase)
+            try {
+                // As regras de addMyKey: válida, protegida por palavra-passe e com a parte privada.
+                val keys = entries.mapNotNull { (n, b) -> if (n.startsWith(SEC)) backupKey(n, b) else null }
+                    .mapNotNull { ring -> runCatching { Pgp.info(ring).takeIf { Pgp.isProtected(ring) && Pgp.hasUsableSecret(ring) } }.getOrNull() }
+                val contacts = entries.mapNotNull { (n, b) -> if (n.startsWith(PUB)) backupContact(n, b) else null }.map { Pgp.fingerprint(it) }.toSet()
+                val codes = entries.mapNotNull { (n, b) -> backupCode(n, b) }.filter { it in contacts }.toSet()
+                val notes = entries.count { (n, b) -> n.startsWith(NOTE) && backupNote(n, b) }
+                return BackupContents(keys.map { it.userId }, contacts.size, codes.size, notes)
+            } finally {
+                entries.values.forEach { it.fill(0) }
+            }
+        }
+
+        /** Uma chave privada do backup, se se ler e o nome for o da impressão digital dela. */
+        private fun backupKey(name: String, bytes: ByteArray): PGPSecretKeyRing? =
+            runCatching { PGPainless.readKeyRing().secretKeyRing(bytes) }.getOrNull()?.takeIf { name == SEC + Pgp.fingerprint(it) }
+
+        /** Um contacto do backup, se se ler e o nome for o da impressão digital dele. */
+        private fun backupContact(name: String, bytes: ByteArray): PGPPublicKeyRing? =
+            runCatching { PGPainless.readKeyRing().publicKeyRing(bytes) }.getOrNull()?.takeIf { name == PUB + Pgp.fingerprint(it) }
+
+        /** O contacto de um código secreto do backup (antigo: 32 bytes; da versão 2: ver [decodePairs]), se a entrada servir. */
+        private fun backupCode(name: String, bytes: ByteArray): String? = when {
+            name.startsWith(CODE) && bytes.size == 32 -> name.removePrefix(CODE)
+            name.startsWith(PAIR) && decodePairs(bytes) != null -> name.removePrefix(PAIR)
+            else -> null
+        }
+
+        /** Uma nota do backup: nome hexadecimal, data, título e o texto encriptado. */
+        private fun backupNote(name: String, bytes: ByteArray): Boolean {
+            val parts = String(bytes, Charsets.UTF_8).split("\n", limit = 3)
+            return FPR.matches(name.removePrefix(NOTE)) && parts.size == 3 && parts[0].toLongOrNull() != null && "BEGIN PGP MESSAGE" in parts[2]
+        }
 
         /** "RCP2" e, por cada chave tua: tamanho e impressão digital (ASCII), e os 32 bytes da chave derivada. */
         private fun encodePairs(pairs: Map<String, ByteArray>): ByteArray {

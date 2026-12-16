@@ -9,9 +9,12 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import app.reczi.pgp.core.Backup
+import app.reczi.pgp.core.BackupContents
 import app.reczi.pgp.core.CodeWords
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.core.Pgp
+import app.reczi.pgp.core.Vault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -371,6 +374,73 @@ class AppFlowTest {
         val anaFpr = activity.vault.myKeys().map { Pgp.fingerprint(it) }.single()
         val digits = Disguise.checkDigits(Disguise.deriveSecret("benfica1904".toCharArray(), anaFpr, ruiFpr))
         assertTrue(dialogTexts(dialogs().last()).joinToString("\n").contains("Confirmação: $digits"))
+    }
+
+    /**
+     * 1.7: testar um backup diz se abre e o que tem, sem importar nada: um backup com a chave do
+     * Rui não a deixa na app. A cópia de uma só chave testa-se com a palavra-passe da chave.
+     */
+    @Test
+    fun testingABackupImportsNothing() {
+        createKey()
+        val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass.toCharArray())
+        val backupPass = "frase comprida do backup"
+        val file = Backup.seal(mapOf("sec-${Pgp.fingerprint(rui)}" to rui.encoded), backupPass.toCharArray())
+        fun answer(typed: String): String {
+            val d = dialogs().last()
+            all(d.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText(typed) }
+            d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            idle()
+            waitIdle()
+            val shown = dialogTexts(dialogs().last()).joinToString("\n")
+            dialogs().last().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+            idle()
+            return shown
+        }
+
+        activity.testBackup(file)
+        val good = answer(backupPass)
+        assertTrue(good, good.contains("Abre com esta palavra-passe e tem 1 chave (Rui <rui@exemplo.pt>), 0 contactos, 0 códigos secretos e 0 notas."))
+        assertTrue(good, good.contains("Não foi importado nada."))
+        activity.testBackup(file)
+        val bad = answer("palavra-passe errada")
+        assertTrue(bad, bad.contains("O backup NÃO abre") && bad.contains("Palavra-passe do backup errada"))
+        val damaged = file.copyOf().also { it[it.size / 2] = (it[it.size / 2].toInt() xor 1).toByte() }
+        activity.testBackup(damaged)
+        assertTrue(answer(backupPass).contains("O backup NÃO abre"))
+        assertEquals(listOf("Ana <ana@exemplo.pt>"), activity.vault.myKeys().map { Pgp.info(it).userId })
+
+        // A cópia de uma só chave (o .asc do "Backup…"): abre com a palavra-passe dela.
+        activity.testBackup(Pgp.armor(rui).toByteArray())
+        assertTrue(answer(pass).contains("A palavra-passe abre a chave Rui <rui@exemplo.pt>."))
+        activity.testBackup(Pgp.armor(rui).toByteArray())
+        assertTrue(answer("não é esta a palavra-passe").contains("A cópia NÃO abre"))
+        assertEquals(listOf("Ana <ana@exemplo.pt>"), activity.vault.myKeys().map { Pgp.info(it).userId })
+    }
+
+    /** 1.7: ao guardar um backup completo, a app volta a abri-lo com a palavra-passe e diz o que tem. */
+    @Test
+    fun savingABackupRehearsesTheRestore() {
+        createKey()
+        menu("⚙  Definições, bloqueio e backup")
+        click("Guardar backup…")
+        val started = shadowOf(activity).nextStartedActivityForResult
+        // O que o seletor de ficheiros devolve: um content://, que a app escreve e volta a ler.
+        val uri = android.net.Uri.parse("content://teste.documentos/backup.rczbak")
+        val file = java.io.ByteArrayOutputStream()
+        shadowOf(activity.contentResolver).registerOutputStream(uri, file)
+        shadowOf(activity.contentResolver).registerInputStreamSupplier(uri) { java.io.ByteArrayInputStream(file.toByteArray()) }
+        shadowOf(activity).receiveResult(started.intent, android.app.Activity.RESULT_OK, android.content.Intent().setData(uri))
+        idle()
+        val d = dialogs().last()
+        all(d.window!!.decorView).filterIsInstance<EditText>().forEach { it.setText("frase comprida do backup") }
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        waitIdle()
+        val shown = dialogTexts(dialogs().last()).joinToString("\n")
+        assertTrue(shown, shown.contains("Ensaio de restauro: o ficheiro abre com a palavra-passe e tem 1 chave (Ana <ana@exemplo.pt>), " +
+            "0 contactos, 0 códigos secretos e 0 notas."))
+        assertEquals(BackupContents(listOf("Ana <ana@exemplo.pt>"), 0, 0, 0), Vault.inspectBackup(file.toByteArray(), "frase comprida do backup".toCharArray()))
     }
 
     @Test

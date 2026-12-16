@@ -6,6 +6,7 @@ import android.view.View
 import android.widget.CheckBox
 import app.reczi.pgp.MainActivity.Companion.HOW_IT_WORKS
 import app.reczi.pgp.MainActivity.Companion.KIND_BACKUP_ALL
+import app.reczi.pgp.MainActivity.Companion.KIND_TEST_BACKUP
 import app.reczi.pgp.MainActivity.Companion.PREF_LOCK_BIO
 import app.reczi.pgp.MainActivity.Companion.PREF_STEPS_HIDDEN
 import app.reczi.pgp.MainActivity.Companion.TAB_KEYS
@@ -23,7 +24,9 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
             "• PIN de pânico: escrito no ecrã de bloqueio, APAGA TUDO e abre a app vazia. Não há volta.\n\n" +
             "O bloqueio não substitui a palavra-passe da chave, que continua a ser pedida para assinar e desencriptar.\n\n" +
             "Backup completo: guarda tudo num ficheiro com palavra-passe própria (chaves, contactos, verificações, códigos secretos e notas; " +
-            "os PINs não). No telemóvel novo, instala a app e usa Restaurar. O \"Backup…\" de cada chave, em As minhas chaves, guarda só essa chave."
+            "os PINs não). No telemóvel novo, instala a app e usa Restaurar. O \"Backup…\" de cada chave, em As minhas chaves, guarda só essa chave.\n\n" +
+            "Testar um backup: abre o ficheiro com a palavra-passe e diz o que tem, sem importar nada. Ao guardar um backup completo, " +
+            "a app já faz este ensaio sozinha."
 
     init {
         col.addView(heading("Bloqueio da app"))
@@ -37,6 +40,11 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
             button("Guardar backup…") { a.pickBackupAll() },
             button("Restaurar…") { a.openFile(KIND_BACKUP_ALL) },
         ))
+        col.addView(label(
+            "Testar um backup: diz se o ficheiro abre com a palavra-passe e o que tem, sem importar nada. Faz o teste de vez em " +
+                "quando: um backup que não abre só se descobre no dia em que faz falta."
+        ))
+        col.addView(button("Testar um backup…") { a.openFile(KIND_TEST_BACKUP) })
         col.addView(heading("Ajuda"))
         col.addView(button("Como funciona") { a.alert("Como funciona", HOW_IT_WORKS) })
         col.addView(button("Mostrar de novo os primeiros passos") {
