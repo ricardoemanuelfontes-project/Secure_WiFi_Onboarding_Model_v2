@@ -305,7 +305,7 @@ escrever código, discute-se o desenho, como se fez com a cifra.
 ## Regras que continuam
 
 - Cada defesa nova tem um teste que falha sem ela, confirmado por mutação. Na 1.6 foram apanhadas 11
-  de 11 (ver `AUDITORIA.md`).
+  de 11, e na 1.7 16 de 16 (ver `AUDITORIA.md`).
 - Um formato publicado nunca muda. As melhorias vão para formatos novos, e as mensagens antigas
   continuam a abrir.
 - Nos formatos novos não entram números nem palavras de duplo sentido.

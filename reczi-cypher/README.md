@@ -550,6 +550,14 @@ Encontrou um problema, as cópias falsas que prendiam a app, que foi corrigido. 
 propósito cada defesa nova (7 mutações), e os testes apanharam todas: 6 pela bateria, 1 pelo
 `ConversaTest`. Resultados em [AUDITORIA.md](AUDITORIA.md).
 
+**`CodeWordsTest`** e **`InspectBackupTest`** (núcleo, 1.7), com os fluxos da app em `AppFlowTest` e
+`PrivacyFlowTest`, atacam o que a 1.7 trouxe. A frase sorteada usa só o gerador seguro, e as 1024
+palavras saem com a mesma frequência. O QR do código recusa frases fora do tipo, partidas ou sem a
+marca, e o leitor de chaves recusa o QR de um código. O teste de um backup conta só o que um
+restauro traria e não importa nada. Ao gravar, um backup cuja chave não voltaria num restauro
+falha, em vez de dizer que ficou guardado. Não apareceu nenhum problema novo. Estragou-se de
+propósito cada defesa nova (16 mutações, 10 no núcleo e 6 na app), e os testes apanharam todas.
+
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um
 falha sem a sua correção.
 

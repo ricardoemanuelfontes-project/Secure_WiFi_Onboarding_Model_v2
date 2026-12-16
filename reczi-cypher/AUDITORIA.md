@@ -10,6 +10,10 @@ código (não havia SDK do Android neste ambiente para a correr).
 ataques à 1.6 (`Ataques16Test`), que encontrou um sétimo problema, também corrigido: cópias falsas
 da chave de sessão prendiam a app (achado 7).
 
+**Estado na 1.7.0:** os ataques ao que a 1.7 trouxe (a frase sorteada, o QR do código e o teste do
+backup) não encontraram nenhum problema novo, e as 16 mutações das defesas novas foram apanhadas
+(ver "1.7").
+
 ## Achados
 
 | # | Gravidade | Onde | O quê | Prova | Estado |
@@ -79,7 +83,8 @@ corri o teste e vi-o falhar, depois repus o ficheiro e comparei-o byte a byte co
 
 As correções 3 e 6 são da app e têm testes na `AttackTest` (Robolectric, no computador). Na 1.6.0,
 a suíte da app passou toda (48 testes), e a do núcleo também (140 testes; 6 são estudos que só correm
-quando pedidos).
+quando pedidos). Na 1.7.0 passaram as duas: 56 testes na app e 151 no núcleo, com os mesmos 6 estudos
+de fora.
 
 Efeito secundário da correção 7: uma mensagem normal (assinada, destinatários escondidos) abre em
 391 ms em vez de 1109 ms (medianas de 5, neste portátil). Antes, a chave abria até três vezes (uma para confirmar a palavra-passe e uma por cada cópia experimentada); agora abre uma.
@@ -147,6 +152,66 @@ mais do que isto.
 - **"Fechada com o código" não é uma assinatura.** No modo compacto, o "Responder" vai para o contacto
   cujo código abriu a mensagem. Prova que veio de alguém que sabe a frase, ou seja, de um dos dois.
   Só a assinatura prova quem escreveu.
+
+## 1.7: frase sorteada, QR do código e teste do backup
+
+A 1.7 trouxe três coisas que se podem atacar: a frase do código sorteada pela app, o QR que a leva
+ao outro telemóvel, e o teste de um backup (que a app também faz sozinha ao gravar). Os ataques
+estão em `CodeWordsTest` e `InspectBackupTest` (núcleo) e em `AppFlowTest` e `PrivacyFlowTest`
+(app), e correm com a suíte normal.
+
+| Ataque | Resultado |
+|---|---|
+| Procurar viés no sorteio: 14 629 frases (102 403 palavras) | as 1024 palavras saem todas, e o qui-quadrado fica abaixo do limite (a média é 1023; o teste aceita até 1300) |
+| Trocar o gerador por um fixo | sai sempre a mesma frase: o sorteio usa só o número que o gerador dá |
+| Frases que um ataque experimenta primeiro: "benfica1904", "slb 1904 campeão sempre", só algarismos, "password", sequências, menos de 4 palavras | todas dão aviso; 50 frases sorteadas não dão nenhum |
+| QR com a marca do código e uma frase fora do tipo: maiúsculas, acentos, dois espaços, espaço no início ou no fim, 3 ou 17 palavras, mudança de linha, curta, 161 letras | todos recusados |
+| A mesma frase com outra marca (0, 1, 3, "q") | recusada |
+| QR de um código dado ao leitor de chaves | recusado, com a indicação de onde se lê |
+| QR de uma chave dado ao leitor de códigos; um texto qualquer; um carácter mudado a meio | recusados |
+| QR disfarçado sem nada dentro | recusado sem rebentar, nos dois leitores |
+| Backup forjado com a palavra-passe certa: chave com o nome de outra, chave sem palavra-passe, lixo, contacto com o nome trocado, códigos de contactos que não vêm ou com o tamanho errado, notas mal formadas | o teste não conta nada, e o restauro também não traz nada (os dois usam as mesmas regras) |
+| Backup com a palavra-passe errada, ou com um byte mudado | "O backup NÃO abre" |
+| Testar um backup com a chave de outra pessoa | diz o que lá está e não importa nada |
+| Gravar um backup cuja chave não voltaria num restauro | a gravação falha e o ficheiro é apagado |
+
+### Mutação das defesas da 1.7
+
+Foram apanhadas as 16 (10 no núcleo, 6 na app). Depois de cada uma, o ficheiro voltou ao original,
+confirmado byte a byte. Duas defesas ainda não tinham um teste que falhasse sem elas, e ganharam um
+antes das mutações: a marca do QR do código (M17) e, ao gravar, a recusa de um backup que não
+traria as chaves (M25).
+
+| Mutação | Apanhada por |
+|---|---|
+| M12: o sorteio só usa 1000 das 1024 palavras (viés) | `everyWordIsEquallyLikely`, `theDrawIsTheRandomNumberAndNothingElse` |
+| M13: o sorteio usa `java.util.Random` em vez do gerador seguro | `theDrawIsTheRandomNumberAndNothingElse` |
+| M14: uma frase sorteada deixa de ser reconhecida como sorteada | `generatedPhrasesHaveSevenWordsFromTheList` |
+| M15: o aviso sem a regra dos clubes | `weakPhrasesAreFlagged` |
+| M16: o aviso sem a regra do ano | `weakPhrasesAreFlagged` |
+| M17: ler o QR do código sem ver a marca | `otherQrsAreNotACode` |
+| M18: ler o QR do código sem ver os caracteres | `otherQrsAreNotACode` |
+| M19: o leitor de chaves aceita o QR de um código | `otherQrsAreNotACode` |
+| M20: o teste do backup conta chaves sem palavra-passe | `InspectBackupTest.onlyWhatARestoreWouldBringCounts` |
+| M21: o teste do backup conta códigos de contactos que não vêm no backup | `InspectBackupTest.onlyWhatARestoreWouldBringCounts` |
+| M22 (app): o código secreto vem desligado | `PrivacyFlowTest.secretCodeComesOnAndStaysOffOnceTurnedOff` |
+| M23 (app): um formato retirado, guardado de antes, passa a PGP normal em vez de poema | `PrivacyFlowTest.oldPlainPrefsMoveIntoTheVault`, `onlyThreeFormatsAreWritten`, `AppFlowTest.replyToAChatUsesThePoemAndTheCode` |
+| M24 (app): a conversa volta ao menu de escrita | `PrivacyFlowTest.onlyThreeFormatsAreWritten` |
+| M25 (app): o ensaio ao gravar só vê se o backup abre, e não se traz as chaves | `AppFlowTest.savingABackupRehearsesTheRestore` |
+| M26 (app): testar um backup importa-o | `AppFlowTest.testingABackupImportsNothing` |
+| M27 (app): uma frase escrita fraca não dá aviso | `AppFlowTest.weakTypedSecretCodeWarns` |
+
+### Limites da 1.7
+
+- **O aviso de frase fraca só apanha o óbvio.** Uma frase sem razão à vista não fica forte por isso,
+  e quem escolhe "Usar mesmo assim" fica com a frase que escreveu. Só a frase sorteada tem os 70
+  bits garantidos.
+- **O QR do código vai disfarçado com a chave da app, que é pública.** Quem o fotografar com a app,
+  ou conhecer o formato, lê a frase. Serve para passar a frase em pessoa, de um telemóvel para o
+  outro. O ecrã da frase está protegido contra capturas, e a app recusa ler o código de uma
+  fotografia, para não ficar uma imagem da frase na galeria.
+- **O ensaio confirma o ficheiro, não o sítio onde ficou.** Se o ficheiro se perder ou se estragar
+  depois, só um novo "Testar um backup…" o descobre.
 
 ## Palavras de duplo sentido nos formatos antigos
 

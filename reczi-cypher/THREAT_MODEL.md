@@ -99,7 +99,7 @@ depende só da chave do Keystore.
 | Com o telemóvel bloqueado, o cofre não abre (Android 15+) | A chave tem `setUnlockedDeviceRequired`; os cofres antigos mudam de chave na abertura, sem perder nada | `KeystoreStore.upgradeKey`; `UnlockedKeyTest` |
 | Bloqueado não é estragado | Uma leitura que falha por bloqueio nunca vira "ilegível", "lista vazia" ou backup incompleto | `StoreLockedException` em `core/Vault.kt`; `LockedStoreTest`; `UnlockedKeyTest.aLockedPhoneIsNeverABrokenVault` |
 | Backup completo cifrado | scrypt (N=2^15) e AES-256-GCM, com a palavra-passe do backup | `core/Backup.kt`; `PhasesTest.fullBackupMovesEverythingToANewPhone`; `ImportBackupTest` |
-| Um backup que não abre descobre-se antes de fazer falta | 1.7: ao gravar, a app relê o ficheiro e abre-o com a palavra-passe (se não abrir, apaga-o); "Testar um backup…" faz o mesmo a qualquer ficheiro, sem importar nada | `Vault.inspectBackup`; `InspectBackupTest`; `AppFlowTest.savingABackupRehearsesTheRestore`, `testingABackupImportsNothing` |
+| Um backup que não abre descobre-se antes de fazer falta | 1.7: ao gravar, a app relê o ficheiro e abre-o com a palavra-passe (se não abrir, ou não trouxer as chaves, apaga-o); "Testar um backup…" faz o mesmo a qualquer ficheiro, sem importar nada | `Vault.inspectBackup`; `InspectBackupTest`; `AppFlowTest.savingABackupRehearsesTheRestore`, `testingABackupImportsNothing` |
 
 ### 4.3 Quem pega no telemóvel (A4, A5)
 
@@ -220,7 +220,7 @@ Já identificados e ainda não feitos.
 - O Android, o Keystore e o chip de segurança cumprem o que prometem.
 - PGPainless e BouncyCastle estão corretos.
 - Confirmas a impressão digital de cada contacto fora da app (em pessoa ou por chamada).
-- As palavras-passe e as frases dos códigos são fortes.
+- As palavras-passe são fortes, e as frases dos códigos também (as sorteadas pela app são).
 - O APK instalado é o oficial (o certificado confere).
 
 ## 8. Como verificar sem acreditar nisto
@@ -228,7 +228,8 @@ Já identificados e ainda não feitos.
 1. Corre os testes: `./gradlew :core:test :app:testDebugUnitTest`. Têm de ficar verdes.
 2. Escolhe uma defesa, tira-a do código e corre outra vez. Se nada falhar, a defesa não estava a ser
    medida, e isso é um achado. Foi assim que se validaram `AttackTest`, `UnlockedKeyTest`,
-   `LockedStoreTest`, `AuditoriaCorrecoesTest` e `Ataques16Test` (as mutações estão em `AUDITORIA.md`).
+   `LockedStoreTest`, `AuditoriaCorrecoesTest`, `Ataques16Test` e, na 1.7, `CodeWordsTest`,
+   `InspectBackupTest` e os fluxos da app (as mutações estão em `AUDITORIA.md`).
 3. Corre `tools/auditar-apk.sh` sobre o APK que tens instalado.
 4. Compila de novo e compara o SHA-256 do APK (secção Compilação reprodutível do `README.md`).
 5. Usa o desfazedor (`reczi-desfazer.jar`) para confirmar que por baixo de um disfarce só está
