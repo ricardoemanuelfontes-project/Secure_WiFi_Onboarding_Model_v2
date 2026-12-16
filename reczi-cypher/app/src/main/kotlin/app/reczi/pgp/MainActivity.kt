@@ -406,7 +406,7 @@ class MainActivity : Activity(), Ui {
             BiometricPrompt.Builder(this)
                 .setTitle("Reczi cypher")
                 .setSubtitle("Desbloquear a app")
-                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
                 .build()
                 .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) {
@@ -530,7 +530,7 @@ class MainActivity : Activity(), Ui {
         if (prefs.getBoolean(PREF_WELCOMED, false)) return
         prefs.edit().putBoolean(PREF_WELCOMED, true).apply()
         if (s.myKeys.isNotEmpty()) return // já usavas a app: não precisas da apresentação
-        alert("Bem-vindo ao Reczi cypher", "$HOW_IT_WORKS\n\nEm ☰ > As minhas chaves tens os primeiros passos, por ordem. O bloqueio da app está em ☰ > Definições. Em cada ecrã há um botão \"? Ajuda\".\n\nJá tinhas chaves (nesta app ou noutro programa)? Importa a chave ou o backup em ☰ > As minhas chaves > Importar.")
+        alert("Bem-vindo ao Reczi cypher", "$HOW_IT_WORKS\n\nEm ☰ > As minhas chaves tens os primeiros passos, por ordem. O bloqueio da app está em ☰ > Definições.\n\nJá tinhas chaves (nesta app ou noutro programa)? Importa a chave ou o backup em ☰ > As minhas chaves > Importar.")
     }
 
     /** Chaves privadas de que há registo de backup (ficheiro, papel, ou importadas de um backup). */
@@ -1348,8 +1348,13 @@ class MainActivity : Activity(), Ui {
     }
 
     internal fun copy(text: String, sensitive: Boolean) {
+        if (text.length > MAX_SHOWN_TEXT) {
+            return alert("Copiar", "O texto é grande de mais para a área de transferência (${text.length} caracteres). Só se mostra e copia até $MAX_SHOWN_TEXT.")
+        }
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = ClipData.newPlainText("texto", text)
+        // Uma etiqueta nova em cada cópia: a limpeza dos 45 s só apaga se ainda for esta cópia.
+        val label = if (sensitive) ClipboardClearReceiver.newLabel(this) else "texto"
+        val clip = ClipData.newPlainText(label, text)
         if (sensitive) {
             // Pede ao teclado/sistema para não mostrar o conteúdo na pré-visualização (Android 13+).
             val key = if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE"
@@ -1429,8 +1434,9 @@ class MainActivity : Activity(), Ui {
      * [format]: o id do formato ([Format.id]). [codeFpr]: contacto cujo código secreto fecha a camada
      * de fora (só nos formatos disfarçados); [myFpr]: a tua chave que envia (o código é do par).
      */
-    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null): String =
-        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr) } ?: armored
+    /** [answering]: no poema, o desafio do poema a que se responde (resposta em desgarrada). */
+    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null, answering: String? = null): String =
+        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering) } ?: armored
 
     /**
      * Combinar (ou mudar) o código secreto com um contacto. Desde a 1.7 a app pode sortear a frase
@@ -1607,6 +1613,8 @@ class MainActivity : Activity(), Ui {
         const val VP_CONTACT_FORMAT = "fmt-"
         /** Código secreto com cada contacto: "0" desligado, "1" ligado; sem nada guardado vem ligado (1.7). */
         const val VP_CONTACT_CODE = "usecode-"
+        /** Conversa privada com cada contacto (1.8): "1" ligada; sem nada guardado vem desligada. */
+        const val VP_CONTACT_CHAT = "privchat-"
         const val VP_BACKED_UP = "backedup-"
         const val VP_FORMAT = "format"
         // Onde ficavam até à 1.4.2, em claro nas preferências do Android (só para as passar para o cofre).
@@ -1621,6 +1629,17 @@ class MainActivity : Activity(), Ui {
                 "fechar mensagens para ti. A PRIVADA é a única que as abre: fica no teu telemóvel, protegida pela tua palavra-passe.\n\n" +
                 "Para falares com alguém: trocam as chaves públicas, confirmam que são as certas (verificar) e, a partir daí, " +
                 "encriptas com a chave dele e ele com a tua. O texto encriptado pode ir por qualquer app de mensagens.\n\n" +
+                "DISFARCE: em vez do bloco \"BEGIN PGP MESSAGE\", que se reconhece logo, a mensagem pode sair como um código ao acaso " +
+                "(parece um token) ou como um poema em português, com título, estrofes, rima e métrica. Quem recebe não escolhe nada: " +
+                "a app reconhece. Ao responder a um poema, a resposta começa em desgarrada: aceita o desafio e rima com o último verso.\n\n" +
+                "CÓDIGO SECRETO: com cada contacto podem combinar uma frase (a app sorteia-a e passa-a por QR). Fecha os disfarces com uma " +
+                "segunda camada: sem a frase, nem com a app se vê que por baixo há uma mensagem.\n\n" +
+                "CONVERSA PRIVADA: com quem tens código, podes escrever sem PGP, com uma chave nova em cada mensagem (como o Signal). " +
+                "Quem um dia copiar um dos telemóveis não lê as mensagens que já passaram, e as mensagens ficam muito mais curtas. " +
+                "Cada uma abre uma só vez.\n\n" +
+                "NO MENU ☰ há ainda: Assinar (provar que foste tu, sem encriptar), Notas (só tuas, encriptadas), o backup completo " +
+                "e o bloqueio com PIN (e um PIN de pânico que apaga tudo). Os ficheiros encriptam-se em Escrever e abrem-se em Ler. " +
+                "Cada ecrã tem um botão \"? Ajuda\".\n\n" +
                 "A app não usa a Internet: és tu que copias ou partilhas o que ela produz."
         const val REQ_SAVE_ALL = 6
         const val KIND_BACKUP_ALL = "backupAll"
@@ -1671,9 +1690,13 @@ class MainActivity : Activity(), Ui {
         const val FORMAT_LYRICS = 7
         const val FORMAT_LYRICS2 = 8
         const val FORMAT_CHAT = 9
+        /** O poema da 1.8 ([app.reczi.pgp.core.Cancioneiro]); o 3 era o poema antigo, que continua a abrir. */
+        const val FORMAT_VERSE = 10
         const val PREF_COMPACT = "compact"
         /** Desde a 1.6 todos os disfarces saem no formato v4 (com a Moldura), que as versões antigas não leem. */
         private const val ONLY_16 = "Quem recebe precisa do Reczi cypher 1.6 ou mais recente."
+        /** O poema da 1.8 usa o selo v5, que as versões antigas não leem. */
+        private const val ONLY_18 = "Quem recebe precisa do Reczi cypher 1.8 ou mais recente."
         /**
          * Os formatos que se escrevem, pela ordem do menu. Desde a 1.7 são só estes três (IDEIAS.md,
          * "Disfarce: um formato só"). Os outros (crónica, conversa, viagem, futebol, rap e rap 2)
@@ -1685,17 +1708,21 @@ class MainActivity : Activity(), Ui {
                 "Mensagem PGP normal: abre em qualquer programa OpenPGP (GnuPG, etc.), mas vê-se logo que é PGP."),
             Format(FORMAT_CODE, "Disfarçado: código", Disguise.Style.Code, "",
                 "Parece um código ao acaso; não se vê que é PGP. É o mais curto, o melhor para mensagens compridas. $ONLY_16"),
-            Format(FORMAT_POEM, "Disfarçado: poema", Disguise.Style.Poem, "versos",
-                "Parece um poema em português, em quadras. Uma mensagem curta dá à volta de 95 versos (cerca de 40 com o modo compacto); " +
-                    "com chaves RSA, bastante mais. $ONLY_16"),
+            Format(FORMAT_VERSE, "Disfarçado: poema", Disguise.Style.Cancioneiro, "versos",
+                "Parece um poema em português, com título, estrofes, rima e métrica. Uma mensagem curta dá à volta de " +
+                    "120 versos (perto de 60 com o modo compacto); com chaves RSA, bastante mais. " +
+                    "Ao responder a um poema, a resposta começa em desgarrada: aceita o desafio e rima com o último verso. $ONLY_18"),
         )
 
-        /** Formatos que deixaram de se escrever na 1.7 (continuam a abrir). Quem os tinha escolhido passa a poema. */
-        private val RETIRED = setOf(FORMAT_WORDS, FORMAT_CHRONICLE, FORMAT_CHAT, FORMAT_TRIP, FORMAT_FOOTBALL, FORMAT_LYRICS, FORMAT_LYRICS2)
+        /**
+         * Formatos que deixaram de se escrever (continuam a abrir): os da 1.7 e, na 1.8, o poema antigo.
+         * Quem os tinha escolhido passa ao poema da 1.8.
+         */
+        private val RETIRED = setOf(FORMAT_WORDS, FORMAT_POEM, FORMAT_CHRONICLE, FORMAT_CHAT, FORMAT_TRIP, FORMAT_FOOTBALL, FORMAT_LYRICS, FORMAT_LYRICS2)
 
         /** O formato com este id; os que deixaram de se escrever passam a poema, e um id desconhecido a PGP normal. */
         fun formatById(id: Int): Format =
-            FORMATS.firstOrNull { it.id == (if (id in RETIRED) FORMAT_POEM else id) } ?: FORMATS[0]
+            FORMATS.firstOrNull { it.id == (if (id in RETIRED) FORMAT_VERSE else id) } ?: FORMATS[0]
 
         fun formatPosition(id: Int): Int = FORMATS.indexOf(formatById(id))
         const val EXPIRY_WARN_DAYS = 30L
@@ -1713,6 +1740,9 @@ class MainActivity : Activity(), Ui {
          * acontece. O próprio Android já corta perto disto (as partilhas passam pelo Binder, com 1 MB).
          */
         const val MAX_INPUT_TEXT = 1 shl 20
+
+        /** O máximo de caracteres que se põe num ecrã: uma mensagem pequena comprimida pode abrir em 4 MB de texto. */
+        const val MAX_SHOWN_TEXT = 200_000
         const val TEXT_TOO_BIG = "O texto é grande de mais: passa de um milhão de caracteres, o máximo que a app lê. Se for uma " +
             "mensagem muito comprida disfarçada em texto, pede-a no formato código ou em PGP normal."
     }

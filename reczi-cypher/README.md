@@ -316,8 +316,9 @@ abrir.
 
 **"Responder" sem assinatura (1.6).** Uma mensagem no modo compacto não leva assinatura, e por isso
 o "Responder" não sabia a quem responder. Se vier fechada com um código secreto, a resposta vai para
-o contacto cujo código a abriu: só vocês os dois têm esse código. Isto mostra que a mensagem veio de
-alguém que sabe a frase. Só a assinatura prova quem a escreveu.
+o contacto cujo código a abriu. Isto mostra que a mensagem veio de alguém que sabe a frase. Por isso,
+desde a 1.8, a app não deixa combinar a mesma frase com dois contactos: um deles podia fazer-se passar
+pelo outro. Só a assinatura prova quem a escreveu.
 
 **Sal das duas chaves (1.4.6).** Até à 1.4.5, o scrypt usava um sal fixo, igual para toda a gente:
 quem preparasse uma tabela de frases comuns podia usá-la contra as mensagens de todos ao mesmo

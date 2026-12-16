@@ -59,7 +59,9 @@ depende só da chave do Keystore.
 3. **Telemóvel ↔ mundo.** Sem permissão de Internet: só sai o que tu partilhas, copias ou guardas
    num ficheiro (`app/src/main/AndroidManifest.xml`).
 4. **Entradas de fora ↔ núcleo.** Texto colado ou partilhado, ficheiros, QR e backups são lidos
-   como não confiáveis. Os leitores são Kotlin puro (sem código nativo) e passaram por fuzzing.
+   como não confiáveis. Os leitores de texto, disfarces, QR e backups são Kotlin puro (sem código
+   nativo) e passaram por fuzzing. Um QR lido de uma imagem passa antes pelo descodificador de
+   imagens do Android (`BitmapFactory`, código nativo), dentro do processo da app.
 
 ## 4. O que se garante, e onde se confirma
 
@@ -77,10 +79,10 @@ depende só da chave do Keystore.
 | Com código secreto, nem quem tem a app vê PGP (A3) | Camada ChaCha20 por cima do AES do OpenPGP, com chave derivada da frase por scrypt (N=2^15) | `core/Disguise.kt`; `CypherTest.secretCodeLayerNeedsTheSameCodeOnBothSides` |
 | A cifra própria (Quinas) não pode piorar nada | 1.ª camada, por dentro do ChaCha20 e do HMAC, com chave independente; o HMAC recusa falsificações antes de ela lhes tocar; sem ela não aparece PGP | `core/Quinas.kt`; `QuinasTest.quinasIsTheFirstLayerAndTheOthersStay`, `outerTagRightButQuinasTamperedIsRefused`; vetores fixos tirados do protótipo em Python |
 | Uma tabela de frases não serve contra todos (A10) | Desde a 1.4.6, o sal são as impressões digitais das duas chaves; cada par tem o seu | `Disguise.deriveSecret`; `PairCodeTest` |
-| A frase do código não se adivinha, se for sorteada (A10) | 1.7: 7 palavras de 1024 com `SecureRandom` (70 bits); a frase escrita à mão tem um aviso quando parece fraca | `core/CodeWords.kt`; `CodeWordsTest.everyWordIsEquallyLikely`, `theDrawIsTheRandomNumberAndNothingElse`, `weakPhrasesAreFlagged` |
+| A frase do código não se adivinha, se for sorteada (A10) | 1.7: 7 palavras de 1024 com `SecureRandom` (70 bits); a frase escrita à mão tem um aviso quando parece fraca e, desde a 1.8, também quando repete palavras da lista | `core/CodeWords.kt`; `CodeWordsTest.everyWordIsEquallyLikely`, `theDrawIsTheRandomNumberAndNothingElse`, `weakPhrasesAreFlagged`; `RevisaoCegaTest.repeatedListWordsAreFlaggedAsWeak` |
 | O QR da frase só dá a frase | Disfarçado, com marca própria; ao ler, só aceita 4 a 16 palavras em minúsculas; o leitor de chaves recusa-o | `Qr.ofCode`, `Qr.readCode`; `CodeWordsTest.theQrCarriesThePhrase`, `otherQrsAreNotACode` |
 | Com código combinado, o disfarce vem fechado com ele | 1.7: a opção vem ligada para o único destinatário com código; desligada, fica desligada para esse contacto | `app/EncryptScreen.updateCode`; `PrivacyFlowTest.secretCodeComesOnAndStaysOffOnceTurnedOff` |
-| Qualquer alteração a um disfarce é recusada | Etiqueta HMAC de 4 bytes por fora e, com código, a da Quinas (8 bytes); a Moldura (1.6) repõe o PGP byte a byte e confirma-o ao embrulhar | `core/Disguise.kt`, `core/Moldura.kt`; `Ataques16Test.everyBitFlipIsRefused`, `truncatedOrExtendedIsRefused`, `randomForgeriesNeverOpen`, `editingTheConversationNeverOpensSomethingElse`; `MolduraTest` |
+| Com código secreto, qualquer alteração a um disfarce é recusada; sem código, a etiqueta de fora tem chave pública e só apanha erros de cópia (quem altera esbarra na integridade do OpenPGP) | Etiqueta HMAC de 4 bytes por fora e, com código, a da Quinas (8 bytes); a Moldura (1.6) repõe o PGP byte a byte e confirma-o ao embrulhar; o limite sem código está em `RevisaoCegaTest.noCodeDisguiseCanBeResealedLimit` | `core/Disguise.kt`, `core/Moldura.kt`; `Ataques16Test.everyBitFlipIsRefused`, `truncatedOrExtendedIsRefused`, `randomForgeriesNeverOpen`, `editingTheConversationNeverOpensSomethingElse`; `MolduraTest` |
 | A mesma mensagem nunca sai igual (A2, A3) | Nonce aleatório de 12 bytes; a Moldura tira os bytes fixos do PGP antes de cifrar | `Ataques16Test.sameMessageNeverLooksTheSame` (8000 disfarces: nonces únicos, nenhum byte com padrão) |
 | A conversa não deixa uma marca no fim (A2) | O tipo da última frase é sorteado por igual entre pergunta, convite, pedido e notícia | `Prose.write`; `Ataques16Test.endingsAreSpreadOverTheFourActs` |
 | O "Responder" de uma mensagem sem assinatura vai só para quem tem o código | Vai para o contacto cujo código abriu a mensagem; a chave da app (pública) nunca dá "Responder" | `DecryptResult.secretCodeFpr` em `core/Vault.kt`, `app/DecryptScreen.kt`; `Ataques16Test.replyTargetComesOnlyFromTheCodeThatOpenedIt` |
@@ -180,8 +182,10 @@ O que a app não garante, e onde isso está.
   (`Ataques16Test.textAddedAtTheEndChangesNothingButTheVisibleLastSentence`). Na 1.6, o "Responder"
   da conversa respondia à última frase que se via; desde a 1.7 já não olha para ela.
 - **"Fechada com o código" não é uma assinatura.** No modo compacto, o "Responder" vai para o contacto
-  cujo código abriu a mensagem. Isso mostra que veio de alguém que sabe a frase, ou seja, de um dos
-  dois. Só a assinatura prova quem escreveu.
+  cujo código abriu a mensagem. Isso mostra que veio de alguém que sabe a frase. Até à 1.7, a mesma
+  frase podia ser combinada com dois contactos, e um deles conseguia fechar mensagens que a app
+  dizia virem do outro; desde a 1.8 a app recusa a mesma frase com dois contactos
+  (`RevisaoCegaTest.theSamePhraseWithTwoContactsIsRefused`). Só a assinatura prova quem escreveu.
 - **Palavras de duplo sentido nos formatos antigos.** Ficaram algumas nos formatos publicados antes da
   1.6 ("carga", "cavalo", "pó", "entrega", "neve", "mousse de chocolate"). Cada formato está preso pelo
   SHA-256, e mudá-lo partia as mensagens antigas; a lista completa está em `AUDITORIA.md`. Desde a 1.7
@@ -191,7 +195,22 @@ O que a app não garante, e onde isso está.
   `CharArray` das palavras-passe apagam-se depois de usados, onde a biblioteca deixa.
 - **Área de transferência.** Com a app aberta, limpa aos 45 s. Com a app fechada, quem limpa é um
   alarme que o Android trata como inexato e pode atrasar com o telemóvel em repouso
-  (`setAndAllowWhileIdle` em `app/ClipboardClearReceiver.kt`).
+  (`setAndAllowWhileIdle` em `app/ClipboardClearReceiver.kt`). Desde a 1.8 só apaga a cópia da app:
+  se entretanto copiaste outra coisa, fica. No Android 10 ou mais recente, com a app em segundo
+  plano, o sistema não deixa a app ver o que lá está, e aí ela apaga na mesma
+  (`RevisaoCegaAppTest.clipboardClearOnlyRemovesWhatTheAppCopied`).
+- **Uma assinatura diz quem escreveu, não para quem.** Quem recebe uma mensagem tua assinada pode
+  encriptá-la de novo para outra pessoa, que a vê como "VERIFICADA - assinada por" ti. É assim no
+  OpenPGP. Se importar a quem escreveste, põe o nome no texto.
+- **Texto assinado colado.** A verificação vale só para o bloco assinado. Desde a 1.8 o ecrã mostra o
+  texto que a assinatura cobre, recusa cabeçalhos que não sejam "Hash:" e avisa quando há texto
+  depois da assinatura (`RevisaoCegaTest.cleartextInjectionsAreRefusedOrFlagged`). Um comentário dentro
+  da armadura da assinatura é aceite, mas não aparece como texto assinado.
+- **Restaurar o backup completo de outra pessoa** acrescenta as chaves privadas dela às tuas. Desde a
+  1.8 não mexe nos contactos que já tinhas: a verificação e o código secreto que vêm no backup só
+  entram para contactos novos (`RevisaoCegaTest.someoneElsesBackupDoesNotTouchMyExistingContacts`).
+- **Mensagens enormes.** Uma mensagem pequena comprimida pode abrir em 4 MB de texto; desde a 1.8 o
+  ecrã mostra e copia só os primeiros 200 000 caracteres.
 - **Desbloqueio forçado com o dedo** (A5): com a impressão digital ligada, o PIN de pânico nunca
   chega a ser pedido.
 - **Quem conhece a app** sabe que existe PIN de pânico. Garante-se que os dados não se recuperam, não

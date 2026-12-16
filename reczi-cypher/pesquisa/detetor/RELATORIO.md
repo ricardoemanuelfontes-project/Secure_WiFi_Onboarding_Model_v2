@@ -118,6 +118,53 @@ Limite honesto: o classificador treinado com exemplos do poema novo deve continu
 Texto feito por moldes deixa sempre marcas que um modelo com exemplos aprende. O objetivo é passar
 por filtros que só conhecem a língua, que é o que se encontra em escala.
 
+## O poema novo (1.8)
+
+O poema novo foi desenhado em Python (`pesquisa/poema`) e medido com esta régua antes de passar para
+a app. Desde a 1.8 a régua tem também um modelo de linguagem neural (`neural.py`, Qwen2.5-0.5B num
+processador comum): mede quantos bits por letra o modelo gasta com o texto e dispara quando o
+texto fica longe do normal, para cima (texto sem sentido) ou para baixo (texto previsível de mais).
+O modelo neural é lento, por isso esta comparação usa os trechos de poesia verdadeira que ele mediu
+(42 102 versos das mesmas 58 obras) e 150 poemas de cada lado; os outros números saem iguais aos de
+cima, com pequenas diferenças de amostra.
+
+| Adversário | 1 verso | 4 versos | 8 versos | 16 versos | 32 versos | Poema inteiro |
+|---|---|---|---|---|---|---|
+| Modelo neural, poema da 1.7 | 0% (0,56) | 2% (0,64) | 5% (0,64) | 10% (0,65) | 17% (0,69) | 3% (0,78) |
+| Modelo neural, poema novo | 0% (0,51) | 0% (0,58) | 0% (0,62) | 1% (0,64) | 2% (0,66) | 1% (0,74) |
+| Modelo de palavras, poema da 1.7 | 2% (0,61) | 4% (0,68) | 4% (0,73) | 10% (0,81) | 12% (0,86) | 19% (0,93) |
+| Modelo de palavras, poema novo | 2% (0,59) | 4% (0,65) | 7% (0,71) | 9% (0,75) | 14% (0,80) | 24% (0,89) |
+| **Todos juntos, poema da 1.7** | **0% (0,67)** | **6% (0,90)** | **24% (0,97)** | **71% (0,99)** | **100% (0,99)** | **99% (1,00)** |
+| **Todos juntos, poema novo** | **1% (0,53)** | **0% (0,59)** | **0% (0,64)** | **0% (0,68)** | **0% (0,74)** | **3% (0,88)** |
+| Classificador treinado, poema da 1.7 | 64% (0,99) | 100% | 100% | 100% | 100% | 100% |
+| Classificador treinado, poema novo | 8% (0,76) | 48% (0,95) | 86% (0,98) | 100% | 100% | 100% |
+
+O que mudou, medido sem detetor (poesia verdadeira | poema da 1.7 | poema novo):
+
+| | Poesia | 1.7 | Novo |
+|---|---|---|---|
+| Palavras pequenas | 48% | 40% | 43% |
+| "de" / "a" / "o" / "não" / "que", por 100 palavras | 2,6 / 3,9 / 3,1 / 1,1 / 3,5 | 0 / 0 / 16,7 / 0 / 1,1 | 1,5 / 5,8 / 5,5 / 0,9 / 2,5 |
+| Em 16 versos, versos com um molde repetido | 2,8% | 64% | 0,7% |
+| Versos com "!", "?", ";", ":", "…" ou "—" | 32% | 0% | 28% |
+| Maiúsculas a meio do verso, por 100 versos | 24 | 0 | 17 |
+| Em 8 versos, versos que rimam | 56% | 2,8% | 50% |
+| Em 8 versos, versos na métrica mais comum (±1) | 87% | 62% | 89% |
+| Modelo neural, bits por letra (16 versos) | 2,6 | 2,1 | 2,1 |
+| Versos de uma mensagem curta (mediana) | | 104 | 139 |
+
+- **Contra quem só conhece o português**, o poema novo passa: o "todos juntos" fica em 0% até 32
+  versos e em 3% no poema inteiro, que é o nível dos falsos alarmes. Era 71% com 16 versos.
+- **O modelo neural não o separa** (1% com 16 versos). O texto é gramatical, e o modelo até o acha
+  um pouco mais previsível do que a poesia do corpus, que é antiga e mais difícil para ele.
+- **Com exemplos do poema novo para treinar**, apanha-se com 16 versos, como se previa: o texto feito
+  por moldes deixa marcas que um classificador aprende (o "a" e o "o" ainda sobram, e o "de" e o "em"
+  faltam). Era a meta da régua: passar pelos filtros que só conhecem a língua.
+- **Custa versos:** as palavras de ligação e a rima não levam dados, por isso uma mensagem curta dá
+  139 versos em vez de 104. O selo v5 arredonda o tamanho (no máximo +12,5%) para não o revelar.
+
+Os números do poema escrito pela app (em Kotlin) ficam em `resultados-poema-1.8.json`.
+
 ## Como se mediu
 
 ### Poesia verdadeira
@@ -192,10 +239,10 @@ Os oito primeiros só sabem como é a poesia portuguesa (aprendem-no com um grup
 
 ## Limites
 
-- **Modelos de linguagem simples:** são n-gramas treinados com uns 44 000 versos. Um modelo neural
-  apanharia mais cedo, sobretudo no poema novo, que terá gramática certa sem sentido de conjunto.
-  Deve juntar-se à régua antes de medir o ponto 3. Um modelo pequeno, que corra num processador
-  comum, chega.
+- **Modelos de linguagem:** os n-gramas são treinados com uns 44 000 versos, e o neural é pequeno
+  (0,5 mil milhões de parâmetros) e treinado sobretudo com texto moderno. Um modelo grande, ou um
+  treinado com poesia, pode separar melhor; e a poesia do corpus é antiga, o que o confunde. Um
+  corpus de poesia de hoje daria uma medida mais justa.
 - **Pessoas a ler:** não foram medidas. O olho humano é o adversário para que o poema foi feito,
   mas sem leitores não há número honesto.
 - **A poesia verdadeira é canónica:** vai do século XVI ao XX, e a ortografia foi aproximada à atual
@@ -215,5 +262,14 @@ cd ../../core && gradle --offline test --tests app.reczi.pgp.core.AmostrasPoemaT
 cd ../pesquisa/detetor && python3 -I detetor.py dados/corpus.jsonl dados/poemas-app.txt --nome "Poema da 1.7" --json resultados-poema-1.7.json
 ```
 
-Demora cerca de um minuto. Só precisa do Python 3 e do numpy. Os números mudam um pouco de corrida
+Com o modelo neural (precisa do onnxruntime, do tokenizers e da pasta do modelo, ver `neural.py`):
+
+```sh
+venv/bin/python -I neural.py <modelo> corpus dados/corpus.jsonl dados/neural-corpus.jsonl
+venv/bin/python -I neural.py <modelo> poemas dados/poemas-app.txt dados/neural-app.jsonl --max 150
+python3 -I detetor.py dados/neural-corpus.corpus.jsonl dados/poemas-app.txt --neural dados/neural-corpus.jsonl --neural dados/neural-app.jsonl --nome "Poema"
+```
+
+O detetor sem o modelo neural demora cerca de um minuto e só precisa do Python 3 e do numpy; o modelo
+neural mede umas 370 fichas por segundo num processador comum (uns 10 minutos por 150 poemas). Os números mudam um pouco de corrida
 para corrida, porque os poemas da app são novos de cada vez, mas as conclusões não mudam.

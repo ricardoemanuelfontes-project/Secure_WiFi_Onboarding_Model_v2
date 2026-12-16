@@ -150,7 +150,8 @@ mais do que isto.
 - **Repetição:** uma mensagem reenviada mais tarde abre outra vez, igual. A app não guarda o que já
   abriu (de propósito: não deixa rasto).
 - **"Fechada com o código" não é uma assinatura.** No modo compacto, o "Responder" vai para o contacto
-  cujo código abriu a mensagem. Prova que veio de alguém que sabe a frase, ou seja, de um dos dois.
+  cujo código abriu a mensagem. Mostra que veio de alguém que sabe a frase. Até à 1.7, a mesma frase
+  podia servir para dois contactos e um deles podia passar pelo outro; desde a 1.8 a app recusa-o.
   Só a assinatura prova quem escreveu.
 
 ## 1.7: frase sorteada, QR do código e teste do backup

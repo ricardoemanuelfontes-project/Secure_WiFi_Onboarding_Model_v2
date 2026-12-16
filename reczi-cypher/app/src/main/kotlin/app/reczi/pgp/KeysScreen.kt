@@ -58,7 +58,8 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
             "• Tipo de chave: Curve25519 é o recomendado (chaves e mensagens pequenas, cabe num só QR). RSA 4096 serve se precisares " +
             "de RSA; é maior e mais lento, e o QR e o backup em papel passam a ser vários códigos, lidos um a um. " +
             "Chaves RSA criadas no computador importam-se aqui e funcionam da mesma maneira.\n" +
-            "• Os campos de palavra-passe têm uma caixa \"Mostrar\" para veres o que escreves.\n\n" +
+            "• Os campos de palavra-passe têm uma caixa \"Mostrar\" para veres o que escreves.\n" +
+            "• A conversa privada (em Escrever) não pede a palavra-passe da chave: abre com o código secreto combinado com o contacto.\n\n" +
             "A palavra-passe da chave não se recupera: se a esqueceres, a chave fica inútil."
 
     init {

@@ -14,3 +14,11 @@ abstract class Screen(val a: MainActivity, val title: String) : Ui {
     abstract fun refresh()
     open fun clearSensitive() {}
 }
+
+/** Aviso de um texto assinado colado com mais texto depois da assinatura. */
+internal const val UNSIGNED_AFTER = "⚠ O texto que colaste continua depois da assinatura. Essa parte NÃO está assinada e não conta: lê só o que aparece aqui."
+
+/** O texto para pôr no ecrã, cortado em [MainActivity.MAX_SHOWN_TEXT] caracteres (com aviso no fim). */
+internal fun shown(text: String): String =
+    if (text.length <= MainActivity.MAX_SHOWN_TEXT) text
+    else text.take(MainActivity.MAX_SHOWN_TEXT) + "\n\n[… mostra-se só o início: o texto tem ${text.length} caracteres]"

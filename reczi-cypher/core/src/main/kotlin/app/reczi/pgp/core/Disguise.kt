@@ -53,6 +53,18 @@ import javax.crypto.spec.SecretKeySpec
  * qual abre a mensagem.
  * A etiqueta (HMAC-SHA256 truncado) serve para reconhecer de forma fiável um texto disfarçado,
  * saber que chave e que cifra o abrem, e detetar erros de cópia; a integridade real vem do OpenPGP.
+ *
+ * SELO V5 (1.8), o do poema novo ([Cancioneiro]): nonce(12) || etiqueta(4) || corpo, em que o corpo é
+ * ChaCha20(tamanho em 2 bytes || mensagem || enchimento ao acaso) e tem um tamanho de [bucket] (128,
+ * 144, 160... 256, 288...: oito por cada duplicação, no máximo +12,5%). Por dentro vai o mesmo que na
+ * v4 ([Moldura] e, com código, a [Quinas]). A etiqueta vem antes do corpo porque o poema acaba com
+ * bytes a mais (o último verso completa a estrofe): quem abre decifra o tamanho, sabe onde o corpo
+ * acaba, confirma a etiqueta sobre esse corpo e ignora o resto. O tamanho arredondado também esconde o
+ * tamanho exato da mensagem. As chaves têm nomes próprios ("v5"), diferentes das da v4.
+ *
+ * SELO DA CONVERSA PRIVADA (1.8, [ConversaPrivada]): o mesmo que o v5, só com código secreto e com chaves
+ * próprias ("conversa v1"); por dentro vai a mensagem da conversa (já cifrada com a chave dessa
+ * mensagem, com a Quinas), sem [Moldura], e o corpo começa em 64 bytes (64, 72, 80... 128, 144...).
  */
 object Disguise {
     private const val NONCE = 16
@@ -96,6 +108,23 @@ object Disguise {
     /** As da 1.4 até à 1.4.6 (só ChaCha20), só para ler mensagens dessas versões. */
     private fun v2KeysOf(secret: ByteArray) =
         Keys(hmac(secret, "enc v2 chacha20".toByteArray()), hmac(secret, "mac v2".toByteArray()), chacha = true)
+
+    /** Chave fixa da app para o selo v5 do [Cancioneiro] (1.8). */
+    private val fixedV5 = Keys(derive("enc v5 chacha20"), derive("mac v5 cancioneiro"), chacha = true, frame = true)
+
+    /** As chaves do selo v5 a partir de um código secreto: Quinas por dentro e ChaCha20 por fora, como na v4. */
+    private fun v5KeysOf(secret: ByteArray) = Keys(
+        hmac(secret, "enc v5 chacha20".toByteArray()), hmac(secret, "mac v5 quinas cancioneiro".toByteArray()),
+        chacha = true, quinas = hmac(secret, "enc v5 quinas".toByteArray()), frame = true,
+    )
+
+    /**
+     * As chaves do selo da conversa privada ([ConversaPrivada], 1.8): só com código secreto, com nomes
+     * próprios. Sem Quinas por fora: ela já vai por dentro de cada mensagem da conversa.
+     */
+    private fun chatKeysOf(secret: ByteArray) = Keys(
+        hmac(secret, "enc conversa v1 chacha20".toByteArray()), hmac(secret, "mac conversa v1".toByteArray()), chacha = true, frame = true,
+    )
 
     /** As de antes da versão 1.4 (AES), só para ler mensagens antigas. */
     private fun oldKeysOf(secret: ByteArray) = Keys(hmac(secret, "enc".toByteArray()), hmac(secret, "mac".toByteArray()))
@@ -151,9 +180,10 @@ object Disguise {
 
     /**
      * Como o texto disfarçado é escrito. Words já não se oferece (parece uma lista ao acaso) mas
-     * continua a abrir. Não mudar a ordem: a app guarda a escolha pelo nome.
+     * continua a abrir. Não mudar a ordem: a app guarda a escolha pelo nome. Os novos vão no fim:
+     * [Style.Cancioneiro] é o poema da 1.8, com o selo v5.
      */
-    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat }
+    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat, Cancioneiro }
 
     private fun book(style: Style): Prose? = when (style) {
         Style.Chronicle -> Books.chronicle
@@ -175,12 +205,134 @@ object Disguise {
     fun hide(pgp: ByteArray, words: Boolean = false, secret: ByteArray? = null): String =
         hide(pgp, if (words) Style.Words else Style.Code, secret)
 
-    /** [answering]: na conversa, o tipo da mensagem a que se responde (ver [lastAct]). */
-    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null, answering: String? = null): String =
-        write(seal(pgp, secret?.let(::keysOf) ?: fixed, ByteArray(NONCE_V4).also { random.nextBytes(it) }), style, answering)
+    /**
+     * [answering]: na conversa, o tipo da mensagem a que se responde (ver [lastAct]); no poema da 1.8,
+     * o desafio do poema recebido (ver [Opened.answering]), para responder em desgarrada.
+     */
+    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null, answering: String? = null): String {
+        val nonce = ByteArray(NONCE_V4).also { random.nextBytes(it) }
+        if (style == Style.Cancioneiro) return Cancioneiro.write(seal5(pgp, secret?.let(::v5KeysOf) ?: fixedV5, nonce), desafioOf(answering))
+        return write(seal(pgp, secret?.let(::keysOf) ?: fixed, nonce), style, answering)
+    }
 
     /** Os bytes do disfarce com um nonce dado (os testes fixam assim o formato). */
     internal fun sealForTest(pgp: ByteArray, secret: ByteArray?, nonce: ByteArray): ByteArray = seal(pgp, secret?.let(::keysOf) ?: fixed, nonce)
+
+    /** Os bytes do selo v5 com um nonce dado e enchimento a zeros (os testes fixam assim o formato). */
+    internal fun seal5ForTest(pgp: ByteArray, secret: ByteArray?, nonce: ByteArray): ByteArray =
+        seal5(pgp, secret?.let(::v5KeysOf) ?: fixedV5, nonce, zeroPad = true)
+
+    /** Abre bytes do selo v5 (os testes atacam-no assim, sem passar pelo poema). */
+    internal fun open5ForTest(raw: ByteArray, secret: ByteArray?): ByteArray? = open5(raw, secret?.let(::v5KeysOf) ?: fixedV5)
+
+    /**
+     * Tamanhos do corpo no selo v5: 128, 144, 160... 256, 288, 320... (oito por oitava, no máximo
+     * +12,5%). Na conversa privada começam em 64 ([start]): 64, 72, 80... 128, 144...
+     */
+    internal fun bucket(n: Int, start: Int = 128): Int {
+        require(n in 0..MAX_V5 + 2)
+        var k = start
+        while (true) {
+            for (j in 0 until 8) {
+                val b = k + k * j / 8
+                if (n <= b) return b
+            }
+            k *= 2
+        }
+    }
+
+    /** O máximo que cabe no selo v5 (o tamanho vai em 2 bytes): um poema disto teria uns 20 000 versos. */
+    private const val MAX_V5 = 0xffff
+
+    private fun seal5(pgp: ByteArray, keys: Keys, nonce: ByteArray, zeroPad: Boolean = false): ByteArray {
+        val framed = Moldura.pack(pgp)
+        val inner = keys.quinas?.let { Quinas.seal(it, quinasNonce(nonce), framed) } ?: framed
+        if (inner.size > MAX_V5) throw PgpError("A mensagem é grande de mais para um poema. Escolhe o formato código.")
+        return sealSized(inner, keys, nonce, 128, zeroPad)
+    }
+
+    /** nonce || etiqueta || ChaCha20(tamanho em 2 bytes || [inner] || enchimento), com o corpo do tamanho de [bucket]. */
+    private fun sealSized(inner: ByteArray, keys: Keys, nonce: ByteArray, start: Int, zeroPad: Boolean): ByteArray {
+        require(nonce.size == NONCE_V4 && inner.size <= MAX_V5)
+        val plain = ByteArray(bucket(2 + inner.size, start))
+        plain[0] = (inner.size ushr 8).toByte()
+        plain[1] = inner.size.toByte()
+        inner.copyInto(plain, 2)
+        if (!zeroPad) {
+            val pad = ByteArray(plain.size - 2 - inner.size).also { random.nextBytes(it) }
+            pad.copyInto(plain, 2 + inner.size)
+        }
+        val body = cipher(keys, nonce, plain)
+        return nonce + tag(keys, nonce, body) + body
+    }
+
+    /** O inverso de [seal5]. */
+    private fun open5(raw: ByteArray, keys: Keys): ByteArray? {
+        val inner = openSized(raw, keys, 128) ?: return null
+        val opened = keys.quinas?.let { Quinas.open(it, quinasNonce(raw.copyOf(NONCE_V4)), inner) ?: return null } ?: inner
+        return Moldura.unpack(opened)
+    }
+
+    /**
+     * O inverso de [sealSized]. Os bytes podem ter lixo no fim (o poema acaba a estrofe com bits ao
+     * acaso): o tamanho decifrado diz onde o corpo acaba, e só esse corpo conta para a etiqueta.
+     */
+    private fun openSized(raw: ByteArray, keys: Keys, start: Int): ByteArray? {
+        val head = NONCE_V4 + TAG
+        if (raw.size < head + 2) return null
+        val nonce = raw.copyOfRange(0, NONCE_V4)
+        val first = cipher(keys, nonce, raw.copyOfRange(head, head + 2))
+        val len = ((first[0].toInt() and 0xff) shl 8) or (first[1].toInt() and 0xff)
+        val size = bucket(2 + len, start)
+        if (raw.size < head + size) return null
+        val body = raw.copyOfRange(head, head + size)
+        if (!MessageDigest.isEqual(raw.copyOfRange(NONCE_V4, head), tag(keys, nonce, body))) return null
+        return cipher(keys, nonce, body).copyOfRange(2, 2 + len)
+    }
+
+    /**
+     * Disfarça uma mensagem da conversa privada ([ConversaPrivada]) com o código secreto do par: o mesmo
+     * selo do v5 com as chaves da conversa e corpos desde 64 bytes, escrito em poema
+     * ([Style.Cancioneiro], com [answering] para a desgarrada) ou em código ([Style.Code]).
+     */
+    internal fun hideChat(msg: ByteArray, secret: ByteArray, style: Style, answering: String? = null): String {
+        val nonce = ByteArray(NONCE_V4).also { random.nextBytes(it) }
+        val raw = sealSized(msg, chatKeysOf(secret), nonce, CHAT_START, zeroPad = false)
+        return when (style) {
+            Style.Cancioneiro -> Cancioneiro.write(raw, desafioOf(answering))
+            Style.Code -> Base64.getUrlEncoder().withoutPadding().encodeToString(raw)
+            else -> throw PgpError("A conversa privada escreve-se em poema ou em código.")
+        }
+    }
+
+    /** Os bytes do selo da conversa com um nonce dado e enchimento a zeros (os testes fixam assim o formato). */
+    internal fun sealChatForTest(msg: ByteArray, secret: ByteArray, nonce: ByteArray): ByteArray =
+        sealSized(msg, chatKeysOf(secret), nonce, CHAT_START, zeroPad = true)
+
+    /** O que se tirou do selo de uma conversa: a mensagem, o índice do código que a abriu e o desafio (poema). */
+    internal class ChatOpened(val msg: ByteArray, val secret: Int, val answering: String?)
+
+    /** O inverso de [hideChat], com cada um dos códigos dados; null se nenhum abrir. */
+    internal fun unsealChat(text: String, secrets: List<ByteArray>): ChatOpened? {
+        if (secrets.isEmpty()) return null
+        val poema = runCatching { Cancioneiro.read(text) }.getOrNull()
+        for (raw in listOfNotNull(fromCode(text), poema)) {
+            for ((i, s) in secrets.withIndex()) openSized(raw, chatKeysOf(s), CHAT_START)?.let { msg ->
+                val d = if (raw === poema) runCatching { Cancioneiro.desafio(text) }.getOrNull() else null
+                return ChatOpened(msg, i, d?.let { it.tema + "/" + (it.classe ?: "") })
+            }
+        }
+        return null
+    }
+
+    private const val CHAT_START = 64
+
+    /** O desafio guardado em [Opened.answering] ("tema/classe de rima"), de volta. */
+    private fun desafioOf(answering: String?): Cancioneiro.Desafio? {
+        val p = answering?.split('/') ?: return null
+        if (p.size != 2 || p[0] !in Cancioneiro.TEMAS) return null
+        return Cancioneiro.Desafio(p[0], p[1].takeIf { it in Cancioneiro.RIMAS })
+    }
 
     private fun seal(pgp: ByteArray, keys: Keys, nonce: ByteArray): ByteArray {
         require(nonce.size == keys.nonce)
@@ -209,6 +361,7 @@ object Disguise {
         Style.Code -> null
         Style.Words -> text.split(Regex("\\s+")).count { it.isNotEmpty() }
         Style.Poem -> text.lines().count { it.isNotBlank() }
+        Style.Cancioneiro -> text.lines().count { it.isNotBlank() } - 1 // sem o título
         else -> book(style)!!.units(text)
     }
 
@@ -222,15 +375,33 @@ object Disguise {
      * Como [reveal], mas tenta também os códigos secretos indicados. Devolve os bytes PGP e o
      * índice do código que abriu o texto (-1 se foi a chave fixa da app).
      */
-    fun revealWith(text: String, secrets: List<ByteArray>): Pair<ByteArray, Int>? {
+    fun revealWith(text: String, secrets: List<ByteArray>): Pair<ByteArray, Int>? = unseal(text, secrets)?.let { it.pgp to it.secret }
+
+    /**
+     * O que se tirou de um disfarce: os bytes PGP, o índice do código secreto que o abriu (-1 se foi
+     * a chave fixa da app) e, se era um poema da 1.8, o desafio para responder em desgarrada
+     * ("tema/classe de rima", para passar a [hide] como answering).
+     */
+    class Opened(val pgp: ByteArray, val secret: Int, val answering: String?)
+
+    /** Como [revealWith], com o resto do que se sabe do disfarce (ver [Opened]). */
+    fun unseal(text: String, secrets: List<ByteArray>): Opened? {
         // Um formato com problemas (p. ex. só num telemóvel) nunca pode impedir de ler os outros.
+        val poema = runCatching { Cancioneiro.read(text) }.getOrNull()
+        if (poema != null && poema.size >= NONCE_V4 + TAG + 2) {
+            val keys5 = listOf(-1 to fixedV5) + secrets.withIndex().map { (i, k) -> i to v5KeysOf(k) }
+            for ((i, keys) in keys5) open5(poema, keys)?.let { pgp ->
+                val d = runCatching { Cancioneiro.desafio(text) }.getOrNull()
+                return Opened(pgp, i, d?.let { it.tema + "/" + (it.classe ?: "") })
+            }
+        }
         val books = runCatching { Books.all }.getOrDefault(emptyList())
         val candidates = (listOfNotNull(fromCode(text), fromWords(text), Poem.read(text)) +
             books.flatMap { b -> runCatching { b.read(text) }.getOrNull().orEmpty() }).filter { it.size > NONCE_V4 + TAG }
         if (candidates.isEmpty()) return null
         val all = listOf(-1 to fixed, -1 to fixedV1) +
             secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v3KeysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
-        for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return it to i }
+        for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return Opened(it, i, null) }
         return null
     }
 

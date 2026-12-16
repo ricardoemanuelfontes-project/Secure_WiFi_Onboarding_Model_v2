@@ -26,7 +26,11 @@ internal class ContactsScreen(a: MainActivity) : Screen(a, "Contactos") {
             "Código secreto (opcional): uma frase combinada entre os dois, que fecha as mensagens disfarçadas com uma segunda camada. " +
             "O melhor é a app sortear a frase: um sorteia e mostra o QR, o outro lê-o. Os algarismos de confirmação têm de ser iguais " +
             "nos dois telemóveis. Depois, ao escreveres só para esse contacto num formato disfarçado, o código vem ligado. " +
-            "Se mudarem a frase, as mensagens antigas com código deixam de abrir."
+            "Usa uma frase diferente para cada contacto (a app não deixa repetir). " +
+            "Se mudarem a frase, as mensagens antigas com código deixam de abrir.\n\n" +
+            "Conversa privada (1.8): com o código combinado, podes escrever a esse contacto sem PGP, com uma chave nova em cada " +
+            "mensagem (em Escrever, a opção \"Conversa privada\"). Mudar ou apagar o código, ou apagar o contacto, acaba a conversa: " +
+            "a mensagem seguinte começa uma nova."
 
     init {
         col.addView(heading("Adicionar destinatário"))

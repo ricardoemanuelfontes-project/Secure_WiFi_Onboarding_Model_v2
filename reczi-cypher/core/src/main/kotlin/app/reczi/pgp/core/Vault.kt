@@ -46,7 +46,24 @@ data class Contact(
  * Um texto disfarçado já convertido em PGP normal; [codeFpr] é o contacto cujo código secreto o abriu
  * e [oldCode] diz se foi um código da versão antiga (sal igual para todos).
  */
-data class Revealed(val armored: String, val codeFpr: String?, val oldCode: Boolean = false)
+data class Revealed(val armored: String, val codeFpr: String?, val oldCode: Boolean = false, val answering: String? = null)
+
+/**
+ * Uma mensagem da conversa privada ([Vault.chatReceive]): o texto, de quem veio, e como chegou.
+ * [started]: o contacto começou uma conversa nova (a primeira mensagem, ou recomeçou); [late]:
+ * chegou depois de mensagens mais recentes; [parallel]: era de uma conversa que o contacto começou ao
+ * mesmo tempo que tu e que não ficou (a resposta segue na que ficou); [answering]: no poema, o desafio
+ * para responder em desgarrada.
+ */
+data class ChatMessage(
+    val text: String,
+    val contactFpr: String,
+    val myFpr: String,
+    val started: Boolean,
+    val late: Boolean,
+    val parallel: Boolean,
+    val answering: String?,
+)
 
 /** Algarismos de confirmação de um código secreto acabado de combinar. */
 data class CodeCheck(
@@ -233,6 +250,7 @@ class Vault(private val store: Store) {
         remove(PUB + fingerprint)
         remove(CODE + fingerprint)
         remove(PAIR + fingerprint)
+        remove(CHAT + fingerprint)
         setVerified(fingerprint, false)
         forgetPrefs(fingerprint)
     }
@@ -263,9 +281,23 @@ class Vault(private val store: Store) {
         val old = Disguise.deriveSecret(code)
         val pairs = mine.associateWith { Disguise.deriveSecret(code, it, fingerprint) }
         synchronized(this) {
-            if (snapshot().contacts.none { it.info.fingerprint == fingerprint }) throw PgpError("Destinatário desconhecido.")
+            val now = snapshot()
+            if (now.contacts.none { it.info.fingerprint == fingerprint }) throw PgpError("Destinatário desconhecido.")
+            // A mesma frase com dois contactos: quem a sabe (um deles) consegue fechar mensagens com o
+            // código do outro e a app dizia que vinham do outro. Cada contacto tem a sua frase.
+            val other = now.contacts.firstOrNull { c ->
+                c.info.fingerprint != fingerprint && code(c.info.fingerprint)?.let { java.security.MessageDigest.isEqual(it, old) } == true
+            }
+            if (other != null) {
+                throw PgpError(
+                    "Esta frase já é o código secreto com ${other.info.userId}. Usa uma frase diferente para cada contacto: " +
+                        "quem sabe a frase consegue fazer-se passar por qualquer pessoa com quem a combinaste.",
+                )
+            }
             save(CODE + fingerprint, old)
             save(PAIR + fingerprint, encodePairs(pairs))
+            // Um código novo começa uma conversa privada nova (a antiga era do código anterior).
+            remove(CHAT + fingerprint)
         }
         return CodeCheck(pairs.mapValues { Disguise.checkDigits(it.value) }, Disguise.checkDigits(old))
     }
@@ -274,6 +306,7 @@ class Vault(private val store: Store) {
     fun clearCode(fingerprint: String) {
         remove(CODE + fingerprint)
         remove(PAIR + fingerprint)
+        remove(CHAT + fingerprint)
     }
 
     /** O código da versão antiga (sal igual para todos), combinado antes da 1.4.6 ou guardado para ler o que veio com ele. */
@@ -322,11 +355,78 @@ class Vault(private val store: Store) {
             val fpr = n.removePrefix(CODE)
             orNull { code(fpr) }?.let { Code(fpr, it, old = true) }
         }
-        val (bytes, i) = Disguise.revealWith(text, codes.map { it.secret }) ?: return null
-        val armored = runCatching { Pgp.ensureArmored(bytes) }.getOrNull() ?: return null
-        val c = codes.getOrNull(i)
-        return Revealed(armored, c?.contact, oldCode = c?.old == true)
+        val opened = Disguise.unseal(text, codes.map { it.secret }) ?: return null
+        val armored = runCatching { Pgp.ensureArmored(opened.pgp) }.getOrNull() ?: return null
+        val c = codes.getOrNull(opened.secret)
+        return Revealed(armored, c?.contact, oldCode = c?.old == true, answering = opened.answering)
     }
+
+    // ------------------------------------------------------------------ conversa privada (1.8)
+
+    /**
+     * Se há conversa privada possível com [contact] usando a tua chave [myFpr]: precisa de um
+     * código secreto combinado com ele desde a 1.4.6 (com as impressões digitais das duas chaves).
+     */
+    @Synchronized
+    fun canChat(contact: String, myFpr: String?): Boolean = orNull { chatSecret(contact, myFpr) } != null
+
+    private fun chatSecret(contact: String, myFpr: String?): ByteArray {
+        val pairs = pairs(contact) ?: throw PgpError(
+            "A conversa privada precisa de um código secreto combinado com este contacto (na versão 1.4.6 ou mais recente).",
+        )
+        return pairs[myFpr ?: pairs.keys.singleOrNull()] ?: throw PgpError(
+            "O código secreto com este contacto foi combinado com outra chave tua. Escolhe-a em \"De:\", ou combinem o código de novo.",
+        )
+    }
+
+    /**
+     * Escreve [text] na conversa privada com [contact] ([ConversaPrivada]): sem PGP, com uma chave nova
+     * em cada mensagem, fechada com o código secreto do par e escrita em poema ou código ([style]).
+     * Se ainda não há conversa (ou o código mudou), começa uma. O estado novo fica guardado ANTES de
+     * a mensagem sair daqui: uma chave de mensagem nunca serve duas vezes.
+     */
+    @Synchronized
+    fun chatSend(contact: String, myFpr: String?, text: String, style: Disguise.Style, answering: String? = null): String {
+        val secret = chatSecret(contact, myFpr)
+        val estado = load(CHAT + contact)?.let(ConversaPrivada.Estado::decode)?.takeIf { ConversaPrivada.belongs(it, secret) }
+            ?: ConversaPrivada.start(secret, contact)
+        val msg = ConversaPrivada.encrypt(estado, text)
+        val out = Disguise.hideChat(msg, secret, style, answering)
+        save(CHAT + contact, estado.encode())
+        return out
+    }
+
+    /**
+     * Abre uma mensagem da conversa privada. Devolve null se [text] não for uma mensagem de conversa
+     * de nenhum contacto com código. Se for (abre com o código de um contacto) mas não abrir na
+     * conversa — já aberta, de uma conversa que já acabou, ou alterada —, dá [PgpError]: cada mensagem
+     * abre uma só vez, porque a chave dela é apagada ao abrir.
+     */
+    @Synchronized
+    fun chatReceive(text: String): ChatMessage? {
+        class Par(val contact: String, val mine: String, val secret: ByteArray)
+        val pares = store.names().filter { it.startsWith(PAIR) }.flatMap { n ->
+            val fpr = n.removePrefix(PAIR)
+            orNull { pairs(fpr) }.orEmpty().map { (mine, secret) -> Par(fpr, mine, secret) }
+        }
+        val opened = Disguise.unsealChat(text, pares.map { it.secret }) ?: return null
+        val par = pares[opened.secret]
+        val estado = orNull { load(CHAT + par.contact) }?.let(ConversaPrivada.Estado::decode)
+        val aberta = ConversaPrivada.decrypt(estado, par.secret, par.mine, opened.msg) ?: throw PgpError(
+            "Esta mensagem da conversa privada já foi aberta, ou é de uma conversa que já acabou. " +
+                "Cada mensagem abre uma só vez: a chave dela foi apagada quando a abriste.",
+        )
+        save(CHAT + par.contact, aberta.estado.encode())
+        return ChatMessage(aberta.texto, par.contact, par.mine, aberta.nova, aberta.atrasada, aberta.paralela, opened.answering)
+    }
+
+    /** Apaga a conversa privada com [contact] (as chaves atuais): a próxima mensagem começa uma nova. */
+    @Synchronized
+    fun endChat(contact: String) = remove(CHAT + contact)
+
+    /** Se há uma conversa privada guardada com [contact]. */
+    @Synchronized
+    fun hasChat(contact: String): Boolean = CHAT + contact in store.names()
 
     /** Texto recebido → PGP normal, com uma explicação útil quando não se reconhece. */
     private fun normalize(text: String): Revealed {
@@ -491,7 +591,8 @@ class Vault(private val store: Store) {
     /**
      * Junta ao cofre o que vem num backup completo. Nada do que já cá está é apagado nem
      * substituído: chaves, notas e códigos que já existam ficam como estão; os contactos são
-     * atualizados como numa importação normal. Cada entrada é validada antes de entrar.
+     * atualizados como numa importação normal, e a verificação e o código secreto só vêm para os
+     * contactos que o backup acrescenta. Cada entrada é validada antes de entrar.
      */
     fun importBackup(data: ByteArray, passphrase: CharArray): RestoreResult {
         val entries = Backup.open(data, passphrase) // lento (scrypt): fora do bloqueio do cofre
@@ -504,11 +605,14 @@ class Vault(private val store: Store) {
                 if (load(name) != null) continue
                 if (succeeds { addMyKey(ring) }) keys++
             }
+            val before = snapshot().contacts.map { it.info.fingerprint }.toSet()
             val certs = entries.filterKeys { it.startsWith(PUB) }.mapNotNull { (name, bytes) -> backupContact(name, bytes) }
             val imported = if (certs.isEmpty()) ImportResult(emptyList(), 0, emptyList())
             else orNull { importContacts(certs) } ?: ImportResult(emptyList(), 0, emptyList())
-            val known = snapshot().contacts.map { it.info.fingerprint }.toSet()
-            // O backup está autenticado pela palavra-passe: as verificações que lá vêm são as tuas.
+            // Verificações e códigos só para os contactos que o backup trouxe. Os que já cá estavam
+            // ficam como estão: um backup de outra pessoa (ficheiro e palavra-passe dados por ela)
+            // não pode marcar como verificado um contacto que tu não verificaste.
+            val known = snapshot().contacts.map { it.info.fingerprint }.toSet() - before
             entries[VERIFIED]?.toString(Charsets.UTF_8)?.lines()?.filter { it in known }?.forEach { setVerified(it, true) }
             val withCode = HashSet<String>()
             for ((name, bytes) in entries) {
@@ -532,7 +636,7 @@ class Vault(private val store: Store) {
     fun verify(message: String): DecryptResult {
         val snap = snapshot()
         val d = Pgp.verify(message, trustOrder(snap))
-        return result(d.text, d.signature, snap, null)
+        return result(d.text, d.signature, snap, null).copy(unsignedAfter = d.unsignedAfter)
     }
 
     /** Encripta um ficheiro para os mesmos destinatários que [encrypt] aceitaria. */
@@ -718,7 +822,7 @@ class Vault(private val store: Store) {
         if (myKeys.isEmpty()) throw PgpError("Ainda não tens nenhuma chave privada.")
         if (!isForMe(message)) throw PgpError("Esta mensagem não foi encriptada para nenhuma das tuas chaves.")
         val d = Pgp.decrypt(message, myKeys, passphrase, trustOrder(snap))
-        return result(d.text, d.signature, snap, revealed.codeFpr).copy(oldSecretCode = revealed.oldCode)
+        return result(d.text, d.signature, snap, revealed.codeFpr).copy(oldSecretCode = revealed.oldCode, answering = revealed.answering)
     }
 
     private fun load(name: String): ByteArray? {
@@ -761,6 +865,8 @@ class Vault(private val store: Store) {
         private val PAIR_MAGIC = "RCP2".toByteArray(Charsets.US_ASCII)
         private val FPR = Regex("[0-9A-F]{40,64}")
         private const val NOTE = "note-"
+        /** O estado da conversa privada com cada contacto ([ConversaPrivada]); nunca vai nos backups. */
+        private const val CHAT = "chat-"
         private const val PIN = "pin"
         private const val PANIC = "panic"
         private const val PREFS = "prefs"
@@ -857,4 +963,8 @@ data class DecryptResult(
     val oldSecretCode: Boolean = false,
     /** A impressão digital desse contacto (para responder a uma mensagem sem assinatura). */
     val secretCodeFpr: String? = null,
+    /** Texto assinado: havia mais texto depois da assinatura, que não está assinado (ver [Decrypted.unsignedAfter]). */
+    val unsignedAfter: Boolean = false,
+    /** Veio num poema da 1.8: o desafio para a resposta lhe responder em desgarrada (ver [Disguise.Opened.answering]). */
+    val answering: String? = null,
 )

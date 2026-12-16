@@ -596,6 +596,8 @@ o1 N1 que VT1.p é o2 N2 que VT2.p
 
 FIM_DE_FRASE = [("", 33), (",", 36), (".", 8), (";", 7), (":", 3), ("…", 4), ("—", 1)]
 FIM_DE_ESTROFE = [(".", 52), ("!", 14), ("…", 14), ("", 12), ("?", 2), (";", 3), (":", 3)]
+# O último verso do poema acaba sempre a fechar (nunca em vírgula, dois pontos ou sem nada).
+FIM_DO_POEMA = [(".", 70), ("!", 14), ("…", 14), ("?", 2)]
 
 
 class Ficha:
@@ -1079,13 +1081,24 @@ class Escritor:
         recentes.append(nome)
         if g:
             rimas.setdefault(g, (term, set()))[1].add(ult)
+        if ultimo and bits.acabou:
+            ultimo = 2  # a última estrofe: este é o último verso do poema
         pal = self._fim(pal, ultimo)
         # Personificação: às vezes um substantivo com maiúscula (o leitor não liga a maiúsculas).
         pal = [w[:1].upper() + w[1:] if w in nomes and rng.random() < 0.09 else w for w in pal]
         return self.junta(pal)
 
     def _fim(self, pal, ultimo):
+        """A pontuação do fim do verso. ultimo: 0 no meio da estrofe, 1 no fim, 2 no fim do poema."""
         rng = self.rng
+        if ultimo == 2:
+            if pal and pal[-1] in ("?", "!", "…"):
+                return pal
+            if pal and pal[-1] in (":", ";", ","):
+                pal = pal[:-1]
+            tab = FIM_DO_POEMA
+            p = rng.choices([x for x, _ in tab], weights=[w for _, w in tab])[0]
+            return pal + [p]
         if pal and pal[-1] in ("?", "!", "…", ":"):
             return pal
         tab = FIM_DE_ESTROFE if ultimo else FIM_DE_FRASE

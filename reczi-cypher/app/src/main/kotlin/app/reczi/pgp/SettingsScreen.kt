@@ -24,7 +24,8 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
             "• PIN de pânico: escrito no ecrã de bloqueio, APAGA TUDO e abre a app vazia. Não há volta.\n\n" +
             "O bloqueio não substitui a palavra-passe da chave, que continua a ser pedida para assinar e desencriptar.\n\n" +
             "Backup completo: guarda tudo num ficheiro com palavra-passe própria (chaves, contactos, verificações, códigos secretos e notas; " +
-            "os PINs não). No telemóvel novo, instala a app e usa Restaurar. O \"Backup…\" de cada chave, em As minhas chaves, guarda só essa chave.\n\n" +
+            "os PINs não). No telemóvel novo, instala a app e usa Restaurar. O \"Backup…\" de cada chave, em As minhas chaves, guarda só essa chave. " +
+            "A conversa privada não vai no backup (é isso que protege as mensagens antigas): depois de restaurar, a mensagem seguinte começa uma conversa nova.\n\n" +
             "Testar um backup: abre o ficheiro com a palavra-passe e diz o que tem, sem importar nada. Ao guardar um backup completo, " +
             "a app já faz este ensaio sozinha."
 

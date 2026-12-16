@@ -16,7 +16,8 @@ Formato (o mesmo que vai para a app): uma entrada por palavra, separadas por esp
 - Temas: "tema: palavra/g ...; título | título | ...".
 
 Regras de limpeza (IDEIAS.md, "Regras que continuam"): sem números, sem palavras de duplo
-sentido (drogas, armas, compras e vendas, polícia e prisão), sem horas nem dias nem encontros.
+sentido (drogas, armas, compras e vendas, polícia e prisão), sem horas nem dias nem encontros, e sem palavras com
+outro sentido nessas áreas (ferro, arco, cogumelo, tiro, lança, notas, marcar, esquina).
 """
 
 SUBST_M = """
@@ -27,7 +28,7 @@ cheiro cipreste claustro colo começo cometa corpo corredor cravo crepúsculo cu
 corvo cordeiro cortejo coro
 degrau delírio deserto dedo domínio dono sono
 eco eclipse encanto engano enigma espaço espanto espelho estio espírito eucalipto
-feitiço ferro fim/fins fio fogo fôlego fruto futuro farrapo filho fantasma fundo
+feitiço fim/fins fio fogo fôlego fruto futuro farrapo filho fantasma fundo
 gesto girassol/girassóis grilo galho gemido
 hálito horizonte horror/horrores
 instante idioma
@@ -144,14 +145,14 @@ ado: passado/m fado/m prado/m pecado/m cuidado/m arado/m legado/m cajado/m bocad
 inho: caminho/m carinho/m ninho/m moinho/m espinho/m linho/m pinho/m vizinho/m rosmaninho/m
 ino: destino/m menino/m hino/m sino/m peregrino/m violino/m
 ela: donzela/f capela/f tigela/f aguarela/f procela/f cancela/f viela/f tela/f panela/f costela/f
-elo: castelo/m novelo/m anelo/m apelo/m desvelo/m cogumelo/m selo/m
+elo: castelo/m novelo/m anelo/m apelo/m desvelo/m selo/m
 im: alecrim/m cetim/m clarim/m festim/m
 """
 
 TEMAS = """
 mar: mar/m onda/f maré/f areia/f praia/f barco/m espuma/f; O mar | Maré | Na praia | Areia | Barcos | Marés
 noite: noite/f lua/f sombra/f luar/m estrela/f; Noite | A lua | Luar | Sombras | Estrelas | De noite
-cidade: rua/f praça/f esquina/f bairro/m elétrico/m calçada/f; A rua | Praça | O bairro | Esquina | Na cidade | Ruas
+cidade: rua/f praça/f chaminé/f bairro/m elétrico/m calçada/f; A rua | Praça | O bairro | Chaminés | Na cidade | Ruas
 campo: campo/m seara/f vinha/f monte/m rio/m ribeiro/m; O campo | Searas | O rio | No monte | Vinhas | Ribeiro
 chuva: chuva/f inverno/m nuvem/f vento/m nevoeiro/m; Chuva | Nuvens | O vento | Nevoeiro | Chuva miúda | Vento
 amor: amor/m beijo/m coração/m carta/f; Amor | Carta | Coração | Beijo | Cantiga de amor | Cartas
@@ -163,7 +164,7 @@ tempo: tempo/m memória/f retrato/m fotografia/f infância/f outono/m; O tempo |
 # Mais palavras (1.8), escolhidas à mão dos candidatos do corpus com as mesmas regras de limpeza.
 SUBST_M += """
 lado modo pastor raio cavaleiro infinito esforço moço resto leite lar muro comboio oceano
-exemplo cabo tom perdão centro arco mestre termo costume papel palácio solo conselho assento
+exemplo cabo tom perdão centro mestre termo costume papel palácio solo conselho assento
 engenho leme perfil cérebro louro pano touro império poço princípio veneno nariz terreno
 ritmo símbolo globo mato motivo talento chá bico recado teatro tio propósito reflexo estilo
 licor copo mosteiro impulso galo lavrador metal pescoço botão baile instrumento excesso osso
@@ -218,14 +219,14 @@ mentir:p1s=minto,s1s=minta
 """
 
 VERBOS_T += """
-olhar achar mandar vencer tirar adorar fechar levantar lançar criar comer calar estender
+olhar achar mandar vencer adorar fechar levantar criar comer calar estender
 mover julgar entender receber abandonar temer negar acompanhar ignorar ensinar compreender
 dobrar imaginar tratar animar formar espalhar tentar envolver defender ajudar aceitar
 inspirar causar apanhar obedecer transformar aprender ofender admirar virar pegar misturar
 pisar afastar apresentar devorar aproximar ocupar oferecer recolher confessar gravar assustar
 aproveitar explicar enviar acertar estudar dividir arrumar aguardar terminar morder afirmar
 perceber ordenar permitir curar visitar comparar confundir convidar percorrer mexer aumentar
-anunciar notar suportar declarar encarar alterar dirigir marcar exigir desviar estragar
+anunciar suportar declarar encarar alterar dirigir exigir desviar estragar
 agarrar respeitar evitar descrever esfregar recusar acalmar discutir puxar escalar resolver
 torcer considerar atender preparar experimentar decidir dedicar implorar alimentar
 aconselhar observar convencer cultivar segurar partilhar admitir derrubar lamber atrasar

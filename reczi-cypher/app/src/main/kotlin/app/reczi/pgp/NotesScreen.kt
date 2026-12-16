@@ -21,8 +21,9 @@ internal class NotesScreen(a: MainActivity) : Screen(a, "Notas") {
         "Um bloco de notas só teu. O texto de cada nota fica encriptado para a tua chave.\n\n" +
             "• Guardar não pede nada; abrir pede a palavra-passe da tua chave.\n" +
             "• O título fica visível na lista sem palavra-passe: não ponhas lá segredos.\n" +
-            "• As notas vivem só neste telemóvel e não entram no backup da chave. Para guardares uma fora daqui, " +
-            "encripta o texto para ti em Mensagens > Escrever e guarda o resultado onde quiseres."
+            "• As notas vivem neste telemóvel. Só saem daqui no backup completo (☰ > Definições, bloqueio e backup), cifrado com a palavra-passe " +
+            "que escolheres; o backup só da chave não as leva.\n" +
+            "• Uma mensagem da conversa privada só abre uma vez: se a quiseres guardar, copia o texto para uma nota."
 
     init {
         col.addView(heading("Notas"))

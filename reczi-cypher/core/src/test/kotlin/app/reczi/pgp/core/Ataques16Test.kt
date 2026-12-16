@@ -106,9 +106,9 @@ class Ataques16Test {
 
     /**
      * Ataque ao "Responder" sem assinatura (modo compacto): a resposta vai para o contacto cujo
-     * código secreto abriu a mensagem. Cada mensagem é atribuída a quem a fechou, mesmo com a mesma
-     * frase nos dois contactos, e a chave da app (que toda a gente tem) nunca passa por código de
-     * ninguém, por isso quem a usa não ganha um "Responder".
+     * código secreto abriu a mensagem. Cada mensagem é atribuída ao código que a fechou (cada
+     * contacto tem a sua frase: a mesma com dois é recusada), e a chave da app (que toda a gente
+     * tem) nunca passa por código de ninguém, por isso quem a usa não ganha um "Responder".
      */
     @Test
     fun replyTargetComesOnlyFromTheCodeThatOpenedIt() {
@@ -121,7 +121,7 @@ class Ataques16Test {
         val anyone = s.ana.vault.decrypt(s.compactFixedChat, s.pass)
         assertNull(anyone.secretCodeFpr)
         assertNull(anyone.secretCodeWith)
-        // A Carla tem um código com a Ana, com a mesma frase, mas não abre o que o Rui lhe mandou.
+        // A Carla tem um código com a Ana, mas não abre o que o Rui lhe mandou.
         assertNull(Disguise.revealWith(s.codeChat, listOf(s.secretAC)))
         assertNull(s.carla.vault.reveal(s.codeChat))
     }
@@ -398,13 +398,15 @@ private object Scene {
         return Side(Vault(MemoryStore()).apply { addMyKey(key) }, Pgp.fingerprint(key), key)
     }
 
-    private fun knowEachOther(a: Side, b: Side) {
+    private const val PHRASE_CARLA = "a sardinha fugiu ao gato"
+
+    private fun knowEachOther(a: Side, b: Side, phrase: String) {
         a.vault.importContacts(listOf(Pgp.certificateOf(b.key)))
         a.vault.setVerified(b.fpr, true)
         b.vault.importContacts(listOf(Pgp.certificateOf(a.key)))
         b.vault.setVerified(a.fpr, true)
-        a.vault.setCode(b.fpr, PHRASE.toCharArray())
-        b.vault.setCode(a.fpr, PHRASE.toCharArray())
+        a.vault.setCode(b.fpr, phrase.toCharArray())
+        b.vault.setCode(a.fpr, phrase.toCharArray())
     }
 
     val ana = side("Ana")
@@ -412,12 +414,13 @@ private object Scene {
     val carla = side("Carla")
 
     init {
-        knowEachOther(ana, rui)
-        knowEachOther(ana, carla)
+        // Uma frase por contacto: a app recusa a mesma frase com dois (ver RevisaoCegaTest).
+        knowEachOther(ana, rui, PHRASE)
+        knowEachOther(ana, carla, PHRASE_CARLA)
     }
 
     val secretAR = Disguise.deriveSecret(PHRASE.toCharArray(), ana.fpr, rui.fpr)
-    val secretAC = Disguise.deriveSecret(PHRASE.toCharArray(), ana.fpr, carla.fpr)
+    val secretAC = Disguise.deriveSecret(PHRASE_CARLA.toCharArray(), ana.fpr, carla.fpr)
     val secrets = listOf(secretAR, secretAC)
 
     /** Rui -> Ana, normal (assinada, também para ele). */

@@ -31,6 +31,7 @@ tasks.test {
     // Amostras do poema para o detetor (AmostrasPoemaTest): só com -Pamostras=<pasta>.
     providers.gradleProperty("amostras").orNull?.let { systemProperty("amostras", it) }
     providers.gradleProperty("amostras.n").orNull?.let { systemProperty("amostras.n", it) }
+    providers.gradleProperty("amostras.estilo").orNull?.let { systemProperty("amostras.estilo", it) }
 }
 
 dependencies {

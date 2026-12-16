@@ -15,6 +15,7 @@ import app.reczi.pgp.MainActivity.Companion.KIND_FILE_ENC
 import app.reczi.pgp.MainActivity.Companion.MAX_INPUT_TEXT
 import app.reczi.pgp.MainActivity.Companion.PREF_COMPACT
 import app.reczi.pgp.MainActivity.Companion.TAB_KEYS
+import app.reczi.pgp.MainActivity.Companion.VP_CONTACT_CHAT
 import app.reczi.pgp.MainActivity.Companion.VP_CONTACT_CODE
 import app.reczi.pgp.MainActivity.Companion.VP_CONTACT_FORMAT
 import app.reczi.pgp.MainActivity.Companion.VP_FORMAT
@@ -26,6 +27,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     private val boxes = mutableListOf<Pair<CheckBox, String>>()
     /** Destinatários a deixar escolhidos na próxima vez que o ecrã for mostrado (botão "Responder"). */
     private var preselect: Set<String>? = null
+    /** Ao responder a um poema da 1.8: a quem se responde e o desafio do poema dele (resposta em desgarrada). */
+    private var answering: Pair<String, String>? = null
     private val myKeySpinner = Spinner(a)
     private var myFprs = listOf<String>()
     private val ownWarning = label("").apply { visibility = View.GONE }
@@ -44,6 +47,19 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     private var codeShownFor: String? = null
     /** O que se escolheu para o código com cada contacto, enquanto a escrita no cofre (em segundo plano) não acaba. */
     private val codeChoices = HashMap<String, Boolean>()
+    /**
+     * Conversa privada (1.8, ver core ConversaPrivada): sem PGP, com o código secreto do par e uma
+     * chave nova em cada mensagem. Só com um contacto com quem há código combinado desde a 1.4.6.
+     */
+    private val chat = CheckBox(a)
+    private val chatHint = label(
+        "Sem PGP nem assinatura: a mensagem fecha com o vosso código secreto e com uma chave que muda em cada mensagem, " +
+            "por isso quem um dia copiar um dos telemóveis não lê as que já passaram. Cada mensagem abre uma só vez. " +
+            "Em poema fica bem mais curta; com \"PGP normal\" sai em código. Quem recebe precisa do Reczi cypher 1.8 ou mais recente.",
+    ).apply { visibility = View.GONE }
+    private var chatFpr: String? = null
+    private var chatShownFor: String? = null
+    private val chatChoices = HashMap<String, Boolean>()
     /** O formato e o código escolhidos da última vez vêm do cofre, que só se lê depois de aberto. */
     private var choicesRestored = false
     private val output = textArea("", 5, mono = true).apply { keyListener = null; setTextIsSelectable(true) }
@@ -60,13 +76,18 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "• Para: só aparecem contactos verificados. \"Eu\" serve para guardares algo só para ti.\n" +
             "• Assinar: prova que foste tu a escrever; pede a tua palavra-passe.\n" +
             "• Formato: \"PGP normal\" abre em qualquer programa mas vê-se que é PGP; os \"Disfarçados\" não parecem PGP e só abrem no Reczi cypher. " +
-            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token) ou poema. " +
-            "Depois de encriptar vês quantos versos ficou. Quem recebe não escolhe nada: a app reconhece o formato, também os " +
-            "das versões anteriores (crónica, conversa, viagem, futebol, rap), que continuam a abrir.\n" +
+            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token) ou poema (1.8: título, " +
+            "estrofes, rima e métrica, e o tamanho exato da mensagem fica escondido). Depois de encriptar vês quantos versos ficou. " +
+            "Ao responder a um poema, a resposta em poema começa em desgarrada: aceita o desafio e rima com o último verso dele. " +
+            "Quem recebe não escolhe nada: a app reconhece o formato, também os das versões anteriores (o poema antigo, crónica, " +
+            "conversa, viagem, futebol, rap), que continuam a abrir.\n" +
             "• Modo compacto: a mensagem fica com cerca de metade do tamanho, o que encurta muito o poema. Em troca não leva a tua assinatura " +
             "(o destinatário não confirma que é tua) e não fica encriptada para ti (não a consegues reler depois).\n" +
             "• Código secreto: só aparece com um formato disfarçado e um só destinatário com quem combinaste um código. Vem ligado; " +
             "se o desligares, fica desligado para esse contacto. Sem ele, quem tiver a app tira o disfarce e vê que por baixo é PGP.\n" +
+            "• Conversa privada: com um só contacto com código, escreve sem PGP, com uma chave nova em cada mensagem (como o Signal). " +
+            "Quem um dia copiar um dos telemóveis não lê as mensagens que já passaram, e as mensagens ficam muito mais curtas. " +
+            "Cada uma abre uma só vez. Fica lembrada para esse contacto.\n" +
             "• Palavra-passe: se a ligaste à impressão digital (☰ > As minhas chaves), basta o dedo ou o PIN do telemóvel.\n" +
             "• Só assinar (sem encriptar): está em ☰ > Assinar e verificar.\n" +
             "• Ficheiros e fotografias: usa os destinatários escolhidos acima e guarda um ficheiro .pgp."
@@ -83,7 +104,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         sign.isEnabled = !compact.isChecked
         compact.setOnClickListener {
             a.prefs.edit().putBoolean(PREF_COMPACT, compact.isChecked).apply()
-            sign.isEnabled = !compact.isChecked
+            updateCode()
         }
         col.addView(compact)
         col.addView(heading("Formato"))
@@ -108,6 +129,16 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             }
         }
         col.addView(useCode)
+        // A escolha fica para este contacto: "1" ligada; sem nada guardado, vem desligada.
+        chat.setOnClickListener {
+            chatFpr?.let {
+                chatChoices[it] = chat.isChecked
+                a.setVaultPrefs(listOf(VP_CONTACT_CHAT + it to if (chat.isChecked) "1" else null))
+            }
+            updateCode()
+        }
+        col.addView(chat)
+        col.addView(chatHint)
         col.addView(primaryButton("Encriptar") { encrypt() })
         col.addView(button("Encriptar um ficheiro ou fotografia…") { pickFile() })
         col.addView(label("Para assinar sem encriptar (por exemplo, um email ao CERT), usa ☰ > Assinar e verificar."))
@@ -140,7 +171,23 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         val fpr = codeFpr
         if (fpr != null && fpr != codeShownFor) useCode.isChecked = codeChoices[fpr] ?: (a.vaultPrefs()[VP_CONTACT_CODE + fpr] != "0")
         codeShownFor = fpr
+        // A conversa privada: um só contacto com código da versão 2 (com as impressões digitais).
+        val cc = others.singleOrNull()?.let { f -> a.snap.contacts.firstOrNull { it.info.fingerprint == f && it.codeCheck != null && !it.codeIsOld } }
+        chatFpr = cc?.info?.fingerprint
+        chat.text = "Conversa privada com ${cc?.info?.userId ?: ""} (sem PGP, chave nova em cada mensagem)"
+        chat.visibility = if (chatFpr != null) View.VISIBLE else View.GONE
+        val cf = chatFpr
+        if (cf != null && cf != chatShownFor) chat.isChecked = chatChoices[cf] ?: (a.vaultPrefs()[VP_CONTACT_CHAT + cf] == "1")
+        chatShownFor = cf
+        val on = chatOn()
+        chatHint.visibility = if (on) View.VISIBLE else View.GONE
+        // Na conversa não há PGP: nem assinatura, nem modo compacto, e o código vai sempre.
+        sign.isEnabled = !on && !compact.isChecked
+        compact.isEnabled = !on
+        if (on) useCode.visibility = View.GONE
     }
+
+    private fun chatOn() = chatFpr != null && chat.isChecked
 
     /** O formato escolhido da última vez (uma vez, depois de o cofre abrir). */
     private fun restoreChoices() {
@@ -156,13 +203,23 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         useCode.isChecked = false
         codeShownFor = null
         codeChoices.clear()
+        chat.isChecked = false
+        chatShownFor = null
+        chatChoices.clear()
         compact.isChecked = false
         sign.isEnabled = true
         preselect = null
     }
 
-    /** Prepara uma resposta: fica escolhido só este destinatário, com o formato usado da última vez com ele. */
-    fun replyTo(fingerprint: String) {
+    /**
+     * Prepara uma resposta: fica escolhido só este destinatário, com o formato usado da última vez com ele.
+     * [answering]: se a mensagem recebida era um poema da 1.8, o desafio dele (a resposta em poema responde-lhe).
+     * [chat]: a mensagem veio na conversa privada, e a resposta segue nela.
+     */
+    fun replyTo(fingerprint: String, answering: String? = null, chat: Boolean = false) {
+        this.answering = answering?.let { fingerprint to it }
+        if (chat) chatChoices[fingerprint] = true
+        chatShownFor = null
         restoreChoices()
         a.vaultPrefs()[VP_CONTACT_FORMAT + fingerprint]?.toIntOrNull()?.let { format.setSelection(formatPosition(it)) }
         // O código fica como estava guardado para este contacto (ligado, se nunca o desligaste): ver updateCode.
@@ -219,6 +276,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     }
 
     override fun clearSensitive() {
+        answering = null
         draft.setText("")
         output.setText("")
         outBox.visibility = View.GONE
@@ -242,19 +300,37 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         // fica lembrado quando se carrega na opção).
         val mine = a.snap.myKeys.map { it.info.fingerprint }.toSet()
         to.filterNot { it in mine }.singleOrNull()?.let { other -> a.setVaultPrefs(listOf(VP_CONTACT_FORMAT + other to fmt.id.toString())) }
+        chatFpr?.takeIf { chatOn() }?.let { return chatSend(it, me!!, text, fmt) }
+        // A desgarrada só faz sentido no poema e só para a pessoa a quem se responde.
+        val reply = answering?.takeIf { (fpr, _) -> fmt.style == Disguise.Style.Cancioneiro && to.filterNot { it in mine } == listOf(fpr) }?.second
         val run = { chars: CharArray? ->
             a.work("A encriptar…", {
                 // Nos disfarces a mensagem não diz para que chaves é: quem tirar a camada de fora não
                 // fica a saber quem fala com quem.
                 val hide = fmt.style != null
-                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me) } finally { chars?.fill('\u0000') }
+                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, reply) } finally { chars?.fill('\u0000') }
             }) { out ->
                 showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out)
-                outNote.text = sizeNote(out, fmt, small)
+                outNote.text = sizeNote(out, fmt, small) + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
                 outNote.visibility = if (outNote.text.isEmpty()) View.GONE else View.VISIBLE
             }
         }
         if (sign.isChecked && !small) a.keyPassphrase("Assinar", "Palavra-passe da tua chave:", me) { run(it) } else run(null)
+    }
+
+    /** Na conversa privada: em poema (o formato poema) ou em código (os outros), sem palavra-passe. */
+    private fun chatSend(contact: String, me: String, text: String, fmt: Format) {
+        val poem = fmt.style == Disguise.Style.Cancioneiro
+        val reply = answering?.takeIf { (fpr, _) -> poem && fpr == contact }?.second
+        val name = a.snap.contacts.firstOrNull { it.info.fingerprint == contact }?.info?.userId ?: ""
+        a.work("A escrever na conversa privada…", {
+            a.vault.chatSend(contact, me, text, if (poem) Disguise.Style.Cancioneiro else Disguise.Style.Code, reply)
+        }) { out ->
+            showOutput("Mensagem da conversa privada", out)
+            outNote.text = (if (poem) sizeNote(out, fmt, false) + "\n" else "") +
+                "Só $name a abre, e uma só vez." + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
+            outNote.visibility = View.VISIBLE
+        }
     }
 
     private fun selectedFormat(): Format = FORMATS[format.selectedItemPosition.coerceIn(0, FORMATS.size - 1)]

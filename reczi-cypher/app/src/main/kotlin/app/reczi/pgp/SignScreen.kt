@@ -25,6 +25,9 @@ internal class SignScreen(a: MainActivity) : Screen(a, "Assinar e verificar") {
     private val outBox = column(0)
     private val check = textArea("Cola aqui o texto assinado que recebeste", 5, mono = true)
     private val checkResult = TextView(a).apply { setPadding(0, dp(8), 0, dp(8)); visibility = View.GONE }
+    /** O texto que a assinatura cobre (o que foi colado pode ter mais, que não conta). */
+    private val signedLabel = label("O que está assinado (só isto):").apply { visibility = View.GONE }
+    private val signedText = TextView(a).apply { setTextIsSelectable(true); setPadding(dp(8), dp(8), dp(8), dp(8)); visibility = View.GONE }
     /** Verificar ficheiro: o ficheiro já escolhido, à espera da assinatura. */
     private var verifyData: Uri? = null
     private val col = column()
@@ -34,7 +37,9 @@ internal class SignScreen(a: MainActivity) : Screen(a, "Assinar e verificar") {
             "É o que se usa para emails a uma equipa de segurança (CERT), avisos públicos ou anexos.\n\n" +
             "• Assinar texto: escreve, carrega em Assinar e envia por email em texto simples (não em HTML). " +
             "Não mexas no texto depois de assinado, nem num espaço.\n" +
-            "• Verificar texto: cola um texto assinado que recebeste. Só fica VERIFICADA se tiveres a chave da pessoa nos Contactos e a tiveres verificado.\n" +
+            "• Verificar texto: cola um texto assinado que recebeste. Só fica VERIFICADA se tiveres a chave da pessoa nos Contactos e a tiveres verificado. " +
+            "Por baixo aparece o texto que a assinatura cobre: é esse que deves ler, não o que colaste (pode ter coisas acrescentadas). " +
+            "Se o que colaste continuar depois da assinatura, a app avisa: essa parte não está assinada.\n" +
             "• Assinar ficheiro: o ficheiro não muda; é criado um ficheiro à parte (nome.asc) que envias junto com ele.\n" +
             "• Verificar ficheiro: escolhe o ficheiro e depois a assinatura (.asc ou .sig).\n\n" +
             "Para quem recebe sem o Reczi cypher: no GnuPG, gpg --verify nome.asc nome."
@@ -61,6 +66,8 @@ internal class SignScreen(a: MainActivity) : Screen(a, "Assinar e verificar") {
             primaryButton("Verificar") { verifyText() },
         ))
         col.addView(checkResult)
+        col.addView(signedLabel)
+        col.addView(signedText)
 
         col.addView(heading("Ficheiros"))
         col.addView(label("A assinatura fica num ficheiro à parte (.asc); o original não é alterado."))
@@ -85,6 +92,9 @@ internal class SignScreen(a: MainActivity) : Screen(a, "Assinar e verificar") {
         outBox.visibility = View.GONE
         check.setText("")
         checkResult.visibility = View.GONE
+        signedLabel.visibility = View.GONE
+        signedText.visibility = View.GONE
+        signedText.text = ""
     }
 
     private fun myKey(): String? {
@@ -120,9 +130,13 @@ internal class SignScreen(a: MainActivity) : Screen(a, "Assinar e verificar") {
         }
         a.work("A verificar…", { a.vault.verify(text) }) { r ->
             val (msg, color) = a.signatureText(r)
-            checkResult.text = msg
+            checkResult.text = if (r.unsignedAfter) "$msg\n$UNSIGNED_AFTER" else msg
             checkResult.setTextColor(color)
             checkResult.visibility = View.VISIBLE
+            // O veredicto vale só para este texto: é ele que se lê, não o que foi colado.
+            signedText.text = shown(r.text)
+            signedLabel.visibility = View.VISIBLE
+            signedText.visibility = View.VISIBLE
         }
     }
 

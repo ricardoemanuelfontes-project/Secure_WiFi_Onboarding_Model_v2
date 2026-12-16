@@ -18,7 +18,7 @@ class TamanhoTest {
 
     private val pass = "cavalo bateria agrafo correto".toCharArray()
     private val styles = listOf(
-        Disguise.Style.Poem, Disguise.Style.Chronicle, Disguise.Style.Chat, Disguise.Style.Trip,
+        Disguise.Style.Cancioneiro, Disguise.Style.Poem, Disguise.Style.Chronicle, Disguise.Style.Chat, Disguise.Style.Trip,
         Disguise.Style.Football, Disguise.Style.Lyrics, Disguise.Style.Lyrics2,
     )
 
@@ -99,6 +99,7 @@ class TamanhoTest {
                 Disguise.Style.Words -> r.joinToString(" ") { Disguise.WORDS[it.toInt() and 0xff] }
                 Disguise.Style.Code -> java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(r)
                 Disguise.Style.Poem -> Poem.write(r)
+                Disguise.Style.Cancioneiro -> Cancioneiro.write(r)
                 else -> book(st)!!.write(r)
             }
             val w = s.split(Regex("\\s+")).count { it.isNotEmpty() }

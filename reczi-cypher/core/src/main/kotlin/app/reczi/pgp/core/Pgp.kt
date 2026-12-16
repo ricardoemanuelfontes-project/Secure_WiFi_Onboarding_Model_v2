@@ -82,7 +82,11 @@ sealed interface SignatureStatus {
     data class Rejected(val fingerprint: String) : SignatureStatus
 }
 
-data class Decrypted(val text: String, val signature: SignatureStatus)
+/**
+ * [unsignedAfter]: no texto assinado colado havia mais texto depois de "-----END PGP SIGNATURE-----".
+ * Esse texto não está assinado e não entra em [text].
+ */
+data class Decrypted(val text: String, val signature: SignatureStatus, val unsignedAfter: Boolean = false)
 
 object Pgp {
     init {
@@ -123,7 +127,7 @@ object Pgp {
         if (n.isEmpty() || !Regex("^[^@\\s<>]+@[^@\\s<>]+$").matches(e)) {
             throw PgpError("Indica um nome e um email válido.")
         }
-        if (n.any { it == '<' || it == '>' || Character.isISOControl(it) }) throw PgpError("O nome não pode ter < ou >.")
+        if (n.any { it == '<' || it == '>' || Character.isISOControl(it) || breaksLine(it) }) throw PgpError("O nome não pode ter < ou > nem mudanças de linha.")
         checkNewPassphrase(passphrase)
         if (rsa) {
             // Como o GnuPG faz com RSA: primária para certificar e assinar, subchave para encriptar.
@@ -428,8 +432,12 @@ object Pgp {
      * Limpa um nome para mostrar no ecrã: retira caracteres de controlo e de formatação
      * (incluindo os bidirecionais, usados para disfarçar texto), junta espaços e corta o tamanho.
      */
+    /** U+2028 e U+2029: mudam de linha num TextView, mas não são caracteres de controlo. */
+    private fun breaksLine(c: Char): Boolean =
+        Character.getType(c).let { it == Character.LINE_SEPARATOR.toInt() || it == Character.PARAGRAPH_SEPARATOR.toInt() }
+
     fun displayName(raw: String): String {
-        val cleaned = raw.map { if (Character.isISOControl(it)) ' ' else it }
+        val cleaned = raw.map { if (Character.isISOControl(it) || breaksLine(it)) ' ' else it }
             .filterNot { Character.getType(it) == Character.FORMAT.toInt() }
             .joinToString("").replace(Regex("\\s+"), " ").trim()
         return if (cleaned.length > 80) cleaned.take(79) + "…" else cleaned.ifEmpty { "(sem nome)" }
@@ -634,22 +642,51 @@ object Pgp {
 
     fun isSignedText(text: String): Boolean = text.trimStart().startsWith("-----BEGIN PGP SIGNED MESSAGE-----")
 
+    /**
+     * O bloco assinado de um texto colado, e se havia mais texto depois dele. O cabeçalho só pode ter
+     * linhas "Hash:" (RFC 4880, 7): a biblioteca aceitava outras ("Nota: ..."), que não são
+     * assinadas mas ficavam à vista no texto colado, por cima do texto verdadeiro. Texto depois de
+     * "-----END PGP SIGNATURE-----" também não é assinado: sai do bloco e o resultado diz que havia.
+     */
+    internal fun cleartextBlock(message: String): Pair<String, Boolean> {
+        val lines = message.replace("\r\n", "\n").replace('\r', '\n').trimStart().split('\n')
+        if (lines.first().trimEnd() != "-----BEGIN PGP SIGNED MESSAGE-----") throw PgpError("Isto não é um texto assinado.")
+        var i = 1
+        while (i < lines.size && lines[i].isNotBlank()) {
+            if (!HASH_HEADER.matches(lines[i].trimEnd())) {
+                throw PgpError(
+                    "O cabeçalho do texto assinado tem uma linha que não faz parte da assinatura:\n\n\"${lines[i].trim().take(80)}\"\n\n" +
+                        "Só \"Hash:\" pode estar ali. Alguém pode ter acrescentado texto: não confies nele.",
+                )
+            }
+            i++
+        }
+        val begin = (i until lines.size).firstOrNull { lines[it].trimEnd() == "-----BEGIN PGP SIGNATURE-----" }
+            ?: throw PgpError("Falta a assinatura (\"-----BEGIN PGP SIGNATURE-----\").")
+        val end = (begin + 1 until lines.size).firstOrNull { lines[it].trimEnd() == "-----END PGP SIGNATURE-----" }
+            ?: throw PgpError("A assinatura está incompleta (falta \"-----END PGP SIGNATURE-----\").")
+        return lines.subList(0, end + 1).joinToString("\n", postfix = "\n") to lines.subList(end + 1, lines.size).any { it.isNotBlank() }
+    }
+
+    private val HASH_HEADER = Regex("Hash: ?[A-Za-z0-9-]+( ?, ?[A-Za-z0-9-]+)*")
+
     /** Verifica um texto assinado (ver [sign]) e devolve o texto e o estado da assinatura. */
     fun verify(message: String, verificationCerts: List<PGPPublicKeyRing>): Decrypted {
         if (!isSignedText(message)) throw PgpError("Isto não é um texto assinado.")
+        val (block, after) = cleartextBlock(message)
         try {
             val options = ConsumerOptions.get()
             val certs = dedupe(verificationCerts)
             certs.forEach { options.addVerificationCert(it) }
             val out = ByteArrayOutputStream()
             val stream = PGPainless.decryptAndOrVerify()
-                .onInputStream(message.trimStart().toByteArray(Charsets.UTF_8).inputStream())
+                .onInputStream(block.toByteArray(Charsets.UTF_8).inputStream())
                 .withOptions(options)
             stream.use { copyLimited(it, out, MAX_PLAINTEXT.toLong()) }
             val plaintext = out.toByteArray()
             val status = signatureStatus(stream.metadata, certs, plaintext)
             if (status == SignatureStatus.None) throw PgpError("Não encontrei nenhuma assinatura neste texto.")
-            return Decrypted(String(plaintext, Charsets.UTF_8), status)
+            return Decrypted(String(plaintext, Charsets.UTF_8), status, unsignedAfter = after)
         } catch (e: PgpError) {
             throw e
         } catch (e: Exception) {

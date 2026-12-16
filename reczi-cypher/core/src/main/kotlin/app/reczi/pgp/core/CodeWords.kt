@@ -107,9 +107,16 @@ object CodeWords {
         vizinha voar volta vontade voto xadrez xisto zangado zebra zelo zumbe
     """.trim().split(Regex("\\s+"))
 
-    /** Sorteia uma frase: [COUNT] palavras separadas por um espaço. Quem a recebe apaga-a depois de a usar. */
+    /**
+     * Sorteia uma frase: [COUNT] palavras diferentes separadas por um espaço (69,97 bits em vez de
+     * 70, e nunca o aviso de palavras repetidas). Quem a recebe apaga-a depois de a usar.
+     */
     fun generate(random: SecureRandom = SecureRandom()): CharArray {
-        val picked = List(COUNT) { WORDS[random.nextInt(WORDS.size)] }
+        val picked = ArrayList<String>(COUNT)
+        while (picked.size < COUNT) {
+            val w = WORDS[random.nextInt(WORDS.size)]
+            if (w !in picked) picked += w
+        }
         val out = CharArray(picked.sumOf { it.length } + COUNT - 1) { ' ' }
         var i = 0
         for (w in picked) {
@@ -138,11 +145,15 @@ object CodeWords {
 
     /**
      * Porque é que uma frase escrita à mão parece fácil de adivinhar; vazio se não se vê razão.
-     * Não prova que uma frase é forte: só apanha os casos que um ataque tenta primeiro. As frases
-     * sorteadas pela app nunca têm aviso.
+     * Não prova que uma frase é forte: só apanha os casos que um ataque tenta primeiro. Uma frase
+     * com o formato das sorteadas só tem aviso se repetir palavras (sete vezes "vida" são uns 10
+     * bits, não 70): a app não sabe se foi ela que a sorteou ou se alguém a escreveu à mão.
      */
     fun weakness(code: CharArray): List<String> {
-        if (isGenerated(code)) return emptyList()
+        if (isGenerated(code)) {
+            val parts = String(code).split(' ')
+            return if (parts.toSet().size < parts.size) listOf("repete palavras") else emptyList()
+        }
         val text = Normalizer.normalize(String(code).trim(), Normalizer.Form.NFKC).lowercase()
         val plain = Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
         val out = mutableListOf<String>()

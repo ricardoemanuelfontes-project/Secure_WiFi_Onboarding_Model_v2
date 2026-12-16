@@ -7,6 +7,7 @@ import android.text.TextWatcher
 import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
+import app.reczi.pgp.core.ChatMessage
 import app.reczi.pgp.core.DecryptResult
 import app.reczi.pgp.core.OtherKeyError
 import app.reczi.pgp.core.Pgp
@@ -24,8 +25,12 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     // Não selecionável: copiar só pelo botão, que marca o texto como sensível e o limpa depois.
     private val output = TextView(a).apply { setTextIsSelectable(false); textSize = 16f }
     private var replyFpr: String? = null
+    /** Se veio num poema da 1.8: o desafio dele, para a resposta em poema lhe responder em desgarrada. */
+    private var replyAnswering: String? = null
+    /** Veio na conversa privada (1.8): a resposta segue nela. */
+    private var replyChat = false
     private val reply = button("Responder") {
-        replyFpr?.let { fpr -> a.enc.replyTo(fpr); a.messages.open(write = true) }
+        replyFpr?.let { fpr -> a.enc.replyTo(fpr, replyAnswering, replyChat); a.messages.open(write = true) }
     }.apply { visibility = View.GONE }
     private val outBox = column(0)
     private val col = column()
@@ -37,7 +42,11 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             "• ✔ VERIFICADA: veio de um contacto que verificaste.\n" +
             "• NÃO VERIFICADA / REMETENTE DESCONHECIDO: não há certeza de quem a enviou.\n" +
             "• ASSINATURA INVÁLIDA: foi alterada ou é falsa. Não confies.\n\n" +
+            "🔐 CONVERSA PRIVADA: veio na conversa sem PGP, com chave nova em cada mensagem. Abre sem palavra-passe e só uma vez " +
+            "(a chave dela é apagada ao abrir): se a quiseres guardar, guarda-a numa nota. Só quem tem o vosso código secreto a podia escrever.\n\n" +
             "Copiar apaga o texto da área de transferência ao fim de ~45 s. A mensagem desaparece do ecrã depois de 5 minutos fora da app.\n\n" +
+            "Responder: abre Escrever já com essa pessoa. Se recebeste um poema, a resposta em poema começa em desgarrada " +
+            "(aceita o desafio e rima com o último verso); se veio na conversa privada, a resposta segue nela.\n\n" +
             "Se disser que não reconhece a mensagem, pode ter vindo com código secreto: confirma os algarismos com o remetente, em Contactos."
 
     init {
@@ -92,6 +101,8 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         output.text = ""
         status.text = ""
         replyFpr = null
+        replyAnswering = null
+        replyChat = false
         reply.visibility = View.GONE
         outBox.visibility = View.GONE
     }
@@ -101,10 +112,39 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         if (msg.isEmpty()) return
         clearSensitive()
         if (Pgp.isSignedText(msg)) return a.work("A verificar a assinatura…", { a.vault.verify(msg) }) { showResult(it, signedOnly = true) }
-        a.work("A verificar…", { a.vault.myKeysFor(msg) }) { forKeys ->
-            if (forKeys.isEmpty()) return@work a.alert("Desencriptar", "Esta mensagem não foi encriptada para nenhuma das tuas chaves.")
-            open(msg, forKeys, allowStored = true)
+        // 1.8: uma mensagem da conversa privada (com o código de um contacto) abre já, sem palavra-passe.
+        val fromFile = fileMessage != null
+        a.work("A verificar…", { if (fromFile) null else a.vault.chatReceive(msg) }) { chatMsg ->
+            if (chatMsg != null) return@work showChat(chatMsg)
+            a.work("A verificar…", { a.vault.myKeysFor(msg) }) { forKeys ->
+                if (forKeys.isEmpty()) return@work a.alert("Desencriptar", "Esta mensagem não foi encriptada para nenhuma das tuas chaves.")
+                open(msg, forKeys, allowStored = true)
+            }
         }
+    }
+
+    /** Uma mensagem da conversa privada: de quem, como chegou, e que abre uma só vez. */
+    private fun showChat(m: ChatMessage) {
+        val who = a.snap.contacts.firstOrNull { it.info.fingerprint == m.contactFpr }
+        val name = who?.info?.userId ?: m.contactFpr.takeLast(16)
+        status.text = buildString {
+            append("🔐 CONVERSA PRIVADA com $name: só quem tem o vosso código secreto a podia escrever.")
+            if (m.parallel) append("\nComeçaram os dois uma conversa ao mesmo tempo: continua na tua, e a resposta segue nela.")
+            else if (m.started) append("\n$name começou uma conversa nova (a anterior, se havia, acabou).")
+            if (m.late) append("\nChegou depois de mensagens mais recentes.")
+            append("\nSó abre uma vez: a chave dela já foi apagada. Para a guardares, guarda-a numa nota.")
+        }
+        status.setTextColor(green)
+        replyFpr = who?.takeIf { it.verified }?.info?.fingerprint
+        replyAnswering = m.answering
+        replyChat = true
+        reply.text = "Responder a $name"
+        reply.maxLines = 1
+        reply.ellipsize = TextUtils.TruncateAt.END
+        reply.visibility = if (replyFpr != null) View.VISIBLE else View.GONE
+        output.text = shown(m.text)
+        outBox.visibility = View.VISIBLE
+        output.post { (view as ScrollView).smoothScrollTo(0, outBox.top) }
     }
 
     /**
@@ -148,7 +188,7 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     private fun showResult(r: DecryptResult, signedOnly: Boolean = false) {
         val (text, color) = a.signatureText(r)
         status.text = when {
-            signedOnly -> "$text\nEste texto não estava encriptado, só assinado."
+            signedOnly -> "$text\nEste texto não estava encriptado, só assinado." + if (r.unsignedAfter) "\n$UNSIGNED_AFTER" else ""
             r.secretCodeWith == null -> text
             r.oldSecretCode -> "$text\n🔒 Veio fechada com o código secreto combinado com ${r.secretCodeWith}, na versão antiga " +
                 "(mais fraca). Combinem-no de novo, os dois com a versão 1.4.6 ou mais recente."
@@ -163,11 +203,12 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             ?: a.snap.myKeys.firstOrNull { it.info.fingerprint == signer && it.info.canEncrypt }?.info
             ?: contact(r.secretCodeFpr).takeIf { r.signature == SignatureStatus.None }
         replyFpr = known?.fingerprint
+        replyAnswering = r.answering
         reply.text = "Responder a ${known?.userId ?: ""}"
         reply.maxLines = 1
         reply.ellipsize = TextUtils.TruncateAt.END
         reply.visibility = if (known != null) View.VISIBLE else View.GONE
-        output.text = r.text
+        output.text = shown(r.text)
         outBox.visibility = View.VISIBLE
         output.post { (view as ScrollView).smoothScrollTo(0, outBox.top) }
     }

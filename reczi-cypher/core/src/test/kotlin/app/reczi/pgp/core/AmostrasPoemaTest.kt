@@ -8,7 +8,8 @@ import kotlin.test.Test
 
 /**
  * Amostras do poema para o detetor da pesquisa (`pesquisa/detetor/`). Estudo: só corre com
- * -Pamostras=<pasta> e escreve lá `poemas-app.txt`; não falha.
+ * -Pamostras=<pasta> e escreve lá `poemas-app.txt` (o poema até à 1.7) ou, com
+ * -Pamostras.estilo=cancioneiro, `poemas-app-18.txt` (o poema da 1.8); não falha.
  *
  * Os poemas saem pelo caminho da app: mensagem PGP com destinatários escondidos, normal (para o
  * contacto e para mim, assinada) ou compacta (só para o contacto), e depois o disfarce em poema,
@@ -56,7 +57,9 @@ class AmostrasPoemaTest {
         val contactoC = Pgp.certificateOf(contacto)
         val codigos = List(5) { ByteArray(32).also(rnd::nextBytes) }
         val n = System.getProperty("amostras.n")?.toInt() ?: 600
-        File(dir, "poemas-app.txt").bufferedWriter().use { out ->
+        val estilo = if (System.getProperty("amostras.estilo") == "cancioneiro") Disguise.Style.Cancioneiro else Disguise.Style.Poem
+        val nome = if (estilo == Disguise.Style.Cancioneiro) "poemas-app-18.txt" else "poemas-app.txt"
+        File(dir, nome).bufferedWriter().use { out ->
             repeat(n) { i ->
                 val t = texto(rnd)
                 val compacta = rnd.nextBoolean()
@@ -64,13 +67,13 @@ class AmostrasPoemaTest {
                 val arm = if (compacta) Pgp.encrypt(t, listOf(contactoC), null, null, hideRecipients = true)
                 else Pgp.encrypt(t, listOf(contactoC, euC), eu, pass, hideRecipients = true)
                 val bin = Pgp.dearmor(arm)
-                val poema = Disguise.hide(bin, Disguise.Style.Poem, if (comCodigo) codigos[rnd.nextInt(codigos.size)] else null)
+                val poema = Disguise.hide(bin, estilo, if (comCodigo) codigos[rnd.nextInt(codigos.size)] else null)
                 check(Disguise.revealWith(poema, codigos)?.first?.contentEquals(bin) == true) { "o poema $i não abre" }
-                out.write("### n=$i modo=${if (compacta) "compacta" else "normal"} codigo=${if (comCodigo) "sim" else "nao"} texto=${t.length} pgp=${bin.size} versos=${Disguise.units(poema, Disguise.Style.Poem)}\n")
+                out.write("### n=$i modo=${if (compacta) "compacta" else "normal"} codigo=${if (comCodigo) "sim" else "nao"} texto=${t.length} pgp=${bin.size} versos=${Disguise.units(poema, estilo)}\n")
                 out.write(poema)
                 out.write("\n")
             }
         }
-        println("amostras: $n poemas em ${File(dir, "poemas-app.txt")}")
+        println("amostras: $n poemas em ${File(dir, nome)}")
     }
 }

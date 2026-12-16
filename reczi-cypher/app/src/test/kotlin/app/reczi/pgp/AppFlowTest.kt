@@ -185,7 +185,7 @@ class AppFlowTest {
         val spinner = screen().filterIsInstance<android.widget.Spinner>().first { s -> (0 until s.adapter.count).any { s.adapter.getItem(it).toString() == label } }
         spinner.setSelection((0 until spinner.adapter.count).first { spinner.adapter.getItem(it).toString() == label })
         idle()
-        assertTrue(textOnScreen().contains("em quadras"))
+        assertTrue(textOnScreen().contains("rima e métrica"))
         field("Mensagem").setText("encontro às 8")
         click("Encriptar")
         typePassphrase() // assinar

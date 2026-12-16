@@ -167,7 +167,7 @@ class PrivacyFlowTest {
         click("☰")
         click("✉  Escrever (encriptar)")
         assertEquals(POEM, selectedFormat())
-        waitForPref("format", "3")
+        waitForPref("format", MainActivity.FORMAT_VERSE.toString()) // 1.8: o poema novo
     }
 
     @Test
@@ -185,8 +185,8 @@ class PrivacyFlowTest {
         assertTrue(screen().filterIsInstance<EditText>().any { it.text.lines().size > 20 })
 
         val p = Vaults.vault(app).prefs()
-        assertEquals("3", p["fmt-$ruiFpr"])
-        assertEquals("3", p["format"])
+        assertEquals(MainActivity.FORMAT_VERSE.toString(), p["fmt-$ruiFpr"])
+        assertEquals(MainActivity.FORMAT_VERSE.toString(), p["format"])
         // Nada sobre o Rui fora do cofre: nem nas preferências do Android nem nos nomes dos ficheiros.
         assertFalse(prefs().all.toString().contains(ruiFpr))
         val files = app.noBackupFilesDir.walkTopDown().filter { it.isFile }.map { it.name }.toList()
@@ -211,7 +211,9 @@ class PrivacyFlowTest {
         openWrite()
         val s = formatSpinner()
         assertEquals(listOf("PGP normal", "Disfarçado: código", POEM), (0 until s.adapter.count).map { s.adapter.getItem(it).toString() })
-        for (old in listOf(2, 4, 5, 6, 7, 8, 9)) assertEquals(MainActivity.FORMAT_POEM, MainActivity.formatById(old).id)
+        // 1.8: o poema novo (10) fica no lugar do antigo (3), e quem tinha o antigo passa ao novo.
+        for (old in listOf(2, 3, 4, 5, 6, 7, 8, 9)) assertEquals(MainActivity.FORMAT_VERSE, MainActivity.formatById(old).id)
+        assertEquals(MainActivity.FORMAT_VERSE, MainActivity.formatById(MainActivity.FORMAT_VERSE).id)
         assertEquals(MainActivity.FORMAT_CODE, MainActivity.formatById(MainActivity.FORMAT_CODE).id)
         assertEquals(MainActivity.FORMAT_PGP, MainActivity.formatById(42).id)
     }
