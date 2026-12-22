@@ -305,6 +305,30 @@ class ConversaV2Test {
     }
 
     /**
+     * Ataque: a Eva gravou o começo e, mais tarde, junta o código à chave PGP da ANA (quem o escreveu:
+     * uma cópia antiga da chave e a palavra-passe), sem o telemóvel dela de agora. Não lê o começo:
+     * es = e_Ana·S_Rui precisa da chave nova da Ana (já apagada) ou da chave do Rui. Sem teste até
+     * aqui: a mutação que tira só o es sobrevivia a todos (encontrado ao planear as mutações).
+     * Controlo negativo: M80 (o começo sem es).
+     */
+    @Test
+    fun v2_anasKeyAndTheCodeLaterDoNotOpenHerStart() {
+        val a = ConversaPrivada.startV2(secret, sA, pR)
+        val eAna = X25519PrivateKeyParameters(a.dhs) // só para o controlo positivo: a app apaga-a
+        val m = ConversaPrivada.encrypt(a, "Chego às 8.")
+        val header = m.copyOfRange(0, 37)
+        val ePub = header.copyOfRange(1, 33)
+        fun tenta(es: ByteArray): String? {
+            val (_, ck) = ConversaPrivada.kdfComeco(ConversaPrivada.psk(secret, pA, pR), ePub, es, ConversaPrivada.dh(sA, pR))
+            return ConversaPrivada.open(ConversaPrivada.kdfCk(ck).second, header, m.copyOfRange(37, m.size))
+        }
+        // O melhor que a Eva tem: a chave da Ana com a chave nova (que está no cabeçalho), ou um valor ao acaso.
+        assertNull(tenta(ConversaPrivada.dh(sA, ePub)))
+        assertNull(tenta(ConversaPrivada.dh(X25519PrivateKeyParameters(SecureRandom()), pR)))
+        assertEquals("Chego às 8.", tenta(ConversaPrivada.dh(eAna, pR)), "controlo positivo: com a chave nova da Ana abre")
+    }
+
+    /**
      * LIMITE ESCRITO (passa porque o limite existe): o começo não tem sigilo para trás contra quem,
      * mais tarde, junta o código à chave PGP do Rui: es e ss saem de S_Rui. Como no Noise KK. Na
      * versão 1 bastava o código.
@@ -736,6 +760,18 @@ class ConversaV2Test {
     }
 
     /**
+     * Proveniência dos bytes que o teste da app usa (ConversaPrivadaAppTest, ESTADO_2023): o estado da
+     * 1.8 (ESTADO_18) lido com o relógio a 2023-11-14 (1 700 000 000 000 ms) e regravado no formato
+     * novo, com as duas chaves saltadas dessa data. A app não chega à ConversaPrivada (é internal).
+     */
+    @Test
+    fun theAppTestStateIsThe18StateReadIn2023() {
+        val e = assertNotNull(ConversaPrivada.Estado.decode(hex(ESTADO_18), 1_700_000_000_000L))
+        assertEquals(listOf(1_700_000_000_000L, 1_700_000_000_000L), e.skipped.values.map { it.quando })
+        assertEquals(ESTADO_2023, e.encode().joinToString("") { "%02x".format(it) })
+    }
+
+    /**
      * Um estado da 1.8 no cofre passa ao formato novo logo na primeira leitura, e o prazo conta daí, em
      * vez de recomeçar de cada vez que é lido. Defeito encontrado ao reler a correção do ponto 12;
      * controlo negativo: M73 (não regravar o estado antigo).
@@ -757,6 +793,17 @@ class ConversaV2Test {
     }
 
     // ------------------------------------------------------------------ peças
+
+    /** Ver theAppTestStateIsThe18StateReadIn2023 (o mesmo valor está em ConversaPrivadaAppTest). */
+    private val ESTADO_2023 =
+            "52435632011eea2ff18f8256b58b0014675c18d2de494549404b4b3e8976501ad5e30d706638b7d9b8d5e139b5ec50d2e0b3" +
+            "238fe4e560e99726cf3974c7eee472fa7f6793579c3c2eec921e8b3d6514259d0c138a687c45693529009a6c3eae80fab763" +
+            "feb7d9fc7a298ae740f3edc9f7ea4a666d139a83a91dce63c1762ace998bbe27ddcb3b0ea1c323f33e721caf78bfa8236afa" +
+            "3ec86c3af87dad125d9eb4224bafe258469f325a312ccef5ebe0e7a5974a4b227c45693529009a6c3eae80fab763feb7d9fc" +
+            "7a298ae740f3edc9f7ea4a666d1300000000000000030000000000027c45693529009a6c3eae80fab763feb7d9fc7a298ae7" +
+            "40f3edc9f7ea4a666d1300000000a154b62b6d443288104af7d71d68c5e25943455d0235969be84e515f32ada37a0000018b" +
+            "cfe568007c45693529009a6c3eae80fab763feb7d9fc7a298ae740f3edc9f7ea4a666d130000000117765ff70a876bc95810" +
+            "40ecbc88a97c32591c2e6c013dd3855b863d4ba0685a0000018bcfe5680000017a3c28bf5de76dfe3e9e98b4469087130000"
 
     private fun fixedRandom(seed: Int) = object : SecureRandom() {
         val r = Random(seed)

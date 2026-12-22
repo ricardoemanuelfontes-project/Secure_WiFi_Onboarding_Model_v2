@@ -287,4 +287,40 @@ class ConversaPrivadaAppTest {
         assertTrue("a seguinte não pede", passphraseDialogs().isEmpty())
         assertEquals("outra", rui.chatReceive(written())?.text)
     }
+
+    /**
+     * Ponto 12 na app: ao abrir a app, as chaves saltadas com 7 dias ou mais saem do cofre, mesmo que
+     * nunca mais se abra uma mensagem dessa conversa. Controlo negativo: M86 (sem a limpeza ao abrir).
+     */
+    @Test
+    fun oldSkippedKeysLeaveTheVaultWhenTheAppOpens() {
+        val antes = hex(ESTADO_2023)
+        val store = Vaults.store(app)
+        store.write("chat-$ruiFpr", antes)
+        launch()
+        val end = System.currentTimeMillis() + 30_000
+        while (store.read("chat-$ruiFpr")!!.contentEquals(antes)) {
+            check(System.currentTimeMillis() < end) { "as chaves saltadas antigas ficaram no cofre" }
+            idle()
+            Thread.sleep(30)
+        }
+        assertEquals("já não há nenhuma para apagar", 0, Vaults.vault(app).purgeChats())
+        assertTrue("ficou mais pequeno (sem as duas)", store.read("chat-$ruiFpr")!!.size < antes.size)
+    }
+
+    private fun hex(s: String) = ByteArray(s.length / 2) { s.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+
+    /**
+     * Um estado da conversa privada com duas chaves saltadas de 2023-11-14 (antigas). A proveniência
+     * está presa no core: ConversaV2Test.theAppTestStateIsThe18StateReadIn2023.
+     */
+    private val ESTADO_2023 =
+            "52435632011eea2ff18f8256b58b0014675c18d2de494549404b4b3e8976501ad5e30d706638b7d9b8d5e139b5ec50d2e0b3" +
+            "238fe4e560e99726cf3974c7eee472fa7f6793579c3c2eec921e8b3d6514259d0c138a687c45693529009a6c3eae80fab763" +
+            "feb7d9fc7a298ae740f3edc9f7ea4a666d139a83a91dce63c1762ace998bbe27ddcb3b0ea1c323f33e721caf78bfa8236afa" +
+            "3ec86c3af87dad125d9eb4224bafe258469f325a312ccef5ebe0e7a5974a4b227c45693529009a6c3eae80fab763feb7d9fc" +
+            "7a298ae740f3edc9f7ea4a666d1300000000000000030000000000027c45693529009a6c3eae80fab763feb7d9fc7a298ae7" +
+            "40f3edc9f7ea4a666d1300000000a154b62b6d443288104af7d71d68c5e25943455d0235969be84e515f32ada37a0000018b" +
+            "cfe568007c45693529009a6c3eae80fab763feb7d9fc7a298ae740f3edc9f7ea4a666d130000000117765ff70a876bc95810" +
+            "40ecbc88a97c32591c2e6c013dd3855b863d4ba0685a0000018bcfe5680000017a3c28bf5de76dfe3e9e98b4469087130000"
 }
