@@ -349,8 +349,9 @@ a menos. Encontrado no ponto 7 (`../poema_contexto/RELATORIO.md`). A opção jun
 - os modelos de linguagem para os dois lados (também apitam com texto previsível demais);
 - o "todos juntos" para os dois lados.
 
-Controlos: sem a opção, o resultado sai idêntico ao de antes; com ela, os adversários antigos dão os
-mesmos números. O "todos juntos" e o classificador mudam, porque passam a contar o adversário novo.
+Controlos: sem a opção, o resultado sai idêntico ao de antes; com ela, os nove adversários antigos
+dão, um a um, os mesmos números. O "todos juntos" e o classificador mudam, porque passam a contar o
+adversário novo.
 
 ### Validação
 

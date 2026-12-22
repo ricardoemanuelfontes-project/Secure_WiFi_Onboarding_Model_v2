@@ -425,9 +425,10 @@ O projeto repensado no fim da 1.8.
     detetor mede na outra metade. Sem isso, o detetor estaria a ver os próprios pares do gerador.
   - **O detetor tinha um defeito:** as palavras raras não custavam nada. Foi corrigido com
     `--fortes`, sem mudar os números antigos.
-  - **Resultado:** escolher cada palavra pela anterior, com pesos iguais no léxico, fica abaixo do
-    poema da 1.8 em todos os modelos de palavras, nas 3 voltas. A 16 versos: 14% no modelo antigo
-    (1.8: 22%), 2% com custo das raras (6%), 8% para os dois lados (18%). Custa uns 4% mais versos.
+  - **Resultado:** escolher cada palavra pela anterior, com pesos iguais no léxico, nunca fica acima
+    do poema da 1.8 nos modelos de palavras (volta a volta, abaixo em 7 dos 9 casos e igual nos outros
+    2). A 16 versos, em média: 14% no modelo antigo (1.8: 22%), 2% com custo das raras (6%), 8% para
+    os dois lados (18%). Custa uns 4% mais versos.
   - **Falta** baixar o modelo antigo dos 10%. O que o apanha é haver palavras raras a menos, porque o
     léxico é de palavras comuns (como o aviso acima previa).
   - **Por decidir (teu):** mais variantes, ou um léxico maior com curadoria. Depois disso, o formato

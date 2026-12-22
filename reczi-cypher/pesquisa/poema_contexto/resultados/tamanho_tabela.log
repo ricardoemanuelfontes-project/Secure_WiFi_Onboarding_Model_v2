@@ -1,0 +1,6 @@
+contextos: 5793; pares (contexto, palavra) com contagem > 0: 32704; dos quais vistos uma só vez: 23493
+  só os vistos pelo menos 2 vezes: 9211
+  só os vistos pelo menos 3 vezes: 5233
+  só os vistos pelo menos 5 vezes: 2732
+pares vistos pelo menos 1 vez(es): 32704 pares em 5793 contextos; texto 291 KB (gzip 91 KB); binário 178 KB (gzip 89 KB)
+pares vistos pelo menos 2 vez(es): 9211 pares em 950 contextos; texto 76 KB (gzip 25 KB); binário 43 KB (gzip 24 KB)

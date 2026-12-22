@@ -16,13 +16,14 @@ baixa isso para menos de 10%, sem alongar muito as mensagens?
 - **Instrumento conferido antes de medir.** Num venv com o wordfreq 3.1.1, o `exportar.py` dá o
   léxico da app byte a byte. Gerar outra vez com a mesma semente dá os mesmos ficheiros, byte a byte
   (conferido na E0 e na E1).
-- **Ida e volta.** Cada poema passa pela ida e volta (o leitor recupera os bytes) antes de contar.
+- **Ida e volta.** Cada um dos 300 poemas de cada experiência passa pela ida e volta (o leitor
+  recupera os bytes) antes de contar.
 - **Tamanho medido pelo leitor:** bytes de dados por verso. A mediana de versos por poema não serve
   para comparar. O tamanho de cada mensagem é sorteado com o mesmo gerador do poema, e a mediana salta
   entre duas classes de tamanho.
 - **Comparação volta a volta.** O detetor roda 3 vezes (as obras de H2 mudam de grupo). As obras de
-  cada grupo são as mesmas em todas as experiências, por isso dá para comparar volta a volta, e não só
-  as médias.
+  cada grupo são as mesmas em todas as experiências (conferido nos JSON: iguais nas 9 corridas em H2
+  e nas 2 em H1), por isso dá para comparar volta a volta, e não só as médias.
 
 ## O instrumento tinha um defeito
 
@@ -32,13 +33,15 @@ menos parece mais estranho. Era por isso que a E1 parecia pior do que a E0. A E1
 poesia e tem menos raras: 14,4% contra 18,2% na poesia.
 
 A correção é a opção `--fortes` do `../detetor/detetor.py`, que junta:
-- um modelo de pares com custo para as raras: log2 de quantas raras o treino viu, o mínimo honesto;
+- um modelo de pares com custo para as raras: log2 de quantas raras o treino viu, que é o custo de
+  dizer qual delas é;
 - os modelos de linguagem e o "todos juntos" também para os dois lados, que apanham texto previsível
   demais.
 
 Controlos:
 - sem `--fortes`, o JSON inteiro sai idêntico ao de antes da alteração;
-- com `--fortes`, os adversários antigos dão exatamente os mesmos números.
+- com `--fortes`, os nove adversários antigos dão, um a um, exatamente os mesmos números. O "todos
+  juntos" e o classificador mudam, porque passam a contar o adversário novo.
 
 Os dois modelos de pares são adversários legítimos, e o disfarce tem de passar nos dois: na prática,
 o antigo apanha "palavras raras a menos".
@@ -91,24 +94,34 @@ mesmo que no poema da 1.8, e os outros dão menos.
 
 ## O que se conclui
 
-- **Escolher cada palavra pela anterior resolve o modelo de pares.** Com custo das raras, a E2 fica
-  perto do acaso: 1% a 4% a 16 versos, contra 6% do poema da 1.8.
+- **Escolher cada palavra pela anterior quase resolve o modelo de pares com custo das raras.** A 16
+  versos, apanha 1% a 4% dos poemas da E2 (o alarme dispara em 1% da poesia verdadeira), contra 6%
+  no poema da 1.8. Mas a AUC fica entre 0,63 e 0,70: ainda há diferença, só que pequena demais para
+  um alarme com poucos falsos alarmes.
 - **O que falta é vocabulário raro.** O léxico tem 1 257 palavras de dados (700 substantivos, 279
   adjetivos e 278 verbos), e são palavras comuns. Com os pesos da poesia, o poema usa menos palavras
   raras do que a poesia verdadeira, e o adversário antigo apanha isso.
 - **Pesos iguais para todas as palavras do léxico (alfa 0)** quase acertam a parte de raras (16,1%,
-  contra 18,3% na poesia). Ficam abaixo da 1.8 em todos os modelos de palavras, nas 3 voltas, a 16
-  versos:
+  contra 18,3% na poesia). Nos três modelos de palavras, nunca ficam acima da 1.8: volta a volta,
+  ficam abaixo em 7 dos 9 casos e iguais nos outros 2. As médias a 16 versos:
   - adversário antigo: 14% (1.8: 22%);
   - com custo das raras: 2% (6%);
   - para os dois lados: 8% (18%).
 - **A meta ainda não está cumprida:** menos de 10% em todos. O adversário antigo fica nos 13% a 14%.
-- **Custo:** uns 4% mais versos (3,01 bytes de dados por verso, contra 3,14).
-- **A tabela de pares para a app** teria 32 704 pares (contexto, palavra), ou 9 211 se ficarem só os
-  vistos pelo menos 2 vezes. São umas dezenas de KB.
-- **À vista**, os versos da E2 soam mais a poesia. Exemplos:
-  - E2: "Eu estudo a noiva de pranto ardente", "Eu era o fogo do tronco valente";
-  - 1.8: "Um foco leva-me esse joelho diferente".
+- **Custo, na variante alfa 0:** uns 4% mais versos (3,01 bytes de dados por verso, contra 3,14).
+- **A tabela de pares para a app** teria 32 704 pares (contexto, palavra) em 5 793 contextos: 178 KB
+  num formato binário simples, 89 KB com gzip. Só com os pares vistos pelo menos 2 vezes, ficam
+  9 211 pares em 950 contextos: 43 KB, ou 24 KB com gzip (`tamanho_tabela.py`). Não se mediu quanto
+  a poda muda os resultados.
+- **À vista**, os versos da E2 parecem-me mais poesia, mas é só a minha leitura (medir isso é o
+  ponto 9). Para não escolher à mão, eis a primeira estrofe do primeiro poema das duas amostras, que
+  escondem a mesma mensagem (432 bytes):
+  - 1.8: "(as palavras magras voltam) / E parte a chave, e mora o vinho / E a praça, sozinha, falha, /
+    A água tarda num carinho";
+  - E2, alfa 0: "Dá-me este instante morno, dá-me o fogo / Uns mundos em que partia / E a lira humana,
+    e um nome fresco, / Era o pastor do centro que resistia!".
+
+  Nesta mensagem, o poema da 1.8 tem 145 linhas e o da E2 tem 157. Na média de todas, são os 4%.
 
 ## Resultados negativos
 
@@ -119,21 +132,30 @@ mesmo que no poema da 1.8, e os outros dão menos.
    contra 22%.
 3. **Os pesos da poesia sozinhos (E1) pioram** contra o adversário antigo: 32%, contra 22%.
 4. **O custo em versos estava sobrestimado.** O teste de 5 poemas da E2 sugeria 50% mais versos;
-   medido pelo leitor, são 4%.
+   medido pelo leitor nos 300 poemas de cada amostra, são 1% a 5%, conforme a variante.
 5. **A primeira versão do leitor da E2 falhava a ida e volta.** A rima forçada é sempre no singular, e
    o número tem de ficar fixo antes das chaves de contexto. Foi encontrado pela própria ida e volta.
+6. **A primeira versão deste relatório (commit `997a5ed`) exagerava em três sítios.** Foi apanhado ao
+   conferir a prosa contra as tabelas:
+   - dizia que a E2 com alfa 0 ficava abaixo da 1.8 "nas 3 voltas", mas são 7 casos abaixo e 2 iguais;
+   - dizia "perto do acaso", mas a AUC de 0,63 a 0,70 diz que ainda há diferença;
+   - dava um tamanho da tabela que nenhum script tinha medido. Agora é medido pelo
+     `tamanho_tabela.py`.
+
+   Os versos de exemplo também foram trocados: eram escolhidos à mão, e dois deles eram de outra
+   variante.
 
 ## O que NÃO foi medido
 
 - **O modelo neural (Qwen2.5-0.5B) na E2.** Na 1.8 já não separava o poema da 1.8.
 - **Um adversário "normal demais".** No "todos juntos para os dois lados", a E2 é mais típica do que
-  a poesia verdadeira (AUC 0,35 em H2 e 0,29 com o adversário em H1). Ainda não se mediu quanto apanha
-  um alarme virado para esse lado.
+  a poesia verdadeira (AUC 0,35 em H2 e 0,29 com o adversário em H1). A 1.8 também, mas menos (0,41 e
+  0,39). Ainda não se mediu quanto apanha um alarme virado para esse lado.
 - **Pessoas a ler** (ponto 9). A leitura dos versos foi só minha, em poucos poemas.
 - **Trigramas ou modelos maiores do lado do adversário:** só se mediram pares.
-- **O tamanho do corpus.** O corpus do detetor é metade do corpus (27 obras), por isso os números são
-  mais baixos do que os da 1.8 no corpus inteiro (42% a 16 versos). Só servem para comparar as
-  experiências entre si.
+- **O tamanho do corpus.** O detetor só tem metade do corpus (27 obras), e os números ficam mais
+  baixos do que os da 1.8 no corpus inteiro (42% a 16 versos), provavelmente porque treina com menos
+  poesia. Só servem para comparar as experiências entre si.
 - **A versão em Kotlin:** não existe.
 
 ## O que fazer a seguir (precisa da tua decisão)
@@ -147,6 +169,16 @@ mesmo que no poema da 1.8, e os outros dão menos.
 4. **Um léxico maior, com palavras raras,** resolveria o resto. Mas cada palavra tem de passar pelas
    regras (sem duplo sentido, sem números), e esse trabalho de curadoria é teu.
 
+## Proveniência
+
+- As tabelas foram geradas pelo `tabela.py` a partir dos JSON e dos registos em `resultados/`, e
+  coladas aqui por script.
+- Os números da prosa foram conferidos contra elas a 22-12-2026 (ver o resultado negativo 6).
+- O tamanho da tabela e o do léxico vêm de scripts: o tamanho está em `resultados/tamanho_tabela.log`,
+  e o léxico foi contado nas listas do `../poema/verso.py`.
+- As corridas usaram o venv com o wordfreq 3.1.1 e o `detetor.py` tal como está no commit `997a5ed`.
+  As corridas sem `--fortes` saem iguais com o detetor de antes da alteração (é o primeiro controlo).
+
 ## Ficheiros
 
 - `verso_ctx.py`: o escritor e o leitor com contexto (por cima do `../poema/verso.py`).
@@ -155,5 +187,5 @@ mesmo que no poema da 1.8, e os outros dão menos.
 - `analise_pares.py`, `depura_ctx.py`, `tamanho_tabela.py`, `controlo_detetor.sh`, `corrida1.sh` a
   `corrida5.sh`: as análises, a depuração e as corridas, pela ordem.
 - `resultados/`: os registos e os JSON. Os poemas gerados não estão, porque saem iguais com as mesmas
-  sementes.
+  sementes (conferido byte a byte na E0 e na E1; nas variantes da E2 não foi conferido).
 - Os caminhos nos scripts são os da sessão onde foram feitos, e é preciso um venv com o wordfreq 3.1.1.
