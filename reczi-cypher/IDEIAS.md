@@ -68,12 +68,16 @@ novo (ponto 3).
    formal da conversa privada (ProVerif).
 9. Pôr pessoas a ler poemas.
 10. Regra nova: não acrescentar formatos.
-11. Novo: atacar a Quinas com as ferramentas de 2026 (procura automática de trilhos e redes
-    neuronais). É pesquisa, e não muda a app.
+11. Feito em dezembro: a Quinas contra as ferramentas de 2026. Caem 3 voltas das 21, e a 4.ª
+    aguentou (`pesquisa/cifras/FERRAMENTAS_2026.md`).
 12. Novo: um prazo para as chaves saltadas da conversa privada (falta decidir o prazo).
+13. Pedido teu: ao criar uma chave, avisar se o email já existe (na app e nos diretórios públicos).
+14. Pedido teu: o CERT.PT já instalado na app, com o email e a chave.
+15. Pedido teu: um botão "A chave ainda é válida?" em cada contacto, com atualização.
 
-A ordem nova: 6, 12, 7 e 11, e depois 8 e 9. Os pontos 6 a 12 estão em "Depois da 1.8", com o
-porquê. O ponto 11 pode correr ao lado de qualquer outro, porque não toca na app.
+A ordem nova: 6, 12 e 7, depois 8 e 9, e no fim 13, 14 e 15 (o 11 está feito). Os pontos 6 a 15
+estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e do email, e
+entraram a teu pedido.
 
 ## 0. Do teu lado
 
@@ -431,6 +435,12 @@ substituir um que se escreve (como o 7 substituiria o poema da 1.8).
   quantas voltas caem, e a margem que sobra das 21.
 - **Não muda a app.** Se encontrar um defeito, a resposta é uma Quinas v2, e a v1 continua a abrir.
   Entretanto o ChaCha20 e o HMAC continuam por fora.
+- **Feito (dezembro de 2026):** `pesquisa/cifras/FERRAMENTAS_2026.md`.
+  - Caem 3 voltas das 21, com ou sem chave relacionada: o SAT escolhe a entrada, e a
+    diferencial-linear vê um desvio de 2^-3.
+  - A 4.ª volta aguentou tudo o que se tentou.
+  - A margem passa de 10× para 7× sem chave relacionada.
+  - Não há defeito que peça uma v2. As voltas B (só colunas) são as fracas, se um dia houver uma.
 
 ### 12. Um prazo para as chaves saltadas
 
@@ -442,12 +452,64 @@ substituir um que se escreve (como o 7 substituiria o poema da 1.8).
   versão, e a versão antiga continua a ler-se. Não é um formato de mensagem.
 - **Decisão tua:** o prazo. Proponho 30 dias.
 
+### 13, 14 e 15. Chaves de fora: o email repetido, o CERT.PT e a validade
+
+Pedidos teus de 22-12-2026. Tocam na parte do PGP e do email, que estava fechada; entram no fim da
+lista, a teu pedido.
+
+**O que já se sabe (pesquisa de 22-12-2026):**
+- **O CERT.PT não criou uma chave nova: prolongou a mesma.** Impressão digital
+  `B83E AA3C F80B 25C8 7C65 184E 3AC9 DECE A0F7 ACFB`, RSA de 4096 bits, de 2015.
+  - A renovação foi assinada a 18-11-2026, e a chave vale até 17-11-2031. Faz isto de dois em dois
+    anos desde 2018.
+  - As 8 assinaturas da própria chave conferem (GnuPG).
+  - A cópia de 2024 acabava a 18-11-2026: é essa a "extinta".
+  - A impressão digital e a validade até 2031 conferem com o diretório Trusted Introducer (a rede
+    europeia de CERTs, lido a 22-12-2026). Segundo a pesquisa, a página RFC 2350 do CNCS dá a mesma
+    impressão digital; o site do CNCS não abriu daqui, por isso confirma lá no navegador.
+- **A app já aceita a renovação.** Importar a chave nova por cima da antiga junta as assinaturas
+  (`Vault.importContacts` faz `mergeCertificate`).
+- **A app não tem Internet, de propósito.** O `tools/auditar-apk.sh` confirma isso em cada versão. É
+  a garantia mais forte da app: mesmo com uma biblioteca comprometida, nada sai pela rede.
+
+**O que dá para fazer sem Internet** (recomendado):
+
+13. **Email repetido ao criar uma chave.**
+    - Na própria app: avisar se o email já está numa chave tua ou num contacto. Sem rede; é simples.
+    - Nos diretórios públicos: um botão "Procurar no keys.openpgp.org", que abre o navegador nessa
+      pesquisa. Este diretório só mostra emails confirmados pelo dono.
+    - O pedido revela o email ao diretório, por isso só acontece quando se carrega no botão.
+14. **CERT.PT de origem.** A app traz a chave pública do CERT.PT, com a impressão digital fixa no
+    código, e o email `cert@cert.pt`:
+    - um contacto pronto, sem ser preciso importar;
+    - o email do CERT.PT já escrito em "Enviar por email…" e no exemplo de "Assinar e verificar";
+    - cada versão da app traz a cópia mais recente da chave.
+15. **"A chave ainda é válida?"** em cada contacto, com o CERT.PT incluído.
+    - Sem rede, a app já sabe as datas: mostra "válida até…", "expirou a…" ou "revogada", e avisa
+      um mês antes de acabar.
+    - Para atualizar, o botão abre o navegador no keys.openpgp.org, já na chave certa (pela
+      impressão digital). O `.asc` descarregado abre-se com a app.
+    - **A app só aceita a atualização se a impressão digital for a mesma.** Assim, uma atualização
+      só pode prolongar ou revogar a chave, e nunca trocá-la por outra.
+    - **Se o CERT.PT um dia mudar de chave** (impressão digital nova), a app não a aceita sozinha. É
+      preciso a chave nova vir assinada pela antiga, ou confirmar a impressão digital no site do
+      CNCS. Também pode vir numa versão nova da app.
+
+**A alternativa, com Internet:** a app ia ao keys.openpgp.org (ou ao diretório do próprio domínio,
+WKD) e atualizava sozinha. O que custa:
+- perde a garantia de não ter rede;
+- cada verificação diz ao servidor que chaves tens;
+- uma troca de chave automática é o ataque clássico de substituição de chaves.
+
+**Decisão tua:** sem Internet (o navegador faz a parte da rede) ou com Internet. Recomendo sem.
+
 Porquê esta ordem:
 - O 6 fecha o maior limite do que é novo. O desenho novo segue um padrão analisado, e falta o teu OK.
 - O 12 é pequeno e fecha uma recomendação da especificação.
 - O 7 é o maior e o mais incerto, por isso vem depois e só com medida.
-- O 11 não toca na app, por isso pode ir ao lado de qualquer outro.
+- O 11 está feito.
 - O 8 e o 9 podem ir em qualquer altura.
+- O 13, o 14 e o 15 ficam no fim, como pediste. Sem Internet, são pequenos.
 
 ## O que a pesquisa de dezembro mudou
 
@@ -490,7 +552,8 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 | A conversa privada e o poema novo não foram revistos por mais ninguém | Ponto 8 |
 | Os três ataques de 2026 ao Double Ratchet | Testados: nenhum passa, e há um teste para cada um (`AUDITORIA.md`) |
 | As chaves saltadas da conversa privada não têm prazo | Ponto 12 |
-| A Quinas não foi atacada com as ferramentas automáticas de hoje | Ponto 11 |
+| A Quinas não tinha sido atacada com as ferramentas automáticas de hoje | Feito (ponto 11): caem 3 das 21 voltas, margem de 7× |
+| A cópia antiga da chave do CERT.PT expirou a 18-11-2026 | A mesma chave foi prolongada até 17-11-2031: importar por cima. Depois, pontos 14 e 15 |
 | O PGP não resiste a um computador quântico | Esperar: não se mexe no PGP, e o PGP pós-quântico está partido em dois formatos. As camadas do código já resistem |
 
 ## Parado: menu de email
@@ -543,6 +606,8 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Ponto 11, a Quinas contra as ferramentas de 2026 (dezembro de 2026).**
+  `pesquisa/cifras/FERRAMENTAS_2026.md`: caem 3 voltas das 21, e a 4.ª aguentou; margem de 7×.
 - **Pesquisa do estado da arte (dezembro de 2026, depois da 1.8.0).** `pesquisa/ESTADO_DA_ARTE.md`:
   - projetos parecidos;
   - esconder texto em texto;

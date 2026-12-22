@@ -78,13 +78,17 @@ com um contador. Não há números escolhidos à mão.
 | Bateria estatística (1 MB) | pior \|z\| = 1,4 |
 | Avalanche (chave e nonce) | 0,50 |
 | Voltas reduzidas (diferencial, cubos, integral) | cai até 2 voltas; com chave relacionada, até 3. Com 4 e mais, nada |
+| Ferramentas de 2026 (dezembro): trilhos com SAT, diferencial-linear com até 2^30 pares, rede neuronal | cai até **3 voltas**, com e sem chave relacionada. Com 4, nada (`pesquisa/cifras/FERRAMENTAS_2026.md`) |
 | Chaves fracas, 40 chaves com 3 e 4 voltas | nenhuma |
 | Falsificações, em 9 formas diferentes | 0 em 3000 em cada uma |
 | Rotacional (próprio das cifras ARX) | só passa 1 volta |
 | Nonce repetido | vaza o 1.º bloco diferente, como qualquer cifra de fluxo (na app o nonce é aleatório, de 16 bytes) |
 
-**Margem:** 21 voltas contra 3 quebradas dá 7× (10× sem chave relacionada, e na app ninguém
-escolhe as chaves: saem de HMAC). A melhor das outras cinco tinha 8× sem autenticação.
+**Margem:** 21 voltas contra 3 quebradas dá 7×, com ou sem chave relacionada (na app ninguém
+escolhe as chaves: saem de HMAC). Até dezembro de 2026 contava 10× sem chave relacionada; as
+ferramentas de 2026 tiraram mais uma volta. A melhor das outras cinco tinha 8× sem autenticação,
+medida com as ferramentas antigas. Para comparar: o ChaCha perde a chave com 7 a 7,5 das 20 voltas
+(uns 2,7×), e o Ascon com 7 das 12 da inicialização (1,7×).
 
 ## O que os testes da app garantem
 

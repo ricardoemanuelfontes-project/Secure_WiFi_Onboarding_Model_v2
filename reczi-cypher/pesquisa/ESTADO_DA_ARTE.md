@@ -109,6 +109,8 @@ Fontes: [NICETEXT](https://wiretapped.mirrorservice.org/steganography/nicetext/i
 - **O que falta à Quinas:** foi atacada com diferenciais escolhidos à mão, cubos, integral e
   rotacional, e não com estas ferramentas. Isto passa a ser um ponto do plano. É pesquisa em
   Python, que não muda a app.
+  - **Feito a seguir** (`pesquisa/cifras/FERRAMENTAS_2026.md`): caem 3 voltas das 21, com ou sem
+    chave relacionada, e a 4.ª aguentou. A margem passa de 10× para 7× sem chave relacionada.
 
 ### Cascata, compromisso de chave, derivação
 

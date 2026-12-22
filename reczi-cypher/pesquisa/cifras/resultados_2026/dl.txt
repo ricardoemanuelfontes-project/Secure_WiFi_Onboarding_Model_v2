@@ -1,0 +1,14 @@
+3 voltas, 2^22 pares por entrada, 32768 testes, 329 s
+  pior |z| = 7.37 (bit 55, bit 30 da porta)
+  ALARMES (|z| >= 5): 17; os maiores:
+    bit 55 -> bit 30 da porta: z = -7.4, desvio = -0.00360 (2^-8.1)
+    bit 53 -> bit 28 da porta: z = -7.3, desvio = -0.00355 (2^-8.1)
+    bit 40 -> bit 15 da porta: z = -7.1, desvio = -0.00345 (2^-8.2)
+    bit 39 -> bit 14 da porta: z = -7.1, desvio = -0.00345 (2^-8.2)
+    bit 34 -> bit 9 da porta: z = -6.8, desvio = -0.00333 (2^-8.2)
+    bit 54 -> bit 29 da porta: z = -6.7, desvio = -0.00325 (2^-8.3)
+    bit 45 -> bit 20 da porta: z = -6.4, desvio = -0.00312 (2^-8.3)
+    bit 56 -> bit 31 da porta: z = -6.3, desvio = -0.00308 (2^-8.3)
+4 voltas, 2^22 pares por entrada, 32768 testes, 403 s
+  pior |z| = 4.27 (bit 75, bit 31 da porta)
+  nenhum alarme

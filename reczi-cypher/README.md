@@ -362,7 +362,10 @@ inventadas e atacadas para isto (ver `pesquisa/cifras/`). É uma camada a mais, 
 tiver uma falha, o ChaCha20 continua lá; se for o ChaCha20 a cair, quem o tirar encontra a Quinas e
 não o PGP. Custa 8 bytes por mensagem (a etiqueta dela). As mensagens da 1.4 à 1.4.6 continuam a
 abrir; essas versões não abrem as mensagens novas com código. Pormenores em
-[CIFRA_QUINAS.md](CIFRA_QUINAS.md). Fica guardada só a chave derivada, dentro do cofre. Se mudarem a frase, as mensagens antigas com código deixam de
+[CIFRA_QUINAS.md](CIFRA_QUINAS.md). Em dezembro de 2026 foi atacada com as ferramentas de hoje: caem 3
+das 21 voltas, e a 4.ª aguentou
+([pesquisa/cifras/FERRAMENTAS_2026.md](pesquisa/cifras/FERRAMENTAS_2026.md)). Fica guardada só a
+chave derivada, dentro do cofre. Se mudarem a frase, as mensagens antigas com código deixam de
 abrir.
 
 **"Responder" sem assinatura (1.6).** Uma mensagem no modo compacto não leva assinatura, e por isso

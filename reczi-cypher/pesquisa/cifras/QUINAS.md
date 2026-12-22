@@ -38,10 +38,14 @@ e de cada uma fica só o que os ataques deixaram de pé.
 | Falsificar: mudar 1 bit, cortar ou acrescentar 1 byte, cortar um bloco, trocar blocos, etiqueta ao acaso, outro nonce, outros dados associados | **0 em 3000** em cada uma das 9 formas |
 | Nonce repetido | vaza o 1.º bloco diferente (como qualquer cifra de fluxo); depois o estado diverge (0,499) |
 | Rotacional (próprio das cifras ARX) | só passa 1 volta, com ou sem as constantes |
+| Ferramentas de 2026 (dezembro, depois da 1.8): trilhos com SAT, diferencial-linear com até 2^30 pares, rede neuronal | cai até **3 voltas**, com e sem chave relacionada; com 4, nada. Ver `FERRAMENTAS_2026.md` |
 
 **Margem:** 21 voltas contra 3 quebradas com chave relacionada dá **7×**; sem chave relacionada (na
 app as chaves saem de HMAC, ninguém as escolhe), 21 contra 2 dá 10×. A melhor das cinco era a
 Tordesilhas, com 8×.
+
+**Atualização de dezembro de 2026:** com as ferramentas de hoje (`FERRAMENTAS_2026.md`) caem 3 voltas
+também sem chave relacionada. A margem fica em **7×** nos dois casos.
 
 **Uma correção à minha expectativa:** esperava que as constantes de ouro fossem o que trava o
 ataque rotacional, e não são. Sem elas, o ataque também não passa da 1.ª volta: quem o trava são

@@ -295,9 +295,10 @@ Já identificados e ainda não feitos.
   código mais delicado da app.
 - **A Quinas não foi analisada por mais ninguém.** Passou os ataques da pesquisa (`pesquisa/cifras/`)
   com margem de 7×, mas um só atacante durante horas não prova que seja forte. Por isso fica por
-  dentro do ChaCha20 e do HMAC, e nunca sozinha. Ainda não foi atacada com as ferramentas de hoje
-  para cifras deste tipo: procura automática de trilhos (SAT, MILP) e distinguidores com redes
-  neuronais (`pesquisa/ESTADO_DA_ARTE.md`, secção 3).
+  dentro do ChaCha20 e do HMAC, e nunca sozinha. Em dezembro de 2026 foi atacada também com as
+  ferramentas de hoje para cifras deste tipo (procura automática de trilhos com SAT, diferencial-linear
+  com até mil milhões de pares, rede neuronal): caem 3 voltas das 21, com ou sem chave relacionada, e a
+  4.ª aguentou. A margem é de 7× (`pesquisa/cifras/FERRAMENTAS_2026.md`).
 - **As chaves saltadas da conversa privada não têm prazo.** Guardam-se até 200, sem data. A
   especificação do Double Ratchet recomenda apagá-las ao fim de algum tempo: quem atrasar uma
   mensagem de propósito e depois apreender o telemóvel encontra lá a chave dela.
