@@ -1,10 +1,12 @@
 # Ideias para o Reczi cypher
 
 O plano de trabalho, repensado depois da 1.6.0 (dezembro de 2026), outra vez depois de uma revisão
-dos disfarces, e outra vez no fim da 1.8.0. O ponto 1 saiu na 1.7.0, o ponto 2 está na pesquisa e
-os pontos 3, 4 e 5 saíram na 1.8.0. O que vem a seguir está em "Depois da 1.8". O que já está feito
-está no `README.md`; os limites, no `THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar
-no projeto noutra sessão começa por aqui.
+dos disfarces, outra vez no fim da 1.8.0, e outra vez depois de uma pesquisa do estado da arte
+(`pesquisa/ESTADO_DA_ARTE.md`). O ponto 1 saiu na 1.7.0, o ponto 2 está na pesquisa e os pontos 3,
+4 e 5 saíram na 1.8.0. O que vem a seguir está em "Depois da 1.8", e o que a pesquisa mudou está em
+"O que a pesquisa de dezembro mudou". O que já está feito está no `README.md`; os limites, no
+`THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar no projeto noutra sessão começa
+por aqui.
 
 ## O que mudou desde a primeira lista
 
@@ -59,13 +61,19 @@ novo (ponto 3).
 3. Feito na 1.8.0: o poema novo.
 4. Feito na 1.8.0: a conversa privada.
 5. Feito na 1.8.0: a revisão às cegas, e as correções do que encontrou.
-6. A seguir: ligar o começo da conversa privada às chaves PGP.
-7. Um poema que escolha as palavras pelo contexto.
-8. Repetir a revisão às cegas na conversa privada e no poema novo (precisa do teu OK).
+6. A seguir: ligar o começo da conversa privada às chaves PGP, **sem assinaturas** (desenho novo,
+   precisa do teu OK).
+7. Um poema que escolha as palavras pelo contexto, só com aritmética inteira.
+8. Repetir a revisão às cegas na conversa privada e no poema novo (precisa do teu OK), e um modelo
+   formal da conversa privada (ProVerif).
 9. Pôr pessoas a ler poemas.
 10. Regra nova: não acrescentar formatos.
+11. Novo: atacar a Quinas com as ferramentas de 2026 (procura automática de trilhos e redes
+    neuronais). É pesquisa, e não muda a app.
+12. Novo: um prazo para as chaves saltadas da conversa privada (falta decidir o prazo).
 
-Os pontos 6 a 10 estão em "Depois da 1.8", com o porquê desta ordem.
+A ordem nova: 6, 12, 7 e 11, e depois 8 e 9. Os pontos 6 a 12 estão em "Depois da 1.8", com o
+porquê. O ponto 11 pode correr ao lado de qualquer outro, porque não toca na app.
 
 ## 0. Do teu lado
 
@@ -337,20 +345,33 @@ O projeto repensado no fim da 1.8.
 - **O código mais delicado só foi revisto por quem o escreveu.** São a conversa privada e a Quinas.
 - **Tudo foi feito por um só autor com um modelo de IA**, sem auditoria humana.
 
-### 6. Ligar o começo da conversa privada às chaves PGP
+### 6. Ligar o começo da conversa privada às chaves PGP (desenho novo)
 
 - **O problema:** na conversa privada, o código é tudo. Quem o souber lê as mensagens até à primeira
-  resposta e pode fazer-se passar por um dos dois.
-- **A ideia, ao estilo do X3DH do Signal:**
-  - a primeira mensagem de cada conversa junta ao arranque uma troca com a subchave de encriptação
-    PGP do contacto (cv25519);
-  - essa troca vai assinada com a chave de quem envia.
-  - Assim, só o dono da chave lê o começo, e só o contacto verdadeiro o pode ter escrito. O código
-    continua a fechar a camada de fora.
+  resposta e pode fazer-se passar por um dos dois. Quem copiar o telemóvel também, porque o código
+  fica lá.
+- **A ideia antiga:** juntar ao arranque uma troca com a subchave de encriptação PGP do contacto, e
+  assinar essa troca com a chave de quem envia.
+- **O que a pesquisa mudou** (`pesquisa/ESTADO_DA_ARTE.md`, secção 6):
+  - Uma assinatura PGP é uma prova de autoria que qualquer pessoa pode verificar, para sempre.
+  - O X3DH do Signal não assina as mensagens: autentica com trocas Diffie-Hellman, por isso é
+    negável. O PQXDH perdeu parte disto por causa de uma assinatura.
+- **O desenho novo, o padrão Noise KKpsk0** (analisado formalmente):
+  - a primeira mensagem junta três coisas: uma troca da chave efémera com a subchave cv25519 do
+    contacto, uma troca da minha subchave cv25519 com a dele, e o código como segredo partilhado;
+  - depois segue o Double Ratchet de hoje, sem mudanças.
+- **O que se ganha:**
+  - só o dono da chave lê o começo;
+  - só o contacto verdadeiro o pode ter escrito;
+  - nada disto prova nada a um terceiro;
+  - quem só tiver o código, ou uma cópia do telemóvel sem a palavra-passe PGP, já não lê o começo.
 - **O que custa:**
   - a primeira mensagem de cada conversa pede a palavra-passe da chave, dos dois lados;
   - só dá com chaves Curve25519, não com RSA;
-  - é um formato novo da conversa, e a versão 1 continua a abrir.
+  - é a versão 2 do formato da conversa, e a versão 1 continua a abrir;
+  - usa as chaves PGP, mas não mexe no PGP.
+- **Decisão tua:** negável (o desenho novo) ou com prova de autoria (a ideia antiga). Recomendo o
+  negável.
 
 ### 7. Um poema que escolha as palavras pelo contexto
 
@@ -364,11 +385,25 @@ O projeto repensado no fim da 1.8.
 - **Como:** primeiro em Python, medido com a mesma régua no corpus inteiro, como se fez na 1.8. Só
   passa para a app se ganhar.
 - **Meta:** o modelo de pares abaixo de 10% com 16 versos.
+- **O que a pesquisa acrescentou** (`pesquisa/ESTADO_DA_ARTE.md`, secção 2):
+  - Os métodos "demonstravelmente seguros" (Meteor, Discop, iMEC e os de 2025 e 2026) só garantem
+    que o texto não se distingue do modelo. O poema já tem isso em relação ao seu modelo; o que
+    falta é um modelo melhor. É exatamente este ponto.
+  - **Regra nova: só aritmética inteira.** Com probabilidades em vírgula flutuante, dois telemóveis
+    diferentes não leem o mesmo poema. Um estudo de 2026 falhou em todas as mensagens com hardware
+    diferente. Tabelas inteiras, fixas e presas por SHA-256, como hoje.
+  - Trocar o Huffman por codificação por intervalos, também inteira, segue melhor as probabilidades
+    de cada par de palavras e esconde mais bits por verso.
+  - Cuidado com as palavras raras: a precisão finita apaga a cauda, e isso deixa marca.
 
 ### 8. Repetir a revisão às cegas
 
 - **O quê:** a conversa privada, o poema novo e o selo v5, que a primeira revisão não viu.
 - **Precisa do teu OK**, porque é outra sessão a correr.
+- **Com um modelo formal da conversa privada:** a análise de 2026 do Double Ratchet foi feita no
+  ProVerif, e os modelos estão publicados. Modelar a conversa privada da mesma maneira (com a raiz
+  do código e a Quinas como cifra ideal) é a revisão de fora mais barata do protocolo. Os três
+  ataques que essa análise encontrou já têm teste aqui, e nenhum passa (`AUDITORIA.md`).
 
 ### 9. Pôr pessoas a ler
 
@@ -382,10 +417,60 @@ O projeto repensado no fim da 1.8.
 Cada formato publicado tem de abrir para sempre. A partir da 1.8, um formato novo só entra se
 substituir um que se escreve (como o 7 substituiria o poema da 1.8).
 
+### 11. A Quinas contra as ferramentas de 2026
+
+- **O problema:** a Quinas foi atacada com diferenciais escolhidos à mão, cubos, integral e
+  rotacional. Hoje as cifras deste tipo (somas, rotações e ou-exclusivos) atacam-se com:
+  - procura automática de trilhos diferenciais e lineares (resolvedores SAT, SMT e MILP:
+    CryptoSMT, CASCADA, ArxPy);
+  - distinguidores com redes neuronais (Gohr, 2019), que no Speck viram mais voltas do que os
+    métodos clássicos.
+- **O modo já é conhecido** (duplex com chave, como o Ascon, com provas). O que é inventado é a
+  permutação, e é aí que os ataques vão.
+- **Como:** em Python, na pesquisa (`pesquisa/cifras/`), com o protótipo que já existe. A medida é
+  quantas voltas caem, e a margem que sobra das 21.
+- **Não muda a app.** Se encontrar um defeito, a resposta é uma Quinas v2, e a v1 continua a abrir.
+  Entretanto o ChaCha20 e o HMAC continuam por fora.
+
+### 12. Um prazo para as chaves saltadas
+
+- **O problema:** a conversa privada guarda até 200 chaves de mensagens saltadas, sem data. Quem
+  atrasar uma mensagem de propósito e depois apreender o telemóvel encontra a chave dela.
+- **A ideia:** é a recomendação da especificação do Double Ratchet. Cada chave saltada guarda a data,
+  e apaga-se ao fim de um prazo.
+- **O que custa:** uma mensagem que chegue depois do prazo já não abre. O estado guardado muda de
+  versão, e a versão antiga continua a ler-se. Não é um formato de mensagem.
+- **Decisão tua:** o prazo. Proponho 30 dias.
+
 Porquê esta ordem:
-- O 6 fecha o maior limite do que é novo, e é pequeno.
+- O 6 fecha o maior limite do que é novo. O desenho novo segue um padrão analisado, e falta o teu OK.
+- O 12 é pequeno e fecha uma recomendação da especificação.
 - O 7 é o maior e o mais incerto, por isso vem depois e só com medida.
+- O 11 não toca na app, por isso pode ir ao lado de qualquer outro.
 - O 8 e o 9 podem ir em qualquer altura.
+
+## O que a pesquisa de dezembro mudou
+
+Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
+
+- **Confirmado:**
+  - a BouncyCastle 1.87 e a PGPainless 1.7.8 são as versões certas, já com as correções dos CVE
+    de 2026;
+  - as defesas do Android são as recomendadas contra o spyware que lê o ecrã;
+  - a verificação das dependências já existe.
+- **Testado:** os três ataques de 2026 ao Double Ratchet não passam na conversa privada. Há agora um
+  teste para cada um, confirmado por mutação (`AUDITORIA.md`).
+- **Mudou o plano:**
+  - o ponto 6 fica sem assinaturas;
+  - o ponto 7 só com aritmética inteira;
+  - entram os pontos 11 e 12;
+  - o ponto 8 ganha um modelo formal.
+- **Pós-quântico:**
+  - as camadas do código já resistem;
+  - o PGP não resiste, e não se mexe: era mexer no PGP, e o PGP pós-quântico está partido em dois
+    formatos incompatíveis;
+  - na conversa privada, o ML-KEM não cabe num poema.
+- **Posto de lado:** ver "Cortado".
 
 ## Vulnerabilidades e o que fazer
 
@@ -403,6 +488,10 @@ Porquê esta ordem:
 | Um modelo de pares de palavras apanha 96% das mensagens inteiras no poema da 1.8 | Ponto 7 |
 | Na conversa privada, quem tem o código lê até à primeira resposta e faz-se passar | Ponto 6 |
 | A conversa privada e o poema novo não foram revistos por mais ninguém | Ponto 8 |
+| Os três ataques de 2026 ao Double Ratchet | Testados: nenhum passa, e há um teste para cada um (`AUDITORIA.md`) |
+| As chaves saltadas da conversa privada não têm prazo | Ponto 12 |
+| A Quinas não foi atacada com as ferramentas automáticas de hoje | Ponto 11 |
+| O PGP não resiste a um computador quântico | Esperar: não se mexe no PGP, e o PGP pós-quântico está partido em dois formatos. As camadas do código já resistem |
 
 ## Parado: menu de email
 
@@ -426,13 +515,24 @@ Porquê esta ordem:
   chaves, sim (ponto 4).
 - **Trocar o PGP por uma cifra própria.** O PGP e o email ficam como estão. A Quinas existe (ver
   `CIFRA_QUINAS.md`), mas só por dentro do ChaCha20: nunca sozinha.
+- **Da pesquisa de dezembro** (as razões estão em `pesquisa/ESTADO_DA_ARTE.md`):
+  - **honey encryption** (uma chave errada dá uma mensagem falsa plausível): não serve com etiquetas
+    nem com PGP por dentro, porque quem experimenta códigos reconhece o PGP;
+  - **ML-KEM na conversa privada:** mais de 1 KB por mensagem, o que num poema dava milhares de
+    palavras. A raiz do código já resiste;
+  - **PGP pós-quântico, por agora:** era mexer no PGP, e a RFC 9980 e o GnuPG não se entendem;
+  - **caracteres invisíveis** (como o Oversec): apagam-se ao copiar e detetam-se com uma linha de
+    código;
+  - **PAKE para combinar o código à distância:** o código combina-se em pessoa. Fica anotado para o
+    dia em que se quiser combinar por telefone.
 
 ## Regras que continuam
 
 - Cada defesa nova tem um teste que falha sem ela, confirmado por mutação. Foram apanhadas:
   - na 1.6, 11 de 11;
   - na 1.7, 16 de 16;
-  - na 1.8, 31 de 32 (a que sobrou é equivalente).
+  - na 1.8, 31 de 32 (a que sobrou é equivalente);
+  - depois da 1.8, nos testes dos ataques de 2026, 4 de 4.
 
   Ver `AUDITORIA.md`.
 - Um formato publicado nunca muda. As melhorias vão para formatos novos, e as mensagens antigas
@@ -443,6 +543,16 @@ Porquê esta ordem:
 
 ## Feito
 
+- **Pesquisa do estado da arte (dezembro de 2026, depois da 1.8.0).** `pesquisa/ESTADO_DA_ARTE.md`:
+  - projetos parecidos;
+  - esconder texto em texto;
+  - cifras;
+  - pós-quântico;
+  - Android;
+  - qualidade.
+
+  Com ela vieram três testes novos na conversa privada, um por cada ataque de 2026 ao Double
+  Ratchet: nenhum passa, e as quatro mutações foram apanhadas.
 - **Pontos 3, 4 e 5 (1.8.0).** Ver as secções 3, 4 e 5, e a secção da 1.8 no `AUDITORIA.md`.
   - **Poema novo (Cancioneiro):** dados só nas palavras de conteúdo, com rima, métrica, tema, título
     e desgarrada. O selo v5 esconde o tamanho. O léxico é gerado do protótipo em Python e fica preso

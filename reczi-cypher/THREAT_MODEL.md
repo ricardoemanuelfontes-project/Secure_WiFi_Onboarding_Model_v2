@@ -93,6 +93,7 @@ depende só da chave do Keystore.
 | Pontos de ordem baixa do X25519 não passam | A BouncyCastle recusa o acordo de chaves, e a app diz "danificada"; na conversa privada há ainda uma verificação própria (redundante: a mutação que a tira sobrevive, porque a BouncyCastle já recusa) | `Ataques16Test.lowOrderX25519PointsAreRefusedCleanly`; `ConversaPrivadaTest.lowOrderKeysAreRefused`, `aStolenStateCannotForceKnownKeysWithALowOrderKey` |
 | Conversa privada: copiar um telemóvel mais tarde não abre as mensagens que já passaram (sigilo para trás) | Double Ratchet (o do Signal) com X25519, HKDF-SHA256, HMAC-SHA256 e ChaCha20-Poly1305 da BouncyCastle, e a Quinas por dentro; cada mensagem tem a sua chave, apagada ao abrir. Exceção: as mensagens antes da primeira resposta (ver secção 5) | `core/ConversaPrivada.kt`; `ConversaPrivadaTest.copyingThePhoneLaterDoesNotOpenOldMessages` |
 | Conversa privada: um estado roubado deixa de servir depois de uma volta (cura) | Cada resposta traz uma chave X25519 nova, que muda a raiz | `ConversaPrivadaTest.aStolenStateStopsWorkingAfterARoundTrip` |
+| Conversa privada: os três ataques ao Double Ratchet publicados em 2026 (Cheval, Jacomme e Richards, IEEE S&P 2026) não passam | Sem corrente de receção, recusa (não tira chaves de um valor vazio); o cabeçalho é autenticado tal como vem escrito (uma chave X25519 com o bit 255 trocado não reabre um começo); um começo só fica se a mensagem abrir com ele, e o estado nunca guarda as chaves iniciais | `ConversaPrivadaTest.theEmptyChainAttackIsRefused`, `aReplayWithTheKeyWrittenDifferentlyIsRefused`, `aHalfBuiltConversationIsNeverKept`; `pesquisa/ESTADO_DA_ARTE.md` |
 | Conversa privada: cada mensagem abre uma só vez; repetida, alterada ou de uma conversa que já acabou, é recusada e não muda nada | O estado novo só se guarda depois de a mensagem abrir; as chaves de começo já vistas não voltam a abrir; o cabeçalho vai autenticado | `ConversaPrivadaTest.eachMessageOpensOnlyOnce`, `tamperedMessagesAreRefusedAndChangeNothing`, `throughTheVault` |
 | Conversa privada: mensagens perdidas ou fora de ordem abrem, sem deixar prender a app | Guardam-se até 50 chaves saltadas por corrente e 200 no total; mais do que isso é recusado | `ConversaPrivadaTest.outOfOrderAndLostMessagesStillOpen`, `tooManySkippedMessagesAreRefused`, `hostileMessagesNeverBreakIt` |
 | Conversa privada: começarem os dois ao mesmo tempo acaba numa conversa só, e um recomeço do contacto é aceite | Desempate pela chave de começo menor, igual dos dois lados | `ConversaPrivadaTest.bothStartingAtTheSameTimeEndsInOneConversation`, `aRestartedConversationIsAdoptedAndTheOldOneEnds` |
@@ -266,6 +267,16 @@ O que a app não garante, e onde isso está.
 - **Os testes correm no computador** (Robolectric), não num telemóvel. O comportamento do Keystore
   real (StrongBox, chaves "só desbloqueado") é imitado nos testes (`MemoryVaultKeys` em
   `UnlockedKeyTest`); falta confirmá-lo num Android 15 a sério.
+- **Computadores quânticos.** O PGP (Curve25519 ou RSA) não lhes resiste: quem guardar as mensagens
+  hoje poderá lê-las no dia em que houver um computador quântico grande. O NIST manda deixar estes
+  algoritmos depois de 2030 (NIST IR 8547). As camadas do código secreto são simétricas e resistem,
+  se a frase for forte. Na conversa privada, as trocas X25519 não resistem, mas a raiz sai do código:
+  é preciso também o código. O PGP pós-quântico existe (RFC 9980), mas não se pôs: era mexer no PGP,
+  e o GnuPG usa outro formato, incompatível (`pesquisa/ESTADO_DA_ARTE.md`, secção 4).
+- **Análise forense de um telemóvel ligado.** As ferramentas comerciais extraem dados de telemóveis
+  Android normais, mesmo bloqueados, sobretudo se já foram desbloqueados desde que ligaram
+  (fugas de 2024 e 2025). Desligado, as chaves não estão na memória. Para quem corre mais risco:
+  desligar o telemóvel antes de o largar, e um sistema mais duro (GrapheneOS).
 - **Auto-auditoria.** Quem fez a app auditou-a. É necessário, não é suficiente.
 
 ## 6. Em aberto
@@ -284,7 +295,12 @@ Já identificados e ainda não feitos.
   código mais delicado da app.
 - **A Quinas não foi analisada por mais ninguém.** Passou os ataques da pesquisa (`pesquisa/cifras/`)
   com margem de 7×, mas um só atacante durante horas não prova que seja forte. Por isso fica por
-  dentro do ChaCha20 e do HMAC, e nunca sozinha.
+  dentro do ChaCha20 e do HMAC, e nunca sozinha. Ainda não foi atacada com as ferramentas de hoje
+  para cifras deste tipo: procura automática de trilhos (SAT, MILP) e distinguidores com redes
+  neuronais (`pesquisa/ESTADO_DA_ARTE.md`, secção 3).
+- **As chaves saltadas da conversa privada não têm prazo.** Guardam-se até 200, sem data. A
+  especificação do Double Ratchet recomenda apagá-las ao fim de algum tempo: quem atrasar uma
+  mensagem de propósito e depois apreender o telemóvel encontra lá a chave dela.
 
 ## 7. Suposições
 
@@ -301,8 +317,8 @@ Já identificados e ainda não feitos.
    medida, e isso é um achado. Foi assim que se validaram `AttackTest`, `UnlockedKeyTest`,
    `LockedStoreTest`, `AuditoriaCorrecoesTest`, `Ataques16Test`, na 1.7 `CodeWordsTest`,
    `InspectBackupTest` e os fluxos da app, e na 1.8 `CancioneiroTest`, `ConversaPrivadaTest`,
-   `ConversaPrivadaAppTest`, `RevisaoCegaTest` e `RevisaoCegaAppTest` (as mutações estão em
-   `AUDITORIA.md`).
+   `ConversaPrivadaAppTest`, `RevisaoCegaTest` e `RevisaoCegaAppTest`, e depois da 1.8 os testes
+   dos ataques de 2026 ao Double Ratchet (as mutações estão em `AUDITORIA.md`).
 3. Corre `tools/auditar-apk.sh` sobre o APK que tens instalado.
 4. Compila de novo e compara o SHA-256 do APK (secção Compilação reprodutível do `README.md`).
 5. Usa o desfazedor (`reczi-desfazer.jar`) para confirmar que por baixo de um disfarce só está

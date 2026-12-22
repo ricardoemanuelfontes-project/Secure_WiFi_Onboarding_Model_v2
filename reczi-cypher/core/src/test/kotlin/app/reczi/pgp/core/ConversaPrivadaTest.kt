@@ -198,6 +198,83 @@ class ConversaPrivadaTest {
         assertEquals("ainda cá estou", p.ruiOpens(p.anaSends("ainda cá estou")))
     }
 
+    // -----------------------------------------------------------------------------------------
+    // Os três ataques de 2026 ao Double Ratchet (Cheval, Jacomme e Richards, "Automated formal
+    // analysis of Signal's Double Ratchet: attacks, fixes and security proofs", IEEE S&P 2026), um a
+    // um, contra a conversa privada. Nenhum passa aqui (ver pesquisa/ESTADO_DA_ARTE.md).
+
+    /**
+     * 1. A corrente vazia (o ataque à especificação): quem começa ainda não tem corrente de receção.
+     *    Se a app tirasse chaves de uma corrente vazia (um valor por omissão), quem escrevesse com essa
+     *    chave conhecida passava pelo contacto. A especificação passou a dizer que tirar chaves de uma
+     *    corrente vazia tem de falhar; aqui falha.
+     */
+    @Test
+    fun theEmptyChainAttackIsRefused() {
+        val p = Par()
+        val m1 = p.anaSends("começo") // a Ana começou: ainda não tem corrente de receção
+        assertNull(p.a!!.ckr)
+        val header = byteArrayOf(1) + p.a!!.dhr!! + byteArrayOf(0, 0, 0, 0) // a chave que a Ana espera do Rui
+        for (mk in listOf(mac(ByteArray(32), byteArrayOf(1)), ByteArray(32))) {
+            assertNull(ConversaPrivada.decrypt(p.a, secret, ana, header + forge(mk, header, "sou o Rui")), "corrente vazia")
+        }
+        // E a conversa segue.
+        assertEquals("começo", p.ruiOpens(m1))
+        assertEquals("resposta", p.anaOpens(p.ruiSends("resposta")))
+    }
+
+    /**
+     * 2. A repetição com a chave escrita de outra maneira (libsignal): o X25519 ignora o bit mais alto
+     *    da chave pública, por isso a mesma chave tem duas escritas com o mesmo segredo. Na libsignal,
+     *    uma primeira mensagem repetida com esse bit trocado passava pelo filtro das repetidas e abria
+     *    outra vez. Aqui o cabeçalho inteiro, com a chave tal como vem escrita, é autenticado.
+     */
+    @Test
+    fun aReplayWithTheKeyWrittenDifferentlyIsRefused() {
+        val p = Par()
+        val m1 = p.anaSends("começo")
+        assertEquals("começo", p.ruiOpens(m1))
+        val mexida = m1.copyOf().also { it[32] = (it[32].toInt() xor 0x80).toByte() } // o bit 255 da chave
+        // A premissa do ataque: as duas escritas dão o mesmo segredo.
+        val inicialRui = X25519PrivateKeyParameters(kdf(secret, "Reczi conversa v1".toByteArray(), "chave inicial / $rui", 32))
+        assertContentEquals(x25519(inicialRui, m1.copyOfRange(1, 33)), x25519(inicialRui, mexida.copyOfRange(1, 33)))
+        val before = p.r!!.encode()
+        assertNull(ConversaPrivada.decrypt(p.r, secret, rui, mexida), "não abre outra vez")
+        assertNull(ConversaPrivada.decrypt(null, secret, rui, mexida), "nem num telemóvel sem conversa")
+        assertContentEquals(before, p.r!!.encode())
+        assertEquals("segue", p.anaOpens(p.ruiSends("segue")))
+    }
+
+    /**
+     * 3. O estado fraco (libsignal): uma mensagem com o cabeçalho de um começo novo, mas que só abria
+     *    com a conversa que já existia, deixava guardado o estado novo, com uma chave de médio prazo
+     *    que já devia ter sido apagada. Aqui um começo novo só fica se a mensagem abrir com ele, e o
+     *    estado guardado nunca leva as chaves iniciais (essas saem do código).
+     */
+    @Test
+    fun aHalfBuiltConversationIsNeverKept() {
+        val p = Par()
+        val m1 = p.anaSends("começo")
+        assertNotNull(p.ruiOpens(m1))
+        val aceite = p.r!!.encode()
+        assertNotNull(p.anaOpens(p.ruiSends("resposta")))
+        val m2 = p.anaSends("dois")
+        val before = p.r!!.encode()
+        // O corpo de uma mensagem da conversa que existe, com a chave de um começo (velho ou novo) no cabeçalho.
+        for (k in listOf(m1.copyOfRange(1, 33), X25519PrivateKeyParameters(SecureRandom()).generatePublicKey().encoded)) {
+            val t = m2.copyOf()
+            k.copyInto(t, 1)
+            assertNull(ConversaPrivada.decrypt(p.r, secret, rui, t))
+        }
+        assertContentEquals(before, p.r!!.encode())
+        assertEquals("dois", p.ruiOpens(m2))
+        // As chaves iniciais (privadas) nunca ficam no estado guardado, de nenhum dos lados.
+        val iniciais = listOf(ana, rui).map { X25519PrivateKeyParameters(kdf(secret, "Reczi conversa v1".toByteArray(), "chave inicial / $it", 32)).encoded }
+        for (e in listOf(aceite, p.a!!.encode(), p.r!!.encode(), ConversaPrivada.start(secret, rui).encode())) {
+            for (k in iniciais) assertFalse(e.toList().windowed(32).any { it == k.toList() }, "o estado não guarda uma chave inicial")
+        }
+    }
+
     /**
      * Sigilo para trás: quem copia o telemóvel da Ana (o estado e o código) depois de uma troca não
      * abre as mensagens que já passaram, de nenhum dos lados, a não ser as do começo, antes da
@@ -489,6 +566,22 @@ class ConversaPrivadaTest {
     private fun fixedRandom(seed: Int) = object : SecureRandom() {
         val r = Random(seed)
         override fun nextBytes(bytes: ByteArray) { r.nextBytes(bytes) }
+    }
+
+    private fun kdf(ikm: ByteArray, salt: ByteArray, info: String, n: Int) =
+        ByteArray(n).also { HKDFBytesGenerator(SHA256Digest()).apply { init(HKDFParameters(ikm, salt, info.toByteArray())) }.generateBytes(it, 0, n) }
+
+    private fun mac(k: ByteArray, d: ByteArray) = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(k, "HmacSHA256")); doFinal(d) }
+
+    private fun x25519(k: X25519PrivateKeyParameters, pub: ByteArray) =
+        ByteArray(32).also { X25519Agreement().apply { init(k) }.calculateAgreement(X25519PublicKeyParameters(pub, 0), it, 0) }
+
+    /** O corpo de uma mensagem fechado com a chave de mensagem [mk], como a app o faria (para forjar). */
+    private fun forge(mk: ByteArray, header: ByteArray, text: String): ByteArray {
+        val keys = kdf(mk, ByteArray(32), "Reczi conversa v1 / mensagem", 64)
+        val inner = Quinas.seal(keys.copyOfRange(32, 64), ByteArray(16), text.toByteArray())
+        val c = ChaCha20Poly1305().apply { init(true, AEADParameters(KeyParameter(keys.copyOfRange(0, 32)), 128, ByteArray(12), header)) }
+        return ByteArray(c.getOutputSize(inner.size)).also { c.doFinal(it, c.processBytes(inner, 0, inner.size, it, 0)) }
     }
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }

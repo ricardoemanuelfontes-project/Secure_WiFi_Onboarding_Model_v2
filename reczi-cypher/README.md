@@ -655,6 +655,11 @@ Estragou-se de propósito cada defesa nova (32 mutações, 25 no núcleo e 7 na 
 apanharam 31. A que sobrou é equivalente: tira uma verificação que a BouncyCastle já faz. Resultados
 em [AUDITORIA.md](AUDITORIA.md).
 
+Depois da 1.8, uma pesquisa do estado da arte
+([pesquisa/ESTADO_DA_ARTE.md](pesquisa/ESTADO_DA_ARTE.md)) encontrou três ataques ao Double Ratchet
+publicados em 2026 (IEEE S&P 2026). `ConversaPrivadaTest` ganhou um teste para cada um, e nenhum
+passa na conversa privada. As quatro mutações das defesas foram apanhadas.
+
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um
 falha sem a sua correção.
 

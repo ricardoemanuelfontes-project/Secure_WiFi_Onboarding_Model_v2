@@ -19,6 +19,11 @@ prováveis; foram todos corrigidos (achados 8 a 15). Os ataques ao poema novo e 
 não encontraram nenhum. Das 32 mutações das defesas novas, 31 foram apanhadas; a que sobrou é
 equivalente (ver "1.8").
 
+**Depois da 1.8.0 (pesquisa de dezembro):** os três ataques ao Double Ratchet publicados em 2026
+foram tentados contra a conversa privada, e nenhum passa. Há agora um teste para cada um, e as
+quatro mutações foram apanhadas (ver "Os ataques de 2026 ao Double Ratchet"). A pesquisa está em
+`pesquisa/ESTADO_DA_ARTE.md`.
+
 ## Achados
 
 | # | Gravidade | Onde | O quê | Prova | Estado |
@@ -346,6 +351,31 @@ reescritas e repetidas, e as duas foram apanhadas.
   A etiqueta usa então a chave da app, que é pública: quem tem a app pode mudar os bytes PGP de um
   disfarce e voltar a fechá-lo. O conteúdo não se forja, porque a integridade e a assinatura são as
   do OpenPGP.
+
+## Os ataques de 2026 ao Double Ratchet
+
+Cheval, Jacomme e Richards (IEEE S&P 2026) provaram o Double Ratchet com o ProVerif e encontraram
+três ataques ao sigilo para trás: um na especificação e dois na libsignal. Foram tentados, um a um,
+contra a conversa privada (`ConversaPrivadaTest`):
+
+| Ataque | Porque não passa aqui | Teste |
+|---|---|---|
+| Corrente vazia: quem começa ainda não tem corrente de receção, e uma chave tirada de um valor vazio é conhecida de todos | Sem corrente, `advance` falha | `theEmptyChainAttackIsRefused` |
+| Repetição com a chave escrita de outra maneira: o X25519 ignora o bit 255, por isso há duas escritas com o mesmo segredo | O cabeçalho inteiro, tal como vem escrito, é autenticado pelo Poly1305 | `aReplayWithTheKeyWrittenDifferentlyIsRefused` |
+| Estado fraco: um começo novo que só abria com a sessão antiga ficava guardado, com uma chave de médio prazo | Um começo só fica se a mensagem abrir com ele, e o estado nunca guarda as chaves iniciais | `aHalfBuiltConversationIsNeverKept` |
+
+As defesas já lá estavam; os testes prendem-nas. Cada mutação tirou uma defesa, e o ficheiro voltou
+ao original depois de cada uma (`cmp` confirmou):
+
+| Mutação | Apanhada por |
+|---|---|
+| M60: tirar chaves de uma corrente vazia (zeros), em vez de falhar | `theEmptyChainAttackIsRefused` |
+| M61: o Poly1305 autentica o cabeçalho com a chave "normalizada" (sem o bit 255) | `aReplayWithTheKeyWrittenDifferentlyIsRefused`, `tamperedMessagesAreRefusedAndChangeNothing` |
+| M62: um começo que não abre fica guardado na mesma | `aHalfBuiltConversationIsNeverKept` e mais 10 |
+| M63: a chave inicial fica no estado, como chave da catraca | `aHalfBuiltConversationIsNeverKept` e mais 14 |
+
+A recomendação da especificação que a app ainda não segue é apagar as chaves saltadas ao fim de
+algum tempo. Hoje guarda até 200, sem prazo. Está no plano (`IDEIAS.md`).
 
 ## Palavras de duplo sentido nos formatos antigos
 
