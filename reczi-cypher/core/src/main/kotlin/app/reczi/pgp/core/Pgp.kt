@@ -1,6 +1,11 @@
 package app.reczi.pgp.core
 
+import org.bouncycastle.asn1.cryptlib.CryptlibObjectIdentifiers
 import org.bouncycastle.bcpg.ArmoredOutputStream
+import org.bouncycastle.bcpg.ECDHPublicBCPGKey
+import org.bouncycastle.bcpg.PublicKeyAlgorithmTags
+import org.bouncycastle.crypto.params.X25519PrivateKeyParameters
+import org.bouncycastle.crypto.params.X25519PublicKeyParameters
 import org.bouncycastle.openpgp.PGPKeyRing
 import org.bouncycastle.openpgp.PGPPublicKey
 import org.bouncycastle.openpgp.PGPPublicKeyRing
@@ -8,8 +13,10 @@ import org.bouncycastle.openpgp.PGPSecretKey
 import org.bouncycastle.openpgp.PGPSecretKeyRing
 import org.bouncycastle.openpgp.PGPSignature
 import org.bouncycastle.openpgp.operator.bc.BcPGPContentVerifierBuilderProvider
+import org.bouncycastle.openpgp.operator.bc.BcPGPKeyConverter
 import org.pgpainless.PGPainless
 import org.pgpainless.algorithm.DocumentSignatureType
+import org.pgpainless.algorithm.EncryptionPurpose
 import org.pgpainless.algorithm.HashAlgorithm
 import org.pgpainless.algorithm.KeyFlag
 import org.pgpainless.algorithm.SymmetricKeyAlgorithm
@@ -1084,6 +1091,73 @@ object Pgp {
             throw PgpError("Não foi possível ler o ficheiro para o verificar.", e)
         }
     }
+
+    // ------------------------------------------------------------------ chaves X25519 da conversa privada (1.9)
+
+    /**
+     * As subchaves de encriptação Curve25519 de [key] que valem em [now] (ligadas, não expiradas,
+     * não revogadas, segundo a PGPainless), como chaves públicas X25519 de 32 bytes, da mais
+     * recente para a mais antiga. Vazio numa chave RSA, expirada ou revogada: aí a conversa privada
+     * fica na versão 1, só com o código ([ConversaPrivada]).
+     */
+    fun x25519Publics(key: PGPKeyRing, now: Date = Date()): List<ByteArray> {
+        val info = runCatching { PGPainless.inspectKeyRing(key, now) }.getOrNull() ?: return emptyList()
+        // Atenção (encontrado nos testes da 1.9): getEncryptionSubkeys continua a dar a subchave quando
+        // a chave PRIMÁRIA está revogada; só isUsableForEncryption o vê. Por isso as duas coisas.
+        if (!runCatching { info.isUsableForEncryption }.getOrDefault(false)) return emptyList()
+        val subs = runCatching { info.getEncryptionSubkeys(EncryptionPurpose.ANY) }.getOrDefault(emptyList())
+        return subs.filter { isX25519(it) }.sortedByDescending { it.creationTime }.mapNotNull { x25519Of(it) }
+    }
+
+    /**
+     * As partes privadas X25519 das subchaves de encriptação Curve25519 de [key], abertas com
+     * [passphrase], pela mesma ordem de [x25519Publics] (as expiradas vêm no fim: servem para
+     * receber, como ao desencriptar PGP; as revogadas não vêm). Cada uma é conferida antes de sair:
+     * a chave pública que ela dá tem de ser a da subchave, senão não serve. Palavra-passe errada:
+     * [WrongPassphraseError].
+     */
+    fun x25519Privates(key: PGPSecretKeyRing, passphrase: CharArray, now: Date = Date()): List<X25519PrivateKeyParameters> {
+        val pp = Passphrase(passphrase.copyOf())
+        try {
+            val protector = SecretKeyRingProtector.unlockAnyKeyWith(pp)
+            val valid = x25519Publics(key, now)
+            val found = ArrayList<Pair<PGPPublicKey, X25519PrivateKeyParameters>>()
+            var wrong: Exception? = null
+            for (sk in key.secretKeys.asSequence().filterNot { it.isPrivateKeyEmpty }) {
+                val pub = sk.publicKey
+                if (!pub.isEncryptionKey || !isX25519(pub) || isRevokedSubkey(pub)) continue
+                val expected = x25519Of(pub) ?: continue
+                val open = try {
+                    UnlockSecretKey.unlockSecretKey(sk, protector)
+                } catch (e: WrongPassphraseException) {
+                    wrong = e
+                    continue
+                } catch (e: org.pgpainless.exception.KeyIntegrityException) {
+                    continue // a PGPainless também confere a chave, se a política o pedir: esta não serve
+                }
+                val x = runCatching { BcPGPKeyConverter().getPrivateKey(open) as? X25519PrivateKeyParameters }.getOrNull() ?: continue
+                if (!java.security.MessageDigest.isEqual(x.generatePublicKey().encoded, expected)) continue
+                found += pub to x
+            }
+            if (found.isEmpty() && wrong != null) throw WrongPassphraseError(wrong)
+            fun rank(pub: PGPPublicKey): Int = valid.indexOfFirst { it.contentEquals(x25519Of(pub)) }.let { if (it < 0) Int.MAX_VALUE else it }
+            return found.sortedWith(compareBy<Pair<PGPPublicKey, X25519PrivateKeyParameters>> { rank(it.first) }.thenByDescending { it.first.creationTime })
+                .map { it.second }
+        } finally {
+            pp.clear()
+        }
+    }
+
+    /** Uma subchave X25519: ECDH na curva 25519 (o formato antigo do OpenPGP) ou X25519 (RFC 9580). */
+    private fun isX25519(k: PGPPublicKey): Boolean = when (k.algorithm) {
+        PublicKeyAlgorithmTags.X25519 -> true
+        PublicKeyAlgorithmTags.ECDH -> (k.publicKeyPacket.key as? ECDHPublicBCPGKey)?.curveOID == CryptlibObjectIdentifiers.curvey25519
+        else -> false
+    }
+
+    /** Os 32 bytes da chave pública X25519 de uma subchave, ou null. */
+    private fun x25519Of(k: PGPPublicKey): ByteArray? =
+        runCatching { (BcPGPKeyConverter().getPublicKey(k) as? X25519PublicKeyParameters)?.encoded }.getOrNull()?.takeIf { it.size == 32 }
 
     /** Funções declaradas na assinatura de ligação mais recente da subchave. */
     private fun hasFlag(sub: PGPPublicKey, flag: KeyFlag): Boolean {

@@ -30,7 +30,9 @@ internal class ContactsScreen(a: MainActivity) : Screen(a, "Contactos") {
             "Se mudarem a frase, as mensagens antigas com código deixam de abrir.\n\n" +
             "Conversa privada (1.8): com o código combinado, podes escrever a esse contacto sem PGP, com uma chave nova em cada " +
             "mensagem (em Escrever, a opção \"Conversa privada\"). Mudar ou apagar o código, ou apagar o contacto, acaba a conversa: " +
-            "a mensagem seguinte começa uma nova."
+            "a mensagem seguinte começa uma nova. Desde a 1.9, com chaves Curve25519, o começo fica ligado às vossas chaves PGP; " +
+            "depois de o contacto escrever nessa conversa, a app recusa começos antigos (só com o código) vindos dele, porque só os " +
+            "conseguiria escrever quem sabe o código sem ter a chave dele."
 
     init {
         col.addView(heading("Adicionar destinatário"))

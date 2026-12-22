@@ -32,6 +32,8 @@ import javax.crypto.KeyGenerator
 /**
  * 1.8, na app: a conversa privada (sem PGP, com chave nova em cada mensagem). A Ana (a app) e o Rui
  * (um cofre à parte, como se fosse o telemóvel dele) combinaram o mesmo código secreto.
+ * 1.9: as chaves são Curve25519, por isso a conversa é da versão 2 (ligada às chaves PGP): começar,
+ * abrir o começo e abrir a primeira resposta pedem a palavra-passe; o resto não.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -134,6 +136,24 @@ class ConversaPrivadaAppTest {
         waitIdle()
     }
 
+    /** O texto de todos os diálogos abertos (para as mensagens de erro dos testes). */
+    private fun dialogTexts() = dialogs().joinToString("\n---\n") { d -> all(d.window!!.decorView).filterIsInstance<TextView>().joinToString("\n") { it.text } }
+
+    /** Os diálogos abertos que pedem uma palavra-passe. */
+    private fun passphraseDialogs() = dialogs().filter { d -> all(d.window!!.decorView).any { it is EditText } }
+
+    /** Escreve [p] no diálogo da palavra-passe da conversa privada e carrega em OK. */
+    private fun typePassphrase(p: String = String(pass)) {
+        waitIdle()
+        val d = passphraseDialogs().last()
+        val texts = all(d.window!!.decorView).filterIsInstance<TextView>().joinToString("\n") { it.text }
+        assertTrue(texts, texts.contains("chave"))
+        all(d.window!!.decorView).filterIsInstance<EditText>().first().setText(p)
+        d.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle()
+        waitIdle()
+    }
+
     private fun written(): String = screen().filterIsInstance<EditText>().map { it.text.toString() }
         .first { it.lines().size > 20 || it.matches(Regex("[A-Za-z0-9_-]{60,}")) }
 
@@ -179,18 +199,22 @@ class ConversaPrivadaAppTest {
     fun receiveOnceAndReplyInTheConversation() {
         combine()
         launch()
-        val ida = rui.chatSend(myFpr, ruiFpr, "Chego às 8.", Disguise.Style.Cancioneiro)
+        val ida = rui.chatSend(myFpr, ruiFpr, "Chego às 8.", Disguise.Style.Cancioneiro, passphrase = pass.copyOf())
         read(ida)
-        assertTrue("sem palavra-passe", dialogs().none { d -> all(d.window!!.decorView).any { it is EditText } })
+        // 1.9: o começo da versão 2 abre com a chave da Ana: a app pede a palavra-passe uma vez.
+        assertEquals("o começo pede a palavra-passe", 1, passphraseDialogs().size)
+        typePassphrase()
         val shown = textOnScreen()
-        assertTrue(shown, shown.contains("CONVERSA PRIVADA com Rui"))
+        assertTrue(dialogTexts() + "\n===\n" + shown, shown.contains("CONVERSA PRIVADA com Rui <rui@exemplo.pt>: só quem tem a chave PGP deste contacto e o vosso código"))
         assertTrue(shown, shown.contains("Chego às 8."))
         assertTrue(shown, shown.contains("Só abre uma vez"))
-        // A segunda vez já não abre.
+        // A segunda vez já não abre (e não pede a palavra-passe para o dizer).
         read(ida)
+        assertTrue("reabrir não pede a palavra-passe", passphraseDialogs().isEmpty())
         assertTrue(dialogs().any { d -> all(d.window!!.decorView).filterIsInstance<TextView>().any { it.text.contains("já foi aberta") } })
         dismissAlerts()
         read(rui.chatSend(myFpr, ruiFpr, "Outra.", Disguise.Style.Cancioneiro))
+        assertTrue("a segunda do mesmo começo já não pede", passphraseDialogs().isEmpty())
         // Responder segue na conversa, em poema e em desgarrada.
         screen().filterIsInstance<android.widget.Button>().first { it.text.startsWith("Responder a Rui") }.performClick()
         idle()
@@ -202,7 +226,9 @@ class ConversaPrivadaAppTest {
         assertTrue("sem palavra-passe", dialogs().none { d -> all(d.window!!.decorView).any { it is EditText } })
         val volta = written()
         assertTrue(textOnScreen().contains("Responde em desgarrada"))
-        val got = rui.chatReceive(volta)
+        assertTrue(textOnScreen().contains("Conversa ligada às vossas chaves PGP."))
+        // O Rui começou: a primeira resposta abre com a chave dele.
+        val got = rui.chatReceive(volta, pass.copyOf())
         assertNotNull("o Rui abre a resposta", got)
         got!!
         assertEquals("Até já.", got.text)
@@ -214,5 +240,51 @@ class ConversaPrivadaAppTest {
         click("Encriptar")
         waitIdle()
         assertEquals("em código", rui.chatReceive(written())?.text)
+    }
+
+    /**
+     * Começar uma conversa da versão 2 na app: pede a palavra-passe uma vez; cancelar ou errar não deixa
+     * conversa começada; a seguinte já não pede.
+     */
+    @Test
+    fun startingAConversationAsksForThePassphraseOnce() {
+        combine()
+        launch()
+        fun escreve(t: String) {
+            openWrite()
+            box("Rui")!!.performClick()
+            idle()
+            if (!chatBox()!!.isChecked) chatBox()!!.performClick()
+            idle()
+            chooseFormat("PGP normal")
+            screen().filterIsInstance<EditText>().first { it.hint?.toString() == "Mensagem" }.setText(t)
+            click("Encriptar")
+            waitIdle()
+        }
+        escreve("olá")
+        assertEquals("começar pede a palavra-passe", 1, passphraseDialogs().size)
+        passphraseDialogs().last().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle()
+        waitIdle()
+        assertFalse("cancelar não começa nada", Vaults.vault(app).hasChat(ruiFpr))
+        click("Encriptar")
+        typePassphrase("errada errada errada")
+        assertTrue(dialogs().any { d -> all(d.window!!.decorView).filterIsInstance<TextView>().any { it.text.contains("Palavra-passe errada") } })
+        dismissAlerts()
+        assertFalse("errar não começa nada", Vaults.vault(app).hasChat(ruiFpr))
+        click("Encriptar")
+        typePassphrase()
+        val ida = written()
+        assertTrue(textOnScreen(), textOnScreen().contains("quem ainda tiver a app 1.8 não a abre"))
+        val got = rui.chatReceive(ida, pass.copyOf())
+        assertNotNull(got)
+        assertEquals("olá", got!!.text)
+        assertEquals(2, got.version)
+        click("Limpar")
+        screen().filterIsInstance<EditText>().first { it.hint?.toString() == "Mensagem" }.setText("outra")
+        click("Encriptar")
+        waitIdle()
+        assertTrue("a seguinte não pede", passphraseDialogs().isEmpty())
+        assertEquals("outra", rui.chatReceive(written())?.text)
     }
 }

@@ -25,7 +25,9 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
             "O bloqueio não substitui a palavra-passe da chave, que continua a ser pedida para assinar e desencriptar.\n\n" +
             "Backup completo: guarda tudo num ficheiro com palavra-passe própria (chaves, contactos, verificações, códigos secretos e notas; " +
             "os PINs não). No telemóvel novo, instala a app e usa Restaurar. O \"Backup…\" de cada chave, em As minhas chaves, guarda só essa chave. " +
-            "A conversa privada não vai no backup (é isso que protege as mensagens antigas): depois de restaurar, a mensagem seguinte começa uma conversa nova.\n\n" +
+            "A conversa privada não vai no backup (é isso que protege as mensagens antigas): depois de restaurar, a mensagem seguinte começa uma conversa nova. " +
+            "Também não vai a lembrança de que cada contacto já usa a conversa ligada às chaves (1.9): depois de restaurar, até ele voltar a escrever, " +
+            "um começo só com o código vindo dele volta a ser aceite.\n\n" +
             "Testar um backup: abre o ficheiro com a palavra-passe e diz o que tem, sem importar nada. Ao guardar um backup completo, " +
             "a app já faz este ensaio sozinha."
 

@@ -1,5 +1,6 @@
 package app.reczi.pgp
 
+import app.reczi.pgp.core.MemoryStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -181,5 +182,26 @@ class SecureStoreTest {
         s.wipe()
         assertTrue(files().isEmpty())
         assertTrue(s.names().isEmpty())
+    }
+
+    /**
+     * 1.9: a app e o MemoryStore do core (o dos testes do core) aceitam e recusam os MESMOS nomes (a
+     * regra é Store.NAME); assim um nome que a app recusa falha logo nos testes do core. Defeito que
+     * isto apanha: o "chatv2-" passou no core e falhou aqui, com a mensagem já gasta.
+     */
+    @Test
+    fun theNameRuleIsTheSameAsTheCoreTestStore() {
+        val s = store()
+        val nomes = listOf(
+            "chatv2-$fpr", "chatfixa-$fpr", "chat-$fpr", "Chat-$fpr", "chat-${fpr.lowercase()}", "chat_$fpr",
+            "prefs", "verified", "a1", "chat-", "-$fpr", "chat-$fpr-$fpr2",
+        )
+        for (n in nomes) {
+            val daApp = runCatching { s.write(n, byteArrayOf(1)) }.exceptionOrNull()?.javaClass
+            val doCore = runCatching { MemoryStore().write(n, byteArrayOf(1)) }.exceptionOrNull()?.javaClass
+            assertEquals(n, daApp, doCore)
+        }
+        assertThrows(IllegalArgumentException::class.java) { s.write("chatv2-$fpr", byteArrayOf(1)) }
+        assertEquals(1, s.read("chatfixa-$fpr")!![0].toInt())
     }
 }

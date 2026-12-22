@@ -13,6 +13,17 @@ interface Store {
 
     /** Põe de lado um ficheiro ilegível sem o destruir (por omissão, apaga-o). */
     fun quarantine(name: String) = delete(name)
+
+    companion object {
+        /**
+         * Os nomes de entrada que o armazenamento da app aceita (KeystoreStore): letras minúsculas e,
+         * se for de uma chave, "-" e a impressão digital. O [MemoryStore] aplica a MESMA regra, para os
+         * testes do core apanharem um nome que a app recusaria. Barreira encontrada na 1.9: o nome
+         * "chatv2-…" passava em todos os testes do core e na app dava "Erro inesperado" depois de a
+         * mensagem estar gasta (a mensagem perdia-se).
+         */
+        val NAME = Regex("^[a-z]+(-[0-9A-F]{40,64})?$")
+    }
 }
 
 /**
@@ -26,7 +37,10 @@ class MemoryStore : Store {
     private val files = linkedMapOf<String, ByteArray>()
     override fun names() = files.keys.toList()
     override fun read(name: String) = files[name]?.copyOf()
-    override fun write(name: String, data: ByteArray) { files[name] = data.copyOf() }
+    override fun write(name: String, data: ByteArray) {
+        require(Store.NAME.matches(name)) { "nome inválido" } // como a app (ver Store.NAME)
+        files[name] = data.copyOf()
+    }
     override fun delete(name: String) { files.remove(name) }
 }
 
@@ -63,6 +77,26 @@ data class ChatMessage(
     val late: Boolean,
     val parallel: Boolean,
     val answering: String?,
+    /** 1: só o código (até à 1.8); 2: ligada também às chaves PGP dos dois (1.9). */
+    val version: Int = 1,
+)
+
+/**
+ * A conversa privada da versão 2 precisa da palavra-passe da tua chave [myFpr] (para começar, para
+ * abrir o começo do contacto ou a primeira resposta dele). A app pede-a e chama outra vez com ela.
+ * [starting]: és tu a começar (a escrever), senão estás a abrir.
+ */
+class ChatKeyNeeded(val contact: String, val myFpr: String, val starting: Boolean) :
+    PgpError("A conversa privada precisa da palavra-passe da tua chave para esta mensagem.")
+
+/** Como está a conversa privada com um contacto ([Vault.chatInfo]). */
+data class ChatInfo(
+    /** A versão da conversa guardada (1 ou 2), ou null se não há conversa. */
+    val version: Int?,
+    /** O contacto já mandou uma mensagem da versão 2: os começos da versão 1 dele são recusados. */
+    val pinned: Boolean,
+    /** As duas chaves têm subchaves Curve25519 válidas: a próxima conversa começa na versão 2. */
+    val v2: Boolean,
 )
 
 /** Algarismos de confirmação de um código secreto acabado de combinar. */
@@ -251,6 +285,7 @@ class Vault(private val store: Store) {
         remove(CODE + fingerprint)
         remove(PAIR + fingerprint)
         remove(CHAT + fingerprint)
+        remove(CHAT2 + fingerprint)
         setVerified(fingerprint, false)
         forgetPrefs(fingerprint)
     }
@@ -370,26 +405,104 @@ class Vault(private val store: Store) {
     @Synchronized
     fun canChat(contact: String, myFpr: String?): Boolean = orNull { chatSecret(contact, myFpr) } != null
 
-    private fun chatSecret(contact: String, myFpr: String?): ByteArray {
+    private fun chatSecret(contact: String, myFpr: String?): ByteArray = chatPair(contact, myFpr).second
+
+    /** A tua chave que fala com [contact] (a de [myFpr], ou a única com código) e o segredo do par. */
+    private fun chatPair(contact: String, myFpr: String?): Pair<String, ByteArray> {
         val pairs = pairs(contact) ?: throw PgpError(
             "A conversa privada precisa de um código secreto combinado com este contacto (na versão 1.4.6 ou mais recente).",
         )
-        return pairs[myFpr ?: pairs.keys.singleOrNull()] ?: throw PgpError(
+        val me = myFpr ?: pairs.keys.singleOrNull()
+        val secret = me?.let { pairs[it] } ?: throw PgpError(
             "O código secreto com este contacto foi combinado com outra chave tua. Escolhe-a em \"De:\", ou combinem o código de novo.",
         )
+        return me to secret
     }
+
+    /** A chave pública guardada de [contact], ou null. */
+    private fun contactCert(contact: String): PGPPublicKeyRing? =
+        orNull { load(PUB + contact) }?.let { runCatching { PGPainless.readKeyRing().publicKeyRing(it) }.getOrNull() }
+
+    /** A tua chave privada [fpr] (ainda fechada), ou null. */
+    private fun secretRing(fpr: String): PGPSecretKeyRing? =
+        orNull { load(SEC + fpr) }?.let { runCatching { PGPainless.readKeyRing().secretKeyRing(it) }.getOrNull() }
+
+    /**
+     * Versão 2 possível com [contact]: a tua chave [me] e a dele têm subchaves de encriptação
+     * Curve25519 válidas agora (não expiradas nem revogadas). Com RSA, ou com uma chave expirada,
+     * a conversa fica na versão 1.
+     */
+    private fun chatV2(contact: String, me: String): Boolean =
+        secretRing(me)?.let { Pgp.x25519Publics(it).isNotEmpty() } == true &&
+            contactCert(contact)?.let { Pgp.x25519Publics(it).isNotEmpty() } == true
+
+    /** As chaves estáticas para a conversa com [contact]: as tuas privadas (abertas com [passphrase]) e as públicas dele. */
+    private fun chatStatics(contact: String, me: String, passphrase: CharArray): ConversaPrivada.Estaticas {
+        val ring = secretRing(me) ?: throw PgpError("Chave não encontrada.")
+        val minhas = Pgp.x25519Privates(ring, passphrase)
+        if (minhas.isEmpty()) {
+            throw PgpError("A tua chave não tem nenhuma subchave Curve25519 que esta palavra-passe abra: a conversa privada da versão 2 não a pode usar.")
+        }
+        return ConversaPrivada.Estaticas(minhas, contactCert(contact)?.let { Pgp.x25519Publics(it) }.orEmpty())
+    }
+
+    /** O contacto já mandou uma mensagem da versão 2 (ver [chatReceive]). */
+    private fun pinned(contact: String): Boolean = orNull { load(CHAT2 + contact) } != null
+
+    /**
+     * A conversa guardada em [name], já sem as chaves saltadas fora de prazo (ponto 12), ou null. Se
+     * mudou (saíram chaves) ou era um estado da 1.8 (as saltadas dele ganham a data de agora), fica
+     * logo guardada assim: o prazo conta a partir da primeira vez que a 1.9 a lê, e não recomeça de
+     * cada vez que é lida.
+     */
+    private fun loadChat(name: String, agora: Long): ConversaPrivada.Estado? {
+        val bytes = orNull { load(name) } ?: return null
+        val estado = ConversaPrivada.Estado.decode(bytes, agora) ?: return null
+        if (ConversaPrivada.purge(estado, agora) || ConversaPrivada.Estado.antigo(bytes)) save(name, estado.encode())
+        return estado
+    }
+
+    /** A conversa guardada com [contact] para este código (ver [loadChat]), ou null. */
+    private fun chatState(contact: String, secret: ByteArray, agora: Long): ConversaPrivada.Estado? =
+        loadChat(CHAT + contact, agora)?.takeIf { ConversaPrivada.belongs(it, secret) }
 
     /**
      * Escreve [text] na conversa privada com [contact] ([ConversaPrivada]): sem PGP, com uma chave nova
      * em cada mensagem, fechada com o código secreto do par e escrita em poema ou código ([style]).
      * Se ainda não há conversa (ou o código mudou), começa uma. O estado novo fica guardado ANTES de
      * a mensagem sair daqui: uma chave de mensagem nunca serve duas vezes.
+     *
+     * 1.9: se as duas chaves forem Curve25519 e válidas, a conversa nova é da versão 2 (ligada às
+     * chaves PGP): começá-la precisa da tua palavra-passe ([passphrase]); sem ela, [ChatKeyNeeded].
+     * Uma conversa da versão 1 que tu começaste recomeça na versão 2 (a do contacto continua na 1,
+     * para quem ainda tem a 1.8 a poder abrir).
      */
     @Synchronized
-    fun chatSend(contact: String, myFpr: String?, text: String, style: Disguise.Style, answering: String? = null): String {
-        val secret = chatSecret(contact, myFpr)
-        val estado = load(CHAT + contact)?.let(ConversaPrivada.Estado::decode)?.takeIf { ConversaPrivada.belongs(it, secret) }
-            ?: ConversaPrivada.start(secret, contact)
+    fun chatSend(
+        contact: String, myFpr: String?, text: String, style: Disguise.Style, answering: String? = null, passphrase: CharArray? = null,
+    ): String {
+        val (me, secret) = chatPair(contact, myFpr)
+        val agora = ConversaPrivada.relogio()
+        val v2 = chatV2(contact, me)
+        val estado = chatState(contact, secret, agora)?.takeUnless { it.versao == 1 && it.mine && v2 }
+            ?: if (v2) {
+                val pp = passphrase ?: throw ChatKeyNeeded(contact, me, starting = true)
+                val st = chatStatics(contact, me, pp)
+                // A preferida das tuas que ainda vale (as expiradas só servem para abrir) e a mais recente dele.
+                val validas = secretRing(me)?.let { Pgp.x25519Publics(it) }.orEmpty()
+                val eu = st.minhas.firstOrNull { k -> validas.any { it.contentEquals(k.generatePublicKey().encoded) } }
+                    ?: throw PgpError("A tua chave não tem nenhuma subchave Curve25519 válida que esta palavra-passe abra.")
+                ConversaPrivada.startV2(secret, eu, st.dele.first())
+            } else {
+                if (pinned(contact)) {
+                    throw PgpError(
+                        "Este contacto já usa a conversa privada ligada às chaves PGP, mas agora uma das chaves (a tua ou a dele) " +
+                            "expirou ou foi revogada. Prolonguem a validade (☰ > As minhas chaves > Mais opções) e troquem as chaves " +
+                            "atualizadas: a conversa só com o código não volta a ser aceite.",
+                    )
+                }
+                ConversaPrivada.start(secret, contact)
+            }
         val msg = ConversaPrivada.encrypt(estado, text)
         val out = Disguise.hideChat(msg, secret, style, answering)
         save(CHAT + contact, estado.encode())
@@ -401,9 +514,14 @@ class Vault(private val store: Store) {
      * de nenhum contacto com código. Se for (abre com o código de um contacto) mas não abrir na
      * conversa — já aberta, de uma conversa que já acabou, ou alterada —, dá [PgpError]: cada mensagem
      * abre uma só vez, porque a chave dela é apagada ao abrir.
+     *
+     * 1.9: o começo de uma conversa da versão 2, e a primeira resposta a uma que tu começaste,
+     * precisam da tua palavra-passe ([passphrase]); sem ela, [ChatKeyNeeded]. Depois de abrir uma
+     * mensagem da versão 2 de um contacto, os começos da versão 1 dele passam a ser recusados (só
+     * podiam vir de quem sabe o código e quer voltar ao mais fraco).
      */
     @Synchronized
-    fun chatReceive(text: String): ChatMessage? {
+    fun chatReceive(text: String, passphrase: CharArray? = null): ChatMessage? {
         class Par(val contact: String, val mine: String, val secret: ByteArray)
         val pares = store.names().filter { it.startsWith(PAIR) }.flatMap { n ->
             val fpr = n.removePrefix(PAIR)
@@ -411,13 +529,55 @@ class Vault(private val store: Store) {
         }
         val opened = Disguise.unsealChat(text, pares.map { it.secret }) ?: return null
         val par = pares[opened.secret]
-        val estado = orNull { load(CHAT + par.contact) }?.let(ConversaPrivada.Estado::decode)
-        val aberta = ConversaPrivada.decrypt(estado, par.secret, par.mine, opened.msg) ?: throw PgpError(
+        val agora = ConversaPrivada.relogio()
+        // As saltadas fora de prazo saem do cofre já, abra esta mensagem ou não.
+        val estado = loadChat(CHAT + par.contact, agora)
+        val pinned = pinned(par.contact)
+        val estaticas = passphrase?.let { chatStatics(par.contact, par.mine, it) }
+        val aberta = try {
+            ConversaPrivada.decrypt(estado, par.secret, par.mine, opened.msg, estaticas, novasV1 = !pinned)
+        } catch (e: ConversaPrivada.PrecisaDaChave) {
+            throw ChatKeyNeeded(par.contact, par.mine, starting = false)
+        } catch (e: ConversaPrivada.ComecoAntigo) {
+            throw PgpError(
+                "Recusada: esta mensagem começa uma conversa privada da versão antiga (só com o código), mas este contacto já usa " +
+                    "a versão ligada às chaves PGP. Quem sabe o código, mas não tem a chave do contacto, só consegue escrever assim. " +
+                    "Confirma com o contacto por outro meio. (Se ele mudou para uma chave RSA, ou a dele expirou, combinem o código de novo.)",
+            )
+        } ?: throw PgpError(
             "Esta mensagem da conversa privada já foi aberta, ou é de uma conversa que já acabou. " +
                 "Cada mensagem abre uma só vez: a chave dela foi apagada quando a abriste.",
         )
+        // A fixação ANTES do estado: se esta escrita falhar, a mensagem ainda não está gasta e abre
+        // depois. Pela ordem inversa, uma falha aqui perdia a mensagem (já aberta, mas nunca mostrada).
+        // A mensagem abriu na versão 2, por isso é mesmo deste contacto (ou de quem tem o código e uma
+        // das duas chaves PGP): fixar já é seguro mesmo que o estado não chegue a ser guardado.
+        if (aberta.versao == 2 && !pinned) save(CHAT2 + par.contact, byteArrayOf(2))
         save(CHAT + par.contact, aberta.estado.encode())
-        return ChatMessage(aberta.texto, par.contact, par.mine, aberta.nova, aberta.atrasada, aberta.paralela, opened.answering)
+        return ChatMessage(aberta.texto, par.contact, par.mine, aberta.nova, aberta.atrasada, aberta.paralela, opened.answering, aberta.versao)
+    }
+
+    /** Como está a conversa privada com [contact] usando a tua chave [myFpr] (para a app explicar). */
+    @Synchronized
+    fun chatInfo(contact: String, myFpr: String?): ChatInfo {
+        val me = orNull { chatPair(contact, myFpr) }?.first
+        val versao = orNull { load(CHAT + contact) }?.let { ConversaPrivada.Estado.decode(it) }?.versao
+        return ChatInfo(versao, pinned(contact), me != null && chatV2(contact, me))
+    }
+
+    /**
+     * Ponto 12: apaga de todas as conversas guardadas as chaves saltadas com 7 dias ou mais. A app
+     * chama-o ao abrir o cofre; cada envio e cada mensagem recebida fazem o mesmo à sua conversa.
+     * Devolve quantas chaves apagou.
+     */
+    @Synchronized
+    fun purgeChats(agora: Long = ConversaPrivada.relogio()): Int {
+        var apagadas = 0
+        for (name in store.names().filter { it.startsWith(CHAT) && !it.startsWith(CHAT2) }) {
+            val antes = orNull { load(name) }?.let { ConversaPrivada.Estado.decode(it, agora) }?.skipped?.size ?: continue
+            apagadas += antes - (loadChat(name, agora)?.skipped?.size ?: antes)
+        }
+        return apagadas
     }
 
     /** Apaga a conversa privada com [contact] (as chaves atuais): a próxima mensagem começa uma nova. */
@@ -867,6 +1027,9 @@ class Vault(private val store: Store) {
         private const val NOTE = "note-"
         /** O estado da conversa privada com cada contacto ([ConversaPrivada]); nunca vai nos backups. */
         private const val CHAT = "chat-"
+        /** 1.9: o contacto já mandou uma mensagem da versão 2 da conversa privada (não vai no backup). */
+        /** A fixação na versão 2 (só letras: ver Store.NAME). Não vai no backup (não está em KINDS). */
+        private const val CHAT2 = "chatfixa-"
         private const val PIN = "pin"
         private const val PANIC = "panic"
         private const val PREFS = "prefs"

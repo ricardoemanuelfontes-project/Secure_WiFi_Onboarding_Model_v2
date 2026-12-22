@@ -59,7 +59,9 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
             "de RSA; é maior e mais lento, e o QR e o backup em papel passam a ser vários códigos, lidos um a um. " +
             "Chaves RSA criadas no computador importam-se aqui e funcionam da mesma maneira.\n" +
             "• Os campos de palavra-passe têm uma caixa \"Mostrar\" para veres o que escreves.\n" +
-            "• A conversa privada (em Escrever) não pede a palavra-passe da chave: abre com o código secreto combinado com o contacto.\n\n" +
+            "• A conversa privada (em Escrever) pede a palavra-passe da chave só no começo de cada conversa (e a quem recebe, para abrir " +
+            "o começo e a primeira resposta): desde a 1.9, o começo fica ligado às chaves Curve25519 dos dois. Depois, as mensagens " +
+            "abrem só com o código. Com uma chave RSA, a conversa é como na 1.8 (só com o código, sem palavra-passe).\n\n" +
             "A palavra-passe da chave não se recupera: se a esqueceres, a chave fica inútil."
 
     init {

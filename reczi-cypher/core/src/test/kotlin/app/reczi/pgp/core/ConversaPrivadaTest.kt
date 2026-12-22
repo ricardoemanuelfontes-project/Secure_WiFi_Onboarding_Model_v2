@@ -493,10 +493,20 @@ class ConversaPrivadaTest {
         for (st in listOf(Disguise.Style.Cancioneiro, Disguise.Style.Code)) assertNull(Disguise.unsealChat(Disguise.hide(pgp, st, secret), listOf(secret)))
     }
 
-    /** Pelo cofre: a Ana e o Rui com o mesmo código, em poema e em código, e o que acontece ao estado. */
+    /**
+     * Pelo cofre: a Ana e o Rui com o mesmo código, em poema e em código, e o que acontece ao estado.
+     * 1.9: as chaves de teste são Curve25519, por isso a conversa é da versão 2 (ConversaV2Test):
+     * começar, abrir o começo e abrir a primeira resposta pedem primeiro a palavra-passe ([ChatKeyNeeded]).
+     */
     @Test
     fun throughTheVault() {
         val pass = "cavalo bateria agrafo correto".toCharArray()
+        /** [f] sem palavra-passe pede-a (com [starting] certo); com ela, segue. */
+        fun <T> comChave(starting: Boolean, f: (CharArray?) -> T): T {
+            val e = assertFailsWith<ChatKeyNeeded> { f(null) }
+            assertEquals(starting, e.starting)
+            return f(pass.copyOf())
+        }
         val anaKey = Pgp.generate("Ana", "ana@exemplo.pt", pass)
         val ruiKey = Pgp.generate("Rui", "rui@exemplo.pt", pass)
         val anaStore = MemoryStore()
@@ -511,17 +521,19 @@ class ConversaPrivadaTest {
         vr.setCode(af, phrase.copyOf())
         assertTrue(va.canChat(rf, af))
 
-        val ida = va.chatSend(rf, af, "Chego às 8.", Disguise.Style.Cancioneiro)
-        val r1 = assertNotNull(vr.chatReceive(ida))
+        val ida = comChave(true) { va.chatSend(rf, af, "Chego às 8.", Disguise.Style.Cancioneiro, passphrase = it) }
+        val r1 = assertNotNull(comChave(false) { vr.chatReceive(ida, it) })
+        assertEquals(2, r1.version)
         assertEquals("Chego às 8.", r1.text)
         assertEquals(af, r1.contactFpr)
         assertEquals(rf, r1.myFpr)
         assertTrue(r1.started)
         assertNotNull(r1.answering)
-        assertFailsWith<PgpError>("abre uma vez") { vr.chatReceive(ida) }
+        val reaberta = assertFailsWith<PgpError>("abre uma vez") { vr.chatReceive(ida) }
+        assertTrue(reaberta !is ChatKeyNeeded && "já foi aberta" in reaberta.message.orEmpty(), "reabrir não pede a palavra-passe: ${reaberta.message}")
         val volta = vr.chatSend(af, rf, "Até já.", Disguise.Style.Cancioneiro, r1.answering)
         assertTrue(volta.lines().drop(2).first() in Cancioneiro.DESAFIO, "a resposta em desgarrada")
-        assertEquals("Até já.", va.chatReceive(volta)?.text)
+        assertEquals("Até já.", comChave(false) { va.chatReceive(volta, it) }?.text)
         val codigo = va.chatSend(rf, af, "em código", Disguise.Style.Code)
         assertEquals("em código", vr.chatReceive(codigo)?.text)
         // Duas seguidas, sem resposta pelo meio: cada envio guarda o estado, cada uma tem a sua chave.
@@ -542,15 +554,16 @@ class ConversaPrivadaTest {
         assertTrue(Backup.open(backup, pass).keys.none { it.startsWith("chat-") })
         val novo = Vault(MemoryStore()).apply { importBackup(backup, pass) }
         assertFalse(novo.hasChat(rf))
-        val recomeco = novo.chatSend(rf, af, "telemóvel novo", Disguise.Style.Code)
-        val r2 = assertNotNull(vr.chatReceive(recomeco))
+        val recomeco = comChave(true) { novo.chatSend(rf, af, "telemóvel novo", Disguise.Style.Code, passphrase = it) }
+        val r2 = assertNotNull(comChave(false) { vr.chatReceive(recomeco, it) })
         assertTrue(r2.started)
-        assertEquals("ok", novo.chatReceive(vr.chatSend(af, rf, "ok", Disguise.Style.Code))?.text)
+        val ok = vr.chatSend(af, rf, "ok", Disguise.Style.Code)
+        assertEquals("ok", comChave(false) { novo.chatReceive(ok, it) }?.text)
 
         // Mudar o código, apagar o código ou o contacto apaga a conversa.
         va.setCode(rf, "outra frase combinada noutro dia".toCharArray())
         assertFalse(va.hasChat(rf))
-        va.chatSend(rf, af, "x", Disguise.Style.Code)
+        comChave(true) { va.chatSend(rf, af, "x", Disguise.Style.Code, passphrase = it) }
         assertTrue(va.hasChat(rf))
         va.clearCode(rf)
         assertFalse(va.hasChat(rf))
@@ -560,7 +573,7 @@ class ConversaPrivadaTest {
         va.setCode(rf, phrase.copyOf())
         anaStore.write("chat-$rf", byteArrayOf(1, 2, 3))
         va.clearCache()
-        assertNotNull(va.chatSend(rf, af, "de novo", Disguise.Style.Code))
+        assertNotNull(comChave(true) { va.chatSend(rf, af, "de novo", Disguise.Style.Code, passphrase = it) })
     }
 
     private fun fixedRandom(seed: Int) = object : SecureRandom() {

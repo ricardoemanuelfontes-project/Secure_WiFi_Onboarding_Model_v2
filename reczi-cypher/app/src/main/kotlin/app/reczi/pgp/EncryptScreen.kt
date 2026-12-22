@@ -50,12 +50,15 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     /**
      * Conversa privada (1.8, ver core ConversaPrivada): sem PGP, com o código secreto do par e uma
      * chave nova em cada mensagem. Só com um contacto com quem há código combinado desde a 1.4.6.
+     * 1.9: com chaves Curve25519, o começo fica também ligado às chaves PGP dos dois (versão 2).
      */
     private val chat = CheckBox(a)
     private val chatHint = label(
         "Sem PGP nem assinatura: a mensagem fecha com o vosso código secreto e com uma chave que muda em cada mensagem, " +
             "por isso quem um dia copiar um dos telemóveis não lê as que já passaram. Cada mensagem abre uma só vez. " +
-            "Em poema fica bem mais curta; com \"PGP normal\" sai em código. Quem recebe precisa do Reczi cypher 1.8 ou mais recente.",
+            "O começo de cada conversa fica também ligado às vossas chaves PGP (pede a palavra-passe uma vez): quem só souber " +
+            "o código não a lê nem se faz passar por ti. Em poema fica bem mais curta; com \"PGP normal\" sai em código. " +
+            "Quem recebe precisa do Reczi cypher 1.9 (com uma chave RSA, a conversa fica como na 1.8).",
     ).apply { visibility = View.GONE }
     private var chatFpr: String? = null
     private var chatShownFor: String? = null
@@ -87,7 +90,9 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "se o desligares, fica desligado para esse contacto. Sem ele, quem tiver a app tira o disfarce e vê que por baixo é PGP.\n" +
             "• Conversa privada: com um só contacto com código, escreve sem PGP, com uma chave nova em cada mensagem (como o Signal). " +
             "Quem um dia copiar um dos telemóveis não lê as mensagens que já passaram, e as mensagens ficam muito mais curtas. " +
-            "Cada uma abre uma só vez. Fica lembrada para esse contacto.\n" +
+            "Cada uma abre uma só vez. Fica lembrada para esse contacto. Desde a 1.9 o começo de cada conversa usa também as " +
+            "vossas chaves PGP: pede a palavra-passe da tua chave ao começar (e a ele, ao abrir), e quem só souber o código já " +
+            "não a lê nem a escreve. Os dois precisam da 1.9.\n" +
             "• Palavra-passe: se a ligaste à impressão digital (☰ > As minhas chaves), basta o dedo ou o PIN do telemóvel.\n" +
             "• Só assinar (sem encriptar): está em ☰ > Assinar e verificar.\n" +
             "• Ficheiros e fotografias: usa os destinatários escolhidos acima e guarda um ficheiro .pgp."
@@ -174,7 +179,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         // A conversa privada: um só contacto com código da versão 2 (com as impressões digitais).
         val cc = others.singleOrNull()?.let { f -> a.snap.contacts.firstOrNull { it.info.fingerprint == f && it.codeCheck != null && !it.codeIsOld } }
         chatFpr = cc?.info?.fingerprint
-        chat.text = "Conversa privada com ${cc?.info?.userId ?: ""} (sem PGP, chave nova em cada mensagem)"
+        chat.text = "Conversa privada com ${cc?.info?.userId ?: ""} (chave nova em cada mensagem)"
         chat.visibility = if (chatFpr != null) View.VISIBLE else View.GONE
         val cf = chatFpr
         if (cf != null && cf != chatShownFor) chat.isChecked = chatChoices[cf] ?: (a.vaultPrefs()[VP_CONTACT_CHAT + cf] == "1")
@@ -318,17 +323,28 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         if (sign.isChecked && !small) a.keyPassphrase("Assinar", "Palavra-passe da tua chave:", me) { run(it) } else run(null)
     }
 
-    /** Na conversa privada: em poema (o formato poema) ou em código (os outros), sem palavra-passe. */
+    /**
+     * Na conversa privada: em poema (o formato poema) ou em código (os outros). Só pede a palavra-passe
+     * ao começar uma conversa da versão 2 (1.9, ligada às chaves PGP).
+     */
     private fun chatSend(contact: String, me: String, text: String, fmt: Format) {
         val poem = fmt.style == Disguise.Style.Cancioneiro
         val reply = answering?.takeIf { (fpr, _) -> poem && fpr == contact }?.second
         val name = a.snap.contacts.firstOrNull { it.info.fingerprint == contact }?.info?.userId ?: ""
-        a.work("A escrever na conversa privada…", {
-            a.vault.chatSend(contact, me, text, if (poem) Disguise.Style.Cancioneiro else Disguise.Style.Code, reply)
-        }) { out ->
+        a.workChat("A escrever na conversa privada…", { pp ->
+            a.vault.chatSend(contact, me, text, if (poem) Disguise.Style.Cancioneiro else Disguise.Style.Code, reply, pp) to
+                a.vault.chatInfo(contact, me)
+        }) { (out, info) ->
             showOutput("Mensagem da conversa privada", out)
+            val versao = when {
+                info.version == 2 && info.pinned -> "Conversa ligada às vossas chaves PGP."
+                info.version == 2 -> "Conversa ligada às vossas chaves PGP (1.9): quem ainda tiver a app 1.8 não a abre. Atualizem os dois."
+                info.v2 -> "Conversa só com o código, porque foi o contacto que a começou assim (app 1.8?). Passa sozinha a ficar " +
+                    "ligada às vossas chaves quando ele escrever com a 1.9."
+                else -> "Conversa só com o código: uma das vossas chaves não é Curve25519 (ou expirou), por isso não pode ficar ligada às chaves PGP."
+            }
             outNote.text = (if (poem) sizeNote(out, fmt, false) + "\n" else "") +
-                "Só $name a abre, e uma só vez." + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
+                "Só $name a abre, e uma só vez.\n$versao" + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
             outNote.visibility = View.VISIBLE
         }
     }

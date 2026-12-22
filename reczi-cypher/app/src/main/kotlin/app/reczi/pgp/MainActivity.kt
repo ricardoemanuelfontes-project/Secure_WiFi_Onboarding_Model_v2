@@ -47,6 +47,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import app.reczi.pgp.core.Backup
+import app.reczi.pgp.core.ChatKeyNeeded
 import app.reczi.pgp.core.BackupContents
 import app.reczi.pgp.core.CodeWords
 import app.reczi.pgp.core.Contact
@@ -217,6 +218,8 @@ class MainActivity : Activity(), Ui {
                     // Até à 1.4.2 havia fingerprints em claro fora do cofre. Se falhar, fica para a próxima abertura.
                     runCatching { movePrefsToVault() }
                     runCatching { QuickPass(this).moveIntoVault() }
+                    // 1.9, ponto 12: as chaves de mensagens saltadas com 7 dias ou mais saem do cofre.
+                    runCatching { vault.purgeChats() }
                     Result.success(vault.snapshot())
                 }
             } catch (e: Exception) {
@@ -750,6 +753,26 @@ class MainActivity : Activity(), Ui {
     }
 
     // ------------------------------------------------------------------ trabalho em segundo plano
+
+    /**
+     * Como [work], para a conversa privada (1.9): se a versão 2 precisar da chave PGP ([ChatKeyNeeded]:
+     * começar, abrir o começo do contacto ou a primeira resposta dele), pede a palavra-passe dessa
+     * chave e repete com ela, apagando-a no fim. Cancelar não muda nada (a mensagem fica por abrir).
+     */
+    internal fun <T> workChat(label: String, task: (CharArray?) -> T, done: (T) -> Unit) {
+        work(label, { runCatching { task(null) } }) { r ->
+            when (val e = r.exceptionOrNull()) {
+                null -> done(r.getOrThrow())
+                is ChatKeyNeeded -> keyPassphrase(
+                    "Conversa privada",
+                    if (e.starting) "A conversa nova fica ligada às vossas chaves PGP. Palavra-passe da tua chave:"
+                    else "Esta mensagem abre com a tua chave PGP (só no começo da conversa). Palavra-passe:",
+                    fpr = e.myFpr,
+                ) { chars -> work(label, { try { task(chars) } finally { chars.fill('\u0000') } }, done) }
+                else -> showError(e)
+            }
+        }
+    }
 
     internal fun <T> work(label: String, task: () -> T, done: (T) -> Unit) {
         if (running++ == 0) showProgress(label)
@@ -1636,7 +1659,8 @@ class MainActivity : Activity(), Ui {
                 "segunda camada: sem a frase, nem com a app se vê que por baixo há uma mensagem.\n\n" +
                 "CONVERSA PRIVADA: com quem tens código, podes escrever sem PGP, com uma chave nova em cada mensagem (como o Signal). " +
                 "Quem um dia copiar um dos telemóveis não lê as mensagens que já passaram, e as mensagens ficam muito mais curtas. " +
-                "Cada uma abre uma só vez.\n\n" +
+                "Cada uma abre uma só vez. Desde a 1.9 o começo fica também ligado às vossas chaves PGP: só o contacto a pode ler e " +
+                "escrever, mesmo que alguém saiba o código (pede a palavra-passe da chave só no começo).\n\n" +
                 "NO MENU ☰ há ainda: Assinar (provar que foste tu, sem encriptar), Notas (só tuas, encriptadas), o backup completo " +
                 "e o bloqueio com PIN (e um PIN de pânico que apaga tudo). Os ficheiros encriptam-se em Escrever e abrem-se em Ler. " +
                 "Cada ecrã tem um botão \"? Ajuda\".\n\n" +

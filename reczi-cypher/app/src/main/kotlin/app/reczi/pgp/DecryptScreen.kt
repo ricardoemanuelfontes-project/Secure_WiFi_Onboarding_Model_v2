@@ -42,8 +42,10 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             "• ✔ VERIFICADA: veio de um contacto que verificaste.\n" +
             "• NÃO VERIFICADA / REMETENTE DESCONHECIDO: não há certeza de quem a enviou.\n" +
             "• ASSINATURA INVÁLIDA: foi alterada ou é falsa. Não confies.\n\n" +
-            "🔐 CONVERSA PRIVADA: veio na conversa sem PGP, com chave nova em cada mensagem. Abre sem palavra-passe e só uma vez " +
-            "(a chave dela é apagada ao abrir): se a quiseres guardar, guarda-a numa nota. Só quem tem o vosso código secreto a podia escrever.\n\n" +
+            "🔐 CONVERSA PRIVADA: veio na conversa sem PGP, com chave nova em cada mensagem. Abre só uma vez " +
+            "(a chave dela é apagada ao abrir): se a quiseres guardar, guarda-a numa nota. Na conversa da 1.9, o começo e a primeira " +
+            "resposta pedem a palavra-passe da tua chave, e só o contacto (com a chave dele e o vosso código) a podia escrever; " +
+            "na da 1.8, basta o código, e só quem o tem a podia escrever.\n\n" +
             "Copiar apaga o texto da área de transferência ao fim de ~45 s. A mensagem desaparece do ecrã depois de 5 minutos fora da app.\n\n" +
             "Responder: abre Escrever já com essa pessoa. Se recebeste um poema, a resposta em poema começa em desgarrada " +
             "(aceita o desafio e rima com o último verso); se veio na conversa privada, a resposta segue nela.\n\n" +
@@ -112,10 +114,11 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         if (msg.isEmpty()) return
         clearSensitive()
         if (Pgp.isSignedText(msg)) return a.work("A verificar a assinatura…", { a.vault.verify(msg) }) { showResult(it, signedOnly = true) }
-        // 1.8: uma mensagem da conversa privada (com o código de um contacto) abre já, sem palavra-passe.
+        // Uma mensagem da conversa privada (com o código de um contacto): na 1.8 abre já; na 1.9, o
+        // começo e a primeira resposta pedem a palavra-passe da tua chave (workChat).
         val fromFile = fileMessage != null
-        a.work("A verificar…", { if (fromFile) null else a.vault.chatReceive(msg) }) { chatMsg ->
-            if (chatMsg != null) return@work showChat(chatMsg)
+        a.workChat("A verificar…", { pp -> if (fromFile) null else a.vault.chatReceive(msg, pp) }) { chatMsg ->
+            if (chatMsg != null) return@workChat showChat(chatMsg)
             a.work("A verificar…", { a.vault.myKeysFor(msg) }) { forKeys ->
                 if (forKeys.isEmpty()) return@work a.alert("Desencriptar", "Esta mensagem não foi encriptada para nenhuma das tuas chaves.")
                 open(msg, forKeys, allowStored = true)
@@ -128,7 +131,10 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         val who = a.snap.contacts.firstOrNull { it.info.fingerprint == m.contactFpr }
         val name = who?.info?.userId ?: m.contactFpr.takeLast(16)
         status.text = buildString {
-            append("🔐 CONVERSA PRIVADA com $name: só quem tem o vosso código secreto a podia escrever.")
+            append(
+                if (m.version == 2) "🔐 CONVERSA PRIVADA com $name: só quem tem a chave PGP deste contacto e o vosso código a podia ter escrito."
+                else "🔐 CONVERSA PRIVADA com $name (só com o código, como na 1.8): só quem tem o vosso código secreto a podia escrever.",
+            )
             if (m.parallel) append("\nComeçaram os dois uma conversa ao mesmo tempo: continua na tua, e a resposta segue nela.")
             else if (m.started) append("\n$name começou uma conversa nova (a anterior, se havia, acabou).")
             if (m.late) append("\nChegou depois de mensagens mais recentes.")

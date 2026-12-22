@@ -608,7 +608,7 @@ class KeystoreStore internal constructor(context: Context, private val keys: Vau
         const val LEGACY_FORMAT: Byte = 1
         const val INDEX = "v2-index"
         /** Nome de uma entrada (p. ex. "pub-<fingerprint>"); é também o nome dos ficheiros antigos. */
-        val NAME = Regex("^[a-z]+(-[0-9A-F]{40,64})?$")
+        val NAME = Store.NAME // a mesma regra que o MemoryStore do core usa nos testes
         val LEGACY = NAME
         val ENTRY = Regex("^v2-[0-9a-f]{32}$")
     }
