@@ -8,9 +8,11 @@ sorteados e não levam dados: quem lê ignora tudo o que não é palavra das lis
 Cada lista tem um código de Huffman feito com as frequências do português, por isso cada palavra
 sai com a frequência que tem na língua: o gerador "descomprime" bits ao acaso em palavras.
 
-    python3 -I verso.py amostras <saida.txt> [--n 300] [--rima] [--semente 1]
-    python3 -I verso.py exemplo [--rima] [--bytes 200]
-    python3 -I verso.py verificar
+    venv/bin/python -I verso.py amostras <saida.txt> [--n 300] [--rima] [--semente 1]
+    venv/bin/python -I verso.py exemplo [--rima] [--bytes 200]
+    venv/bin/python -I verso.py verificar
+
+Precisa do wordfreq (num venv com o wordfreq 3.1.1, o exportar.py dá o léxico da app byte a byte).
 """
 import argparse
 import heapq
@@ -1192,6 +1194,13 @@ def main():
     ap.add_argument("--bytes", type=int, default=0)
     ap.add_argument("--tamanhos", help="poemas-app.txt: usa os tamanhos de PGP de lá")
     a = ap.parse_args()
+    # Sem o wordfreq, o Formato não falha: dá pesos todos iguais e não tira as formas que não existem,
+    # ou seja, outro poema, que já não é o da app. Medir esse poema enganava (aconteceu na 1.9, ao
+    # começar o ponto 7: a primeira análise foi deitada fora). Como o exportar.py, recusa.
+    try:
+        import wordfreq  # noqa: F401
+    except ImportError:
+        sys.exit("Precisa do wordfreq (por exemplo num venv): sem ele o poema sai diferente do da app.")
     F = Formato(relatorio=a.modo == "verificar")
     rng = random.Random(a.semente)
     E = Escritor(F, rng, rima=a.rima)

@@ -1,0 +1,119 @@
+"""
+Ponto 7: experiências com as frequências (e, depois, o contexto) das palavras do poema.
+
+Regra destas medições: as obras dividem-se em duas metades, equilibradas por época e tamanho (a
+mesma função grupos() do detetor). H1 só dá as contagens ao gerador; H2 só serve ao detetor. O
+ponto de partida (o protótipo da 1.8) é medido na mesma divisão.
+
+    python3 -I exp.py dividir <corpus.jsonl> <pasta>
+    python3 -I exp.py amostras <pasta> <saida.txt> --modo wordfreq|poesia [--alfa 0.6] [--lambda 0.05] [--n 300] [--semente 7]
+"""
+import argparse
+import json
+import os
+import random
+import sys
+from collections import Counter
+
+RAIZ = "/home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/pesquisa"
+sys.path.insert(0, os.path.join(RAIZ, "detetor"))
+sys.path.insert(0, os.path.join(RAIZ, "poema"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import wordfreq  # noqa: E402,F401  (sem ele o verso.py dá outro poema, sem avisar)
+import detetor  # noqa: E402
+from texto import palavras  # noqa: E402
+import verso  # noqa: E402
+
+
+def dividir(corpus, pasta):
+    os.makedirs(pasta, exist_ok=True)
+    linhas, tamanho, epoca = [], Counter(), {}
+    for l in open(corpus, encoding="utf-8"):
+        r = json.loads(l)
+        linhas.append((r["obra"], l))
+        tamanho[r["obra"]] += len(r["versos"])
+        epoca[r["obra"]] = r["epoca"]
+    g = detetor.grupos(sorted(tamanho), tamanho, epoca, n=2)
+    uni, big = Counter(), Counter()
+    with open(os.path.join(pasta, "corpus-H1.jsonl"), "w", encoding="utf-8") as h1, \
+            open(os.path.join(pasta, "corpus-H2.jsonl"), "w", encoding="utf-8") as h2:
+        for obra, l in linhas:
+            (h1 if g[obra] == 0 else h2).write(l)
+            if g[obra] == 0:
+                for v in json.loads(l)["versos"]:
+                    t = ["^"] + [verso.dobra(w) for w in palavras(v)] + ["$"]
+                    uni.update(t[1:-1])
+                    big.update(f"{a} {b}" for a, b in zip(t, t[1:]))
+    json.dump({"uni": uni, "big": big}, open(os.path.join(pasta, "contagens-H1.json"), "w", encoding="utf-8"))
+    for k in (0, 1):
+        obras = [o for o in g if g[o] == k]
+        print(f"H{k + 1}: {len(obras)} obras, {sum(tamanho[o] for o in obras)} versos, "
+              f"épocas {dict(Counter(epoca[o] for o in obras))}")
+    print(f"contagens de H1: {sum(uni.values())} palavras, {len(uni)} diferentes; {len(big)} pares diferentes")
+
+
+def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.6):
+    if modo in ("poesia", "ctx"):
+        cont = json.load(open(os.path.join(pasta, "contagens-H1.json"), encoding="utf-8"))["uni"]
+        total = sum(cont.values())
+        from wordfreq import word_frequency
+
+        def frequencia(ws):
+            # Frequência na poesia de H1, com um pouco da do português em geral para as que lá não
+            # aparecem (sem isso ficavam todas com o mesmo peso mínimo).
+            c = sum(cont.get(verso.dobra(w), 0) for w in ws) / total
+            wf = sum(word_frequency(w, "pt") for w in ws)
+            return max(1, round(((c + lam * wf) / (1 + lam) * 1e6) ** alfa * 100))
+
+        verso.frequencia = frequencia
+    else:
+        verso.ALFA = alfa
+    F = verso.Formato()
+    rng = random.Random(semente)
+    if ctx_mu is not None:
+        import verso_ctx
+        C = verso_ctx.Contexto(F, os.path.join(pasta, "corpus-H1.jsonl"), mu=ctx_mu, beta=ctx_beta)
+        E = verso_ctx.EscritorCtx(F, rng, C, rima=True)
+        leitor = lambda p: verso_ctx.ler_ctx(F, C, p)  # noqa: E731
+    else:
+        E = verso.Escritor(F, rng, rima=True)
+        leitor = lambda p: verso.ler(F, p)  # noqa: E731
+    bits = {k: F.bits_medios(k) for k in ("N", "A", "VI", "VT")}
+    nv = []
+    with open(saida, "w", encoding="utf-8") as f:
+        for i in range(n):
+            nb = verso.tamanho_v5(rng.choice([161, 239, 408, 494]), True)
+            dados = bytes(rng.randrange(256) for _ in range(nb))
+            p = E.poema(dados)
+            assert leitor(p)[:nb] == dados, f"ida e volta falhou no poema {i}"
+            versos = sum(1 for x in p.split("\n") if x.strip())
+            nv.append(versos)
+            f.write(f"### n={i} bytes={nb} versos={versos}\n{p}\n\n")
+    nv.sort()
+    print(f"{modo} alfa={alfa} lambda={lam} mu={ctx_mu} beta={ctx_beta}: bits por palavra {', '.join(f'{k} {v:.2f}' for k, v in bits.items())}; "
+          f"versos por poema: mediana {nv[len(nv) // 2]} (de {nv[0]} a {nv[-1]})")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("acao", choices=["dividir", "amostras"])
+    ap.add_argument("a")
+    ap.add_argument("b")
+    ap.add_argument("c", nargs="?")
+    ap.add_argument("--modo", default="poesia")
+    ap.add_argument("--alfa", type=float, default=0.6)
+    ap.add_argument("--lambda", dest="lam", type=float, default=0.05)
+    ap.add_argument("--n", type=int, default=300)
+    ap.add_argument("--semente", type=int, default=7)
+    ap.add_argument("--mu", type=int, default=20)
+    ap.add_argument("--beta", type=float, default=0.6)
+    a = ap.parse_args()
+    if a.acao == "dividir":
+        dividir(a.a, a.b)
+    else:
+        amostras(a.a, a.b, a.modo, a.alfa, a.lam, a.n, a.semente,
+                 ctx_mu=a.mu if a.modo == "ctx" else None, ctx_beta=a.beta)
+
+
+if __name__ == "__main__":
+    main()

@@ -446,6 +446,8 @@ com os outros.
   Com uma chave RSA, ou com um contacto ainda na 1.8, a conversa é da versão 1 (só o código, sem
   palavra-passe).
 - **As chaves de mensagens saltadas apagam-se ao fim de 7 dias** (1.9).
+- **Se um de vocês prolongar a validade da chave, tem de a mandar outra vez.** Com a cópia guardada
+  expirada, um começo da versão 2 não abre, e a app diz porquê.
 - **"Responder" segue na conversa.**
 - **Mudar o código ou apagar o contacto acaba a conversa.** O estado da conversa não vai no backup;
   depois de restaurar um, a conversa recomeça.
@@ -453,8 +455,11 @@ com os outros.
 O que não faz: na versão 1, quem souber o código e apanhar as mensagens lê-as até à primeira
 resposta, e pode fazer-se passar por um de vocês. Na versão 2 isso exige também a chave PGP de um de
 vocês, com a palavra-passe: quem tiver o código e a tua chave faz-se passar pelo contacto junto de
-ti, e quem juntar mais tarde o código à chave de quem recebeu lê o começo (não a resposta). Sorteia
-o código e passa-o em pessoa. Os pormenores estão em `ConversaPrivada.kt` e no
+ti, e quem juntar mais tarde o código à chave de quem recebeu lê o começo (não a resposta). E antes
+de o contacto te escrever a primeira vez na versão 2, quem souber o código ainda consegue começar uma
+conversa da versão 1 em nome dele (é o que a 1.8 dele mandaria): a app mostra-a como "só com o
+código". Depois da primeira mensagem da versão 2 dele, isso passa a ser recusado. Sorteia o código e
+passa-o em pessoa. Os pormenores estão em `ConversaPrivada.kt` e no
 [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Segurança

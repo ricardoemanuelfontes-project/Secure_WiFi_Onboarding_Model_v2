@@ -1,0 +1,2 @@
+--listas cancioneiro precisa do wordfreq (sem ele o verso.py monta outras listas, que não são as da app).
+EXIT 1
