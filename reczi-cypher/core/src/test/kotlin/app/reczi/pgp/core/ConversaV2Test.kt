@@ -807,6 +807,34 @@ class ConversaV2Test {
         assertTrue(!p.va.hasChat(p.rf), "e não ficou nenhuma conversa começada")
     }
 
+    /**
+     * A cópia que o Rui guardou da chave da Ana já não serve (aqui revogada; o mesmo acontece se a Ana
+     * prolongar a validade e não lha voltar a mandar). Um começo da versão 2 da Ana não abre, e o cofre
+     * diz porquê, em vez de "já foi aberta" (encontrado ao reler o cofre). Controlo positivo: o mesmo
+     * começo abre num cofre do Rui com a chave dela válida. Controlo negativo: M90 (a mensagem antiga).
+     */
+    @Test
+    fun throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy() {
+        val p = Par2()
+        p.vr.importContacts(listOf(Pgp.certificateOf(Pgp.revoke(p.anaKey, pass, Pgp.RevokeReason.Retired))))
+        val ida = p.anaEscreve("olá")
+        assertEquals(2, p.versao(ida), "do lado da Ana as duas chaves valem: começa na versão 2")
+        assertFailsWith<ChatKeyNeeded> { p.vr.chatReceive(ida) }
+        val e = assertFailsWith<PgpError> { p.vr.chatReceive(ida, pass.copyOf()) }
+        assertTrue(e !is ChatKeyNeeded && "chave pública atualizada" in e.message.orEmpty(), e.message)
+        assertTrue("já foi aberta" !in e.message.orEmpty(), e.message)
+        // Controlo positivo: a mensagem está boa; com a chave da Ana válida, abre.
+        val outro = Vault(MemoryStore()).apply {
+            addMyKey(p.ruiKey)
+            importContacts(listOf(Pgp.certificateOf(p.anaKey)))
+            setCode(p.af, frase.copyOf())
+        }
+        assertEquals("olá", outro.chatReceive(ida, pass.copyOf())?.text)
+        // E uma mensagem gasta, com a chave dela válida, continua a dizer "já foi aberta".
+        val gasta = assertFailsWith<PgpError> { outro.chatReceive(ida, pass.copyOf()) }
+        assertTrue("já foi aberta" in gasta.message.orEmpty(), gasta.message)
+    }
+
     /** Ponto 12 no cofre: as saltadas saem do armazenamento aos 7 dias. Controlo negativo: M70. */
     @Test
     fun throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays() {

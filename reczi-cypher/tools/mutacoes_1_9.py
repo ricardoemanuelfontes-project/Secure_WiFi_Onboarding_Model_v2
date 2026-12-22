@@ -13,6 +13,7 @@ O que faz, por esta ordem:
 Uso (a partir de reczi-cypher/):
   python3 tools/mutacoes_1_9.py --verificar          # só o passo 1
   python3 tools/mutacoes_1_9.py --saida F.md [--init espelho.init.gradle] [--so M64,M65]
+  python3 tools/mutacoes_1_9.py --colar F.md AUDITORIA.md   (copia a tabela gerada para o bloco marcado)
 
 Para a app é preciso ANDROID_HOME; --init passa um init script ao Gradle (p. ex. um espelho Maven
 local para correr sem rede). Isto deteta defesas sem teste; não prova que as defesas chegam.
@@ -143,6 +144,10 @@ MUTACOES = [
      '        require(Store.NAME.matches(name)) { "nome inválido" } // como a app (ver Store.NAME)\n',
      "", "core",
      ["ConversaV2Test.barrier_theTestStoreRefusesNamesTheAppRefuses"]),
+    ("M90", "um começo de quem tem a chave guardada inválida diz \"já foi aberta\"", VA,
+     "            if (opened.msg[0].toInt() == 2 && estaticas != null && estaticas.dele.isEmpty()) {",
+     "            if (false) {", "core",
+     ["ConversaV2Test.throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy"]),
     ("M85", "Ler não repete com a palavra-passe (a mensagem da versão 2 não abre)", DS,
      'a.workChat("A verificar…", { pp -> if (fromFile) null else a.vault.chatReceive(msg, pp) }) { chatMsg ->',
      'a.workChat("A verificar…", { _ -> if (fromFile) null else a.vault.chatReceive(msg, null) }) { chatMsg ->', "app",
@@ -232,7 +237,11 @@ def main():
     ap.add_argument("--init")
     ap.add_argument("--so")
     ap.add_argument("--juntar", help="JSON de uma corrida anterior: as mutações desta corrida substituem as dela")
+    ap.add_argument("--colar", nargs=2, metavar=("GERADO", "DESTINO"))
     a = ap.parse_args()
+    if a.colar:
+        colar(*a.colar)
+        return
     erros = verificar()
     if erros:
         print("\n".join(erros))
@@ -283,6 +292,22 @@ def main():
         base = {**antes["base"], **base}
     if a.saida:
         escrever(a.saida, linhas, base)
+
+
+INICIO = "<!-- início: gerado por tools/mutacoes_1_9.py; não editar à mão -->"
+FIM = "<!-- fim: gerado por tools/mutacoes_1_9.py -->"
+
+
+def colar(gerado, destino):
+    """Copia o que o script gerou (sem o título) para o bloco entre INICIO e FIM em destino."""
+    corpo = open(gerado, encoding="utf-8").read().split("\n", 1)[1].strip()
+    s = open(destino, encoding="utf-8").read()
+    if s.count(INICIO) != 1 or s.count(FIM) != 1 or s.index(INICIO) > s.index(FIM):
+        sys.exit(f"{destino}: as marcas do bloco gerado não estão lá uma vez cada, por ordem.")
+    antes, resto = s.split(INICIO)
+    depois = resto.split(FIM)[1]
+    open(destino, "w", encoding="utf-8").write(antes + INICIO + "\n" + corpo + "\n" + FIM + depois)
+    print(f"{destino}: bloco gerado atualizado a partir de {gerado}.")
 
 
 def escrever(saida, linhas, base):

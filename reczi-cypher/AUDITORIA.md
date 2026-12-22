@@ -429,6 +429,7 @@ positivo (o mesmo cálculo com o segredo certo abre: o instrumento está bom) e 
 | Pontos de ordem baixa como chave estática ou chave nova | a BouncyCastle recusa, e a app também | `v2_lowOrderKeysAreRefused` | — |
 | Mensagens hostis com o primeiro byte 2 | sem chave: só "precisa da chave" ou nada; com chave: nada | `v2_hostileMessagesNeverBreakIt` | — |
 | Uma subchave PGP com a parte privada de outra chave | a privada tem de dar a pública | `aPgpKeyWithTheWrongPrivatePartIsNotUsed` | M72 |
+| A mesma, com a validação da PGPainless ligada | a exceção da PGPainless é apanhada e a chave não serve | `withPgpainlessKeyValidationOnTheWrongPrivatePartIsSkippedToo` | M88 |
 | Uma chave revogada (primária ou subchave) usada para a versão 2 | só subchaves de uma chave que ainda encripta | `x25519KeysComeFromThePgpEncryptionSubkey`, `throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1` | M75, M82 |
 | Atrasar uma mensagem e apreender o telemóvel depois | as chaves saltadas apagam-se aos 7 dias | `skippedKeysExpireAfterSevenDays`, `throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays`, `oldSkippedKeysLeaveTheVaultWhenTheAppOpens` | M70, M86 |
 | Pôr o relógio para a frente e depois para trás | uma data no futuro passa logo a agora | `aClockThatWentBackDoesNotKeepKeysForever` | M71 |
@@ -464,14 +465,62 @@ BouncyCastle e sem o código da app, e pelo SHA-256 das duas primeiras mensagens
    `barrier_theTestStoreRefusesNamesTheAppRefuses` (M84) e, na app,
    `SecureStoreTest.theNameRuleIsTheSameAsTheCoreTestStore`. Com a barreira, o nome antigo é apanhado
    pelos testes do cofre no núcleo (M78).
+6. **Um começo de um contacto cuja chave guardada já não serve dizia "já foi aberta"**, depois de
+   pedir a palavra-passe. Acontece quando o contacto prolonga a validade da chave e não a volta a
+   mandar: do lado dele as duas chaves valem e começa na versão 2; do lado de quem recebe, a cópia
+   guardada expirou, e o começo não abre. A segurança estava certa (não abria), mas a explicação era
+   falsa. Encontrado ao reler o cofre como um atacante, enquanto as mutações corriam. Corrigido: diz
+   que a chave guardada expirou ou foi revogada e pede a atualizada. Teste:
+   `throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy`, com controlo positivo (o
+   mesmo começo abre num cofre com a chave válida) (M90).
 
-Duas defesas não tinham nenhum teste que falhasse sem elas: só o es (o ss também impedia a leitura a
-quem só sabe o código), e a limpeza das chaves saltadas ao abrir a app. Encontrado ao planear as
-mutações; cada uma tem agora o seu teste (M80, M86).
+Três defesas não tinham nenhum teste que falhasse sem elas:
+- só o es (o ss também impedia a leitura a quem só sabe o código);
+- a limpeza das chaves saltadas ao abrir a app;
+- o `catch` do `KeyIntegrityException` (a primeira corrida das mutações mostrou-o).
+
+As duas primeiras foram encontradas ao planear as mutações. Cada uma tem agora o seu teste (M80, M86,
+M88).
+
+Ao escrever o teste do limite "um começo gravado volta a abrir", viu-se que o THREAT_MODEL dava um
+exemplo errado: "código novo". Com outro código o começo não abre, porque o selo e a psk mudam com ele.
+O texto foi corrigido, e o teste prova os dois lados
+(`v2_limite_aRecordedStartOpensAgainAfterTheConversationIsDeleted`).
 
 ### Mutação das defesas da 1.9
 
-<!-- tabela gerada por tools/mutacoes_1_9.py (pesquisa/conversa_v2/mutacoes-1.9.md) -->
+Cada defesa nova foi estragada de propósito, uma de cada vez, com as classes de teste da conversa
+privada a correr por cima (no núcleo `ConversaV2Test` e `ConversaPrivadaTest`; na app
+`ConversaPrivadaAppTest` e `SecureStoreTest`). O script (`tools/mutacoes_1_9.py`) aplica cada
+mutação, corre os testes, lê os resultados do JUnit, repõe o ficheiro e confere o SHA-256.
+
+**Primeira corrida** (commit 0ce7284,
+[pesquisa/conversa_v2/mutacoes-1.9-corrida1.md](pesquisa/conversa_v2/mutacoes-1.9-corrida1.md)):
+22 de 26 apanhadas. As quatro que faltam, uma a uma:
+
+- **M77 e M81 não compilaram.** A mutação estava mal escrita (`if (false && keep != null …)`: o
+  Kotlin deixa de saber que `keep` não é nulo). Não contam como apanhadas. Foram reescritas para tirar
+  o `return null` e a linha inteira, e voltaram a correr.
+- **M88 sobreviveu: o `catch` do `KeyIntegrityException` não tinha teste.** A PGPainless só lança
+  essa exceção com a validação de parâmetros ligada, e ela vem desligada (o campo não é iniciado no
+  construtor da `Policy` 1.7.8; a app nunca a liga). Teste novo, com a política ligada e reposta no
+  fim: `withPgpainlessKeyValidationOnTheWrongPrivatePartIsSkippedToo`. Tem controlo do instrumento
+  (com a política ligada, a PGPainless recusa mesmo a subchave trocada) e controlo positivo (a chave
+  verdadeira passa).
+- **M89 sobreviveu e é equivalente**, com a razão escrita no script: a linha só pede a palavra-passe
+  mais cedo. Sem ela, o `advance` recusa sozinho a primeira resposta sem a chave estática, e o
+  `acceptV2` pede a palavra-passe na mesma. A única diferença é uma mensagem forjada com a chave de um
+  começo já visto, que passa a ser recusada sem pedir a palavra-passe.
+
+A segunda corrida começou e foi parada na segunda mutação, para entrar a correção 6. Ao parar, a
+mutação que estava aplicada ficou no ficheiro (o script repõe-no no fim de cada mutação, e foi parado
+a meio). Foi reposta a partir do commit, e o `git diff` das fontes ficou vazio antes de continuar.
+
+**Corrida final** (a tabela), com tudo no mesmo commit: as quatro da primeira corrida tratadas, os
+testes novos e a M90 da correção 6.
+
+<!-- início: gerado por tools/mutacoes_1_9.py; não editar à mão -->
+<!-- fim: gerado por tools/mutacoes_1_9.py -->
 
 ### O que NÃO foi auditado na 1.9
 

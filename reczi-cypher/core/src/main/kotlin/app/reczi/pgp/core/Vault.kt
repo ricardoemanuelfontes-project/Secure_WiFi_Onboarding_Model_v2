@@ -545,8 +545,17 @@ class Vault(private val store: Store) {
                     "Confirma com o contacto por outro meio. (Se ele mudou para uma chave RSA, ou a dele expirou, combinem o código de novo.)",
             )
         } ?: throw PgpError(
-            "Esta mensagem da conversa privada já foi aberta, ou é de uma conversa que já acabou. " +
-                "Cada mensagem abre uma só vez: a chave dela foi apagada quando a abriste.",
+            if (opened.msg[0].toInt() == 2 && estaticas != null && estaticas.dele.isEmpty()) {
+                // Um começo da versão 2 precisa da chave do contacto, e a cópia guardada já não serve
+                // (por exemplo, ele prolongou a validade e não voltou a mandar a chave): "já foi aberta"
+                // seria falso. Encontrado ao reler o cofre na 1.9.
+                "Não abre: a chave deste contacto que tens guardada já não serve (expirou ou foi revogada), e a conversa " +
+                    "privada precisa dela. Pede-lhe a chave pública atualizada e importa-a. " +
+                    "(Uma mensagem que já abriste também não volta a abrir.)"
+            } else {
+                "Esta mensagem da conversa privada já foi aberta, ou é de uma conversa que já acabou. " +
+                    "Cada mensagem abre uma só vez: a chave dela foi apagada quando a abriste."
+            },
         )
         // A fixação ANTES do estado: se esta escrita falhar, a mensagem ainda não está gasta e abre
         // depois. Pela ordem inversa, uma falha aqui perdia a mensagem (já aberta, mas nunca mostrada).
