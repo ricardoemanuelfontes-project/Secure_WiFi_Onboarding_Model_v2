@@ -158,6 +158,24 @@ código ou o PGP normal.
   - a recusa da mesma frase secreta com dois contactos.
 - **A ajuda foi reescrita** em todos os ecrãs, e "Como funciona" explica a app toda.
 
+## Da 1.8 para a 1.9
+
+A 1.9 instala-se por cima da 1.8 (é a mesma chave de assinatura) e não perde nada. O PGP normal, o
+código e o poema não mudaram. Mudou a conversa privada: com chaves Curve25519, as conversas novas
+são da versão 2, que quem ainda tem a 1.8 não abre. **Atualizem os dois telemóveis.** A 1.9 continua
+a abrir e a escrever a versão 1, para quem ainda está na 1.8 e para as chaves RSA.
+
+- **A conversa privada fica ligada às chaves PGP** (versão 2, o padrão Noise KKpsk0, sem
+  assinaturas): quem só souber o código já não lê o começo de uma conversa nem a escreve em nome do
+  contacto. Pede a palavra-passe da chave só no começo (a quem recebe, no começo e na primeira
+  resposta). Depois de um contacto escrever na versão 2, a app recusa começos da versão antiga
+  vindos dele.
+- **As chaves de mensagens saltadas apagam-se ao fim de 7 dias** (recomendação da especificação do
+  Double Ratchet). Uma mensagem atrasada mais do que isso já não abre.
+- **Os defeitos que os testes da 1.9 apanharam antes de sair** estão em [AUDITORIA.md](AUDITORIA.md)
+  (secção 1.9), com as provas do defeito na 1.8 em
+  [pesquisa/conversa_v2/](pesquisa/conversa_v2/LEIA-ME.md).
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -409,10 +427,10 @@ porque pode ir para outros programas OpenPGP. Se tiveres várias chaves e a pala
 impressão digital) abrir a errada, a app diz-te e pede a da outra. As versões anteriores da app já
 abriam mensagens assim.
 
-### Conversa privada (1.8, opcional)
+### Conversa privada (1.8, opcional; versão 2 na 1.9)
 
 Com um só destinatário que tenha código secreto, Escrever mostra também "Conversa privada com …
-(sem PGP, chave nova em cada mensagem)". Vem desligada, e a escolha fica guardada para esse
+(chave nova em cada mensagem)". Vem desligada, e a escolha fica guardada para esse
 contacto. Ligada, a mensagem não leva PGP. Vai num protocolo à parte, o Double Ratchet (o desenho do
 Signal), começado a partir do código secreto dos dois. Sai em poema com o formato poema e em código
 com os outros.
@@ -422,14 +440,22 @@ com os outros.
   volta.
 - **Cada mensagem abre uma só vez.** Para a guardares, copia-a para uma nota. Mensagens perdidas ou
   fora de ordem abrem na mesma (até 50 saltadas de cada vez).
-- **Não pede a palavra-passe da chave**: chega o código. Também não leva assinatura.
+- **Desde a 1.9, o começo fica ligado às chaves PGP dos dois** (versão 2): pede a palavra-passe da
+  tua chave ao começar uma conversa, e a quem recebe, para abrir o começo e a primeira resposta.
+  Depois, chega o código. Não leva assinatura, por isso nada prova a um terceiro quem escreveu.
+  Com uma chave RSA, ou com um contacto ainda na 1.8, a conversa é da versão 1 (só o código, sem
+  palavra-passe).
+- **As chaves de mensagens saltadas apagam-se ao fim de 7 dias** (1.9).
 - **"Responder" segue na conversa.**
 - **Mudar o código ou apagar o contacto acaba a conversa.** O estado da conversa não vai no backup;
   depois de restaurar um, a conversa recomeça.
 
-O que não faz: quem souber o código e apanhar as mensagens lê-as até à primeira resposta, e pode
-fazer-se passar por um de vocês. Na conversa privada o código é tudo: sorteia-o e passa-o em pessoa.
-Os pormenores estão em `ConversaPrivada.kt` e no [THREAT_MODEL.md](THREAT_MODEL.md).
+O que não faz: na versão 1, quem souber o código e apanhar as mensagens lê-as até à primeira
+resposta, e pode fazer-se passar por um de vocês. Na versão 2 isso exige também a chave PGP de um de
+vocês, com a palavra-passe: quem tiver o código e a tua chave faz-se passar pelo contacto junto de
+ti, e quem juntar mais tarde o código à chave de quem recebeu lê o começo (não a resposta). Sorteia
+o código e passa-o em pessoa. Os pormenores estão em `ConversaPrivada.kt` e no
+[THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Segurança
 
@@ -551,8 +577,9 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   que vai lá dentro, como em qualquer encriptação sem enchimento. No poema da 1.8 e na conversa
   privada só se vê o degrau (no máximo 12,5% a mais). Também se vê quantas cópias leva (uma por
   destinatário, mais a tua) e o tipo de chave (ECC ou RSA), mas não de quem são.
-- **Quem sabe o código, na conversa privada**: lê as mensagens que apanhar até à primeira resposta, e
-  pode fazer-se passar por um de vocês. Não há assinatura.
+- **Quem sabe o código, na conversa privada**: na versão 1, lê as mensagens que apanhar até à
+  primeira resposta, e pode fazer-se passar por um de vocês. Na versão 2 (1.9) precisa também da
+  chave PGP de um de vocês. Não há assinatura.
 - **Desbloqueio forçado com o dedo**: se ligares a impressão digital, alguém pode obrigar-te a
   usá-la, e o PIN de pânico nunca chega a ser pedido. Com esse risco, usa só o PIN da app.
 - **Quem conhece o Reczi**: a app é pública, por isso quem a conhece sabe que existe PIN de pânico.

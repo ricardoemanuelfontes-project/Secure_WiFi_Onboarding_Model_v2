@@ -18,6 +18,11 @@ import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyDecryptorBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPBESecretKeyEncryptorBuilder
 import org.bouncycastle.openpgp.operator.bc.BcPGPDigestCalculatorProvider
 import org.bouncycastle.openpgp.operator.bc.BcPGPKeyConverter
+import org.pgpainless.PGPainless
+import org.pgpainless.exception.KeyIntegrityException
+import org.pgpainless.key.protection.SecretKeyRingProtector
+import org.pgpainless.key.protection.UnlockSecretKey
+import org.pgpainless.util.Passphrase
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Date
@@ -356,6 +361,33 @@ class ConversaV2Test {
     }
 
     /**
+     * LIMITE ESCRITO (como na versão 1; passa porque o limite existe): a lista dos começos já vistos vai
+     * com o estado da conversa. Apagado o estado (conversa terminada, o mesmo código combinado outra
+     * vez, ou outro telemóvel com o backup, que não leva conversas), um começo gravado abre outra vez.
+     * Com o estado não abre, e com outro código também não (o selo e a psk mudam com ele).
+     */
+    @Test
+    fun v2_limite_aRecordedStartOpensAgainAfterTheConversationIsDeleted() {
+        val m = ConversaPrivada.encrypt(ConversaPrivada.startV2(secret, sA, pR), "Chego às 8.")
+        val r = assertNotNull(ConversaPrivada.decrypt(null, secret, rui, m, doRui))
+        assertNull(ConversaPrivada.decrypt(r.estado, secret, rui, m, doRui), "com o estado, não volta a abrir")
+        assertEquals("Chego às 8.", ConversaPrivada.decrypt(null, secret, rui, m, doRui)?.texto, "sem o estado, abre outra vez")
+        assertNull(ConversaPrivada.decrypt(null, sha256("outro código".toByteArray()), rui, m, doRui), "com outro código, não")
+        // Pelo cofre, com chaves PGP verdadeiras.
+        val p = Par2()
+        val ida = p.anaEscreve("Chego às 8.")
+        assertEquals("Chego às 8.", p.vr.chatReceive(ida, pass.copyOf())?.text)
+        val gasta = assertFailsWith<PgpError> { p.vr.chatReceive(ida, pass.copyOf()) }
+        assertTrue("já foi aberta" in gasta.message.orEmpty(), gasta.message)
+        p.vr.endChat(p.af)
+        assertEquals("Chego às 8.", p.vr.chatReceive(ida, pass.copyOf())?.text, "conversa terminada: abre outra vez")
+        p.vr.setCode(p.af, frase.copyOf())
+        assertEquals("Chego às 8.", p.vr.chatReceive(ida, pass.copyOf())?.text, "o mesmo código outra vez: abre outra vez")
+        p.vr.setCode(p.af, "outra frase combinada noutro encontro".toCharArray())
+        assertNull(p.vr.chatReceive(ida, pass.copyOf()), "com outro código, o selo já não abre")
+    }
+
+    /**
      * Ataque: o contacto já usa a versão 2; quem sabe o código começa uma da versão 1 a dizer que é a
      * Ana. Trava-o: com novasV1 = false (o cofre fá-lo depois da primeira mensagem da versão 2 do
      * contacto), o começo antigo é recusado mesmo abrindo. Controlo negativo: M69 (ignorar novasV1).
@@ -566,22 +598,57 @@ class ConversaV2Test {
      */
     @Test
     fun aPgpKeyWithTheWrongPrivatePartIsNotUsed() {
-        val pass = "cavalo bateria agrafo correto".toCharArray()
+        val t = SubchaveTrocada()
+        // Controlo positivo do instrumento: a subchave trocada abre com a palavra-passe e dá a privada do Rui.
+        val aberta = t.ring.getSecretKey(t.subId).extractPrivateKey(BcPBESecretKeyDecryptorBuilder(BcPGPDigestCalculatorProvider()).build(pass))
+        val x = BcPGPKeyConverter().getPrivateKey(aberta) as X25519PrivateKeyParameters
+        assertContentEquals(Pgp.x25519Publics(Pgp.certificateOf(t.rui)).single(), x.generatePublicKey().encoded)
+        assertTrue(Pgp.x25519Privates(t.ring, pass).isEmpty(), "a privada que não dá a pública da subchave não sai")
+        assertEquals(1, Pgp.x25519Privates(t.ana, pass).size, "e a chave verdadeira continua a dar")
+    }
+
+    /**
+     * A mesma chave com a validação de parâmetros da PGPainless ligada (vem desligada e a app não a
+     * liga; a PGPainless 2 pode mudar isso): ao abrir, é a própria PGPainless que recusa a subchave,
+     * com KeyIntegrityException. A chave também não serve, e o erro não sai daqui. Controlo negativo:
+     * M88 (sem apanhar a exceção). Na corrida das mutações da 1.9 sem este teste, a M88 sobreviveu.
+     */
+    @Test
+    fun withPgpainlessKeyValidationOnTheWrongPrivatePartIsSkippedToo() {
+        val t = SubchaveTrocada()
+        val politica = PGPainless.getPolicy()
+        val antes = politica.enableKeyParameterValidation
+        politica.enableKeyParameterValidation = true
+        try {
+            // Controlo do instrumento: com a política ligada, a PGPainless recusa mesmo esta subchave...
+            assertFailsWith<KeyIntegrityException> {
+                UnlockSecretKey.unlockSecretKey(t.ring.getSecretKey(t.subId), SecretKeyRingProtector.unlockAnyKeyWith(Passphrase(pass.copyOf())))
+            }
+            assertTrue(Pgp.x25519Privates(t.ring, pass).isEmpty(), "a subchave recusada não sai, e o erro também não")
+            // ... e aceita a verdadeira (controlo positivo).
+            assertEquals(1, Pgp.x25519Privates(t.ana, pass).size)
+        } finally {
+            politica.enableKeyParameterValidation = antes
+        }
+    }
+
+    /** A chave da Ana com a parte privada da subchave de cifra trocada pela do Rui (estragada, ou de propósito). */
+    private inner class SubchaveTrocada {
         val ana = Pgp.generate("Ana", "ana@exemplo.pt", pass)
         val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass)
-        val dec = BcPBESecretKeyDecryptorBuilder(BcPGPDigestCalculatorProvider()).build(pass)
-        val subA = ana.secretKeys.asSequence().first { it.publicKey.isEncryptionKey && !it.isMasterKey }
-        val subR = rui.secretKeys.asSequence().first { it.publicKey.isEncryptionKey && !it.isMasterKey }
-        val trocada = PGPPrivateKey(subA.keyID, subA.publicKey.publicKeyPacket, subR.extractPrivateKey(dec).privateKeyDataPacket)
-        val sha1 = BcPGPDigestCalculatorProvider().get(HashAlgorithmTags.SHA1)
-        val enc = BcPBESecretKeyEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256, sha1, 0x60).build(pass)
-        val ring = PGPSecretKeyRing.insertSecretKey(ana, PGPSecretKey(trocada, subA.publicKey, sha1, false, enc))
-        // Controlo positivo do instrumento: a subchave trocada abre com a palavra-passe e dá a privada do Rui.
-        val aberta = ring.getSecretKey(subA.keyID).extractPrivateKey(dec)
-        val x = BcPGPKeyConverter().getPrivateKey(aberta) as X25519PrivateKeyParameters
-        assertContentEquals(Pgp.x25519Publics(Pgp.certificateOf(rui)).single(), x.generatePublicKey().encoded)
-        assertTrue(Pgp.x25519Privates(ring, pass).isEmpty(), "a privada que não dá a pública da subchave não sai")
-        assertEquals(1, Pgp.x25519Privates(ana, pass).size, "e a chave verdadeira continua a dar")
+        val subId: Long
+        val ring: PGPSecretKeyRing
+
+        init {
+            val dec = BcPBESecretKeyDecryptorBuilder(BcPGPDigestCalculatorProvider()).build(pass)
+            val subA = ana.secretKeys.asSequence().first { it.publicKey.isEncryptionKey && !it.isMasterKey }
+            val subR = rui.secretKeys.asSequence().first { it.publicKey.isEncryptionKey && !it.isMasterKey }
+            val trocada = PGPPrivateKey(subA.keyID, subA.publicKey.publicKeyPacket, subR.extractPrivateKey(dec).privateKeyDataPacket)
+            val sha1 = BcPGPDigestCalculatorProvider().get(HashAlgorithmTags.SHA1)
+            val enc = BcPBESecretKeyEncryptorBuilder(SymmetricKeyAlgorithmTags.AES_256, sha1, 0x60).build(pass)
+            subId = subA.keyID
+            ring = PGPSecretKeyRing.insertSecretKey(ana, PGPSecretKey(trocada, subA.publicKey, sha1, false, enc))
+        }
     }
 
     // ------------------------------------------------------------------ pelo cofre

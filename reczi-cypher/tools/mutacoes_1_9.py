@@ -86,12 +86,12 @@ MUTACOES = [
      "keep.mine && !keep.confirmed -> compare(dh, keep.start) < 0", "core",
      ["ConversaV2Test.v2_aV1AndAV2StartAtTheSameTimeEndInTheV1One"]),
     ("M77", "uma mensagem minha de volta é tratada como começo (pede a palavra-passe)", CP,
-     "        if (keep != null && (X25519PrivateKeyParameters(keep.dhs)",
-     "        if (false && keep != null && (X25519PrivateKeyParameters(keep.dhs)", "core",
+     "            return null\n        }\n        if (keep != null && keep.versao == v) {",
+     "        }\n        if (keep != null && keep.versao == v) {", "core",
      ["ConversaV2Test.v2_reopeningOrMyOwnMessagesDoNotAskForTheKey"]),
     ("M81", "reabrir uma mensagem de uma corrente conhecida é tratado como começo", CP,
-     "        if (keep != null && (keep.dhr?.contentEquals(dh) == true",
-     "        if (false && keep != null && (keep.dhr?.contentEquals(dh) == true", "core",
+     "        if (keep != null && (keep.dhr?.contentEquals(dh) == true || keep.skipped.keys.any { it.startsWith(hex(dh) + \":\") })) return null\n",
+     "", "core",
      ["ConversaV2Test.v2_reopeningOrMyOwnMessagesDoNotAskForTheKey"]),
     ("M89", "a primeira resposta sem a chave estática não pede a palavra-passe", CP,
      "            if (novaCorrente && s.estatica != null && estaticas == null) throw PrecisaDaChave()",
@@ -111,7 +111,7 @@ MUTACOES = [
      "                    continue // a PGPainless também confere a chave, se a política o pedir: esta não serve\n"
      "                }\n",
      "                }\n", "core",
-     ["ConversaV2Test.aPgpKeyWithTheWrongPrivatePartIsNotUsed"]),
+     ["ConversaV2Test.withPgpainlessKeyValidationOnTheWrongPrivatePartIsSkippedToo"]),
     ("M73", "um estado da 1.8 não é regravado na primeira leitura", VA,
      "if (ConversaPrivada.purge(estado, agora) || ConversaPrivada.Estado.antigo(bytes)) save(name, estado.encode())",
      "if (ConversaPrivada.purge(estado, agora)) save(name, estado.encode())", "core",
@@ -156,6 +156,22 @@ MUTACOES = [
      "", "app",
      ["ConversaPrivadaAppTest.oldSkippedKeysLeaveTheVaultWhenTheAppOpens"]),
 ]
+
+
+# Mutações reescritas: a primeira forma não compilava (não conta como apanhada; repetiu-se a nova).
+REESCRITAS = {
+    "M77": "a primeira forma (`if (false && …)`) não compilava: o Kotlin não faz smart cast do `keep` "
+           "depois de um `false &&`; reescrita a tirar o `return null`",
+    "M81": "a mesma razão; reescrita a tirar a linha inteira",
+}
+
+# Juízo, à vista: mutações que sobrevivem porque não mudam o que se vê (e porquê).
+EQUIVALENTES = {
+    "M89": "a linha só pede a palavra-passe mais cedo. Sem ela, o advance recusa sozinho a primeira resposta "
+           "sem a chave estática (error(\"falta a chave estática\")), e o acceptV2 a seguir lança \"precisa da "
+           "chave\" na mesma; a única diferença é uma mensagem forjada com a chave de um começo já visto, que "
+           "passa a ser recusada sem pedir a palavra-passe",
+}
 
 
 def sha(b):
@@ -215,6 +231,7 @@ def main():
     ap.add_argument("--saida")
     ap.add_argument("--init")
     ap.add_argument("--so")
+    ap.add_argument("--juntar", help="JSON de uma corrida anterior: as mutações desta corrida substituem as dela")
     a = ap.parse_args()
     erros = verificar()
     if erros:
@@ -256,6 +273,14 @@ def main():
             estado = "apanhada por outros"
         linhas.append(dict(id=mid, oque=oque, ficheiro=f, onde=onde, espera=espera, estado=estado, **r))
         print(f"{mid} [{onde}] {estado}: {len(r['falharam'])} de {r['total']} falharam ({r['segundos']} s)", flush=True)
+    if a.juntar:
+        antes = json.load(open(a.juntar, encoding="utf-8"))
+        novas = {l["id"]: l for l in linhas}
+        ordem = [m[0] for m in MUTACOES]
+        todas = {l["id"]: l for l in antes["linhas"]}
+        todas.update(novas)
+        linhas = sorted(todas.values(), key=lambda l: ordem.index(l["id"]))
+        base = {**antes["base"], **base}
     if a.saida:
         escrever(a.saida, linhas, base)
 
@@ -264,6 +289,9 @@ def escrever(saida, linhas, base):
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, stdout=subprocess.PIPE, text=True).stdout.strip()
     sujo = subprocess.run(["git", "status", "--porcelain", "--", "core/src/main", "app/src/main"], cwd=RAIZ,
                           stdout=subprocess.PIPE, text=True).stdout.strip()
+    for l in linhas:
+        if l["estado"] == "sobreviveu" and l["id"] in EQUIVALENTES:
+            l["estado"] = "sobreviveu (equivalente)"
     conta = {}
     for l in linhas:
         conta[l["estado"]] = conta.get(l["estado"], 0) + 1
@@ -292,6 +320,14 @@ def escrever(saida, linhas, base):
         resto = len(outras) - 3
         txt = ", ".join(mostrar) + (f" e mais {resto}" if resto > 0 else "")
         out.append(f"| {l['id']} | {l['oque']} | {l['estado']} | {txt or '—'} |")
+    eq = [l for l in linhas if l["estado"] == "sobreviveu (equivalente)"]
+    if eq:
+        out += ["", "Equivalentes (juízo escrito em EQUIVALENTES, no script):", ""]
+        out += [f"- {l['id']}: {EQUIVALENTES[l['id']]}." for l in eq]
+    rs = [l for l in linhas if l["id"] in REESCRITAS]
+    if rs:
+        out += ["", "Reescritas (a primeira forma não compilava; a tabela mostra a forma nova):", ""]
+        out += [f"- {l['id']}: {REESCRITAS[l['id']]}." for l in rs]
     out += ["", "Isto deteta defesas sem teste; não prova que as defesas chegam nem que não há outras faltas.", ""]
     open(saida, "w", encoding="utf-8").write("\n".join(out))
     json.dump(dict(base=base, linhas=linhas), open(os.path.splitext(saida)[0] + ".json", "w", encoding="utf-8"),

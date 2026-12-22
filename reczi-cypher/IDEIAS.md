@@ -3,7 +3,7 @@
 O plano de trabalho, repensado depois da 1.6.0 (dezembro de 2026), outra vez depois de uma revisão
 dos disfarces, outra vez no fim da 1.8.0, e outra vez depois de uma pesquisa do estado da arte
 (`pesquisa/ESTADO_DA_ARTE.md`). O ponto 1 saiu na 1.7.0, o ponto 2 está na pesquisa e os pontos 3,
-4 e 5 saíram na 1.8.0. O que vem a seguir está em "Depois da 1.8", e o que a pesquisa mudou está em
+4 e 5 saíram na 1.8.0, e os pontos 6 e 12 na 1.9. O que vem a seguir está em "Depois da 1.8", e o que a pesquisa mudou está em
 "O que a pesquisa de dezembro mudou". O que já está feito está no `README.md`; os limites, no
 `THREAT_MODEL.md`. Este ficheiro é a memória do plano: quem pegar no projeto noutra sessão começa
 por aqui.
@@ -61,8 +61,8 @@ novo (ponto 3).
 3. Feito na 1.8.0: o poema novo.
 4. Feito na 1.8.0: a conversa privada.
 5. Feito na 1.8.0: a revisão às cegas, e as correções do que encontrou.
-6. A seguir: ligar o começo da conversa privada às chaves PGP, **sem assinaturas** (desenho novo,
-   precisa do teu OK).
+6. Feito na 1.9: o começo da conversa privada ligado às chaves PGP, **sem assinaturas** (negável,
+   a tua escolha).
 7. Um poema que escolha as palavras pelo contexto, só com aritmética inteira.
 8. Repetir a revisão às cegas na conversa privada e no poema novo (precisa do teu OK), e um modelo
    formal da conversa privada (ProVerif).
@@ -70,14 +70,16 @@ novo (ponto 3).
 10. Regra nova: não acrescentar formatos.
 11. Feito em dezembro: a Quinas contra as ferramentas de 2026. Caem 3 voltas das 21, e a 4.ª
     aguentou (`pesquisa/cifras/FERRAMENTAS_2026.md`).
-12. Novo: um prazo para as chaves saltadas da conversa privada (falta decidir o prazo).
+12. Feito na 1.9: as chaves saltadas da conversa privada apagam-se ao fim de 7 dias (a tua escolha).
 13. Pedido teu: ao criar uma chave, avisar se o email já existe (na app e nos diretórios públicos).
 14. Pedido teu: o CERT.PT já instalado na app, com o email e a chave.
 15. Pedido teu: um botão "A chave ainda é válida?" em cada contacto, com atualização.
+16. Pedido teu: passar a chave pública de um telemóvel para outro por NFC.
 
-A ordem nova: 6, 12 e 7, depois 8 e 9, e no fim 13, 14 e 15 (o 11 está feito). Os pontos 6 a 15
-estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e do email, e
-entraram a teu pedido.
+A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito). Os
+pontos 13 a 15 são **sem Internet** (decisão tua de 22-12-2026: a parte da rede vai pelo navegador).
+Os pontos 6 a 16 estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e
+do email, e entraram a teu pedido.
 
 ## 0. Do teu lado
 
@@ -374,8 +376,27 @@ O projeto repensado no fim da 1.8.
   - só dá com chaves Curve25519, não com RSA;
   - é a versão 2 do formato da conversa, e a versão 1 continua a abrir;
   - usa as chaves PGP, mas não mexe no PGP.
-- **Decisão tua:** negável (o desenho novo) ou com prova de autoria (a ideia antiga). Recomendo o
-  negável.
+- **Decisão (22-12-2026): negável.** Feito na 1.9 (`ConversaPrivada`, versão 2):
+  - o começo junta es, ss e o código (como psk do Noise); a primeira resposta junta ee e se; depois
+    segue o Double Ratchet de sempre, com as etiquetas da versão 2;
+  - a palavra-passe da chave só é pedida no começo (a quem recebe, no começo e na primeira resposta);
+  - a versão 1 continua a abrir, e continua a escrever-se quando uma das chaves é RSA ou expirou, ou
+    quando foi o contacto (ainda na 1.8) que começou a conversa;
+  - depois da primeira mensagem da versão 2 de um contacto, a app recusa começos da versão 1 vindos
+    dele (a "fixação", que não vai no backup);
+  - custou mais do que o previsto num ponto: quem ainda tem a 1.8 não abre a versão 2, por isso os
+    dois telemóveis têm de passar à 1.9;
+  - limites escritos, com testes `v2_limite_`: quem tiver o código e a chave PGP de um dos dois faz-se
+    passar pelo outro junto dele (KCI, como no Noise KK); o começo não tem sigilo para trás contra o
+    código mais a chave de quem recebe; um começo gravado e repetido depois de se apagar a conversa
+    abre outra vez;
+  - provas do defeito na 1.8 e mutações em `pesquisa/conversa_v2/`; ainda sem verificação formal
+    nem revisão às cegas (ponto 8).
+- **O que falta (proposta, precisa do teu OK):** até o contacto escrever pela primeira vez na versão
+  2, quem sabe o código ainda pode baixar uma conversa nova à versão 1 com um começo falso (a app
+  mostra "só com o código, como na 1.8"). Não dá para fechar isto sozinho sem partir a conversa com
+  quem ainda tem a 1.8. Um botão por contacto, "Recusar a conversa antiga", fecha-o à mão quando
+  sabes que os dois já têm a 1.9: é a mesma fixação, posta logo.
 
 ### 7. Um poema que escolha as palavras pelo contexto
 
@@ -450,7 +471,10 @@ substituir um que se escreve (como o 7 substituiria o poema da 1.8).
   e apaga-se ao fim de um prazo.
 - **O que custa:** uma mensagem que chegue depois do prazo já não abre. O estado guardado muda de
   versão, e a versão antiga continua a ler-se. Não é um formato de mensagem.
-- **Decisão tua:** o prazo. Proponho 30 dias.
+- **Decisão (22-12-2026): 7 dias.** Feito na 1.9. A limpeza corre ao abrir uma mensagem, ao ler e
+  ao guardar o estado, e ao abrir a app. Os estados da 1.8 passam ao formato novo na primeira
+  leitura, e o prazo conta daí. Limite escrito: quem atrasar o relógio do telemóvel estica o prazo,
+  mas uma data no futuro passa logo a "agora".
 
 ### 13, 14 e 15. Chaves de fora: o email repetido, o CERT.PT e a validade
 
@@ -501,15 +525,43 @@ WKD) e atualizava sozinha. O que custa:
 - cada verificação diz ao servidor que chaves tens;
 - uma troca de chave automática é o ataque clássico de substituição de chaves.
 
-**Decisão tua:** sem Internet (o navegador faz a parte da rede) ou com Internet. Recomendo sem.
+**Decisão (22-12-2026): sem Internet** ("não ter ligação à Internet é o melhor"). O navegador faz a
+parte da rede, e a app continua sem a permissão de Internet.
+
+### 16. Passar a chave pública por NFC (pedido teu, no fim da lista)
+
+Pergunta de 22-12-2026: dá para passar a chave pública de um telemóvel para outro por NFC? Dá.
+
+- **O Android Beam já não existe:** foi descontinuado no Android 10 e retirado no Android 14 (API
+  34). Não serve.
+- **O caminho que resta:** um telemóvel faz de cartão (Host Card Emulation, `HostApduService`) e o
+  outro lê-o como leitor (`enableReaderMode` com `IsoDep`), com comandos APDU:
+  - o "cartão" só responde com o ecrã "Partilhar a minha chave" aberto e com o telemóvel
+    desbloqueado (`requireDeviceUnlock`);
+  - um identificador de aplicação (AID) privado, que começa por F0;
+  - o alcance é de uns 4 cm;
+  - só precisa da permissão de NFC, não da de Internet: a garantia de não ter rede fica. O NFC fica
+    opcional no manifesto (`required="false"`), para a app instalar em telemóveis sem NFC.
+- **Nos dois sentidos com um toque:** cada telemóvel pode mostrar a sua chave e ler a do outro.
+- **O que se ganha:** uma chave RSA passa num toque, em vez de vários QR.
+- **O que não muda:** a chave recebida entra pelo caminho de importar que já existe (com os limites
+  de tamanho e a limpeza da chave), e a impressão digital continua a confirmar-se com a pessoa à
+  frente. O NFC só transporta: não prova de quem é a chave.
+- **Riscos a testar:** um leitor escondido perto (só com o ecrã aberto, a 4 cm), um "cartão" com uma
+  chave trocada (por isso a impressão digital), e entradas hostis nos APDU (limites e fuzz).
+- **Fontes:** Android Beam (en.wikipedia.org/wiki/Android_Beam); remoções da API 34
+  (developer.android.com/sdk/api_diff/34/changes/alldiffs_index_removals); Host Card Emulation
+  (developer.android.com/develop/connectivity/nfc/hce); um exemplo de HCE com leitor
+  (github.com/grundid/host-card-emulation-sample).
 
 Porquê esta ordem:
-- O 6 fecha o maior limite do que é novo. O desenho novo segue um padrão analisado, e falta o teu OK.
-- O 12 é pequeno e fecha uma recomendação da especificação.
+- O 6 fechava o maior limite do que é novo (feito na 1.9, negável).
+- O 12 era pequeno e fechava uma recomendação da especificação (feito na 1.9, 7 dias).
 - O 7 é o maior e o mais incerto, por isso vem depois e só com medida.
 - O 11 está feito.
 - O 8 e o 9 podem ir em qualquer altura.
 - O 13, o 14 e o 15 ficam no fim, como pediste. Sem Internet, são pequenos.
+- O 16 (NFC) vem depois deles: é o único que acrescenta uma permissão nova (a de NFC).
 
 ## O que a pesquisa de dezembro mudou
 
@@ -603,6 +655,27 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 - Nos formatos novos não entram números nem palavras de duplo sentido.
 - Um formato novo só entra se substituir um que se escreve (ponto 10).
 - O PGP e o envio de emails não se mexem.
+- **O método do dono** (dos documentos SOS dele), adotado em todo o projeto desde a 1.9:
+  - um achado só entra com um teste que prove o defeito ANTES da correção, e a prova fica guardada
+    (como em `pesquisa/conversa_v2/`);
+  - um ataque só conta com controlo negativo (sem a defesa, volta a passar: a mutação) e com
+    controlo positivo (com o segredo certo, o mesmo cálculo abre: o instrumento está bom);
+  - antes de acusar, confirma-se o instrumento; a suite passa toda antes e depois;
+  - os limites ficam escritos no código, ao lado do que limitam ("isto deteta, não impede"), e os
+    resultados negativos ficam registados como tal;
+  - "o que NÃO foi auditado" é a parte mais importante de um relatório;
+  - os números são contados por script ao gerar, não escritos à mão (por exemplo
+    `tools/mutacoes_1_9.py`), e diz-se "funções de teste", não "testes";
+  - um bloco de proveniência diz quem decidiu e quem escreveu;
+  - barreiras: testes que impedem uma classe inteira de defeitos de voltar (por exemplo, todos os
+    caminhos de começar uma conversa, ou os nomes que o armazenamento da app aceita);
+  - "uma porta com fechadura ao lado de uma porta sem nada": cada caminho de entrada leva a mesma
+    defesa;
+  - as defesas cuja premissa mudou voltam a ser verificadas, e as correções próprias são relidas como
+    um atacante as leria;
+  - as entregas assinadas levam a assinatura à parte (.asc) e um guia que diz o passo que não se pode
+    saltar (confirmar a impressão digital por outro meio), e o que a assinatura prova e não prova (não
+    prova a data nem que o conteúdo está certo).
 
 ## Feito
 

@@ -24,6 +24,12 @@ foram tentados contra a conversa privada, e nenhum passa. Há agora um teste par
 quatro mutações foram apanhadas (ver "Os ataques de 2026 ao Double Ratchet"). A pesquisa está em
 `pesquisa/ESTADO_DA_ARTE.md`.
 
+**Estado na 1.9.0:** a conversa privada ficou ligada às chaves PGP (versão 2) e as chaves saltadas
+passaram a ter prazo. Os ataques da 1.8 que o código sozinho permitia foram provados primeiro na 1.8
+e deixam de passar na versão 2. Os testes da 1.9 encontraram cinco defeitos no próprio código novo
+antes de sair, e duas defesas sem teste; foram todos corrigidos, cada um com um teste. As mutações
+estão em "1.9" (números gerados por script).
+
 ## Achados
 
 | # | Gravidade | Onde | O quê | Prova | Estado |
@@ -390,3 +396,101 @@ O poema novo (1.8) é esse formato novo, e foi feito sem nenhuma. `CancioneiroTe
 procura as palavras proibidas em todas as formas das listas e em todas as palavras fixas, e não só
 nos poemas que saem. Na revisão final saíram ainda "branco", "prata" e "papel", que são calão de
 droga.
+
+## 1.9: conversa privada ligada às chaves PGP e prazo das chaves saltadas
+
+Decidiu o dono do projeto (ponto 6: negável; ponto 12: 7 dias; a 2026-12-22). Escreveu Claude
+(Anthropic), numa sessão do Claude Code. Os testes estão em `ConversaV2Test` (núcleo),
+`ConversaPrivadaTest.throughTheVault`, `ConversaPrivadaAppTest` e `SecureStoreTest` (app).
+
+### O defeito antes da correção
+
+Antes de mudar uma linha, três funções de teste correram no código da 1.8 sem alterações (d6b0561)
+e passaram: quem só sabe o código lê o começo de uma conversa, escreve um começo que abre como sendo
+do contacto, e as chaves saltadas ficam sem data. O resultado e a forma de o repetir estão em
+[pesquisa/conversa_v2/LEIA-ME.md](pesquisa/conversa_v2/LEIA-ME.md). Os dois primeiros continuam
+como limites escritos da versão 1, que abre para sempre.
+
+### Ataques à versão 2
+
+Cada ataque usa o código da própria app e troca só o que o atacante não sabe. Tem um controlo
+positivo (o mesmo cálculo com o segredo certo abre: o instrumento está bom) e um controlo negativo
+(a mutação que tira a defesa faz o ataque passar).
+
+| Ataque | O que o trava | Função de teste | Mutação |
+|---|---|---|---|
+| Quem só sabe o código lê o começo | es e ss precisam da chave PGP de quem recebe | `v2_whoKnowsOnlyTheCodeCannotReadTheStart` | M64 |
+| Quem só sabe o código escreve um começo em nome da Ana | ss precisa da chave PGP da Ana ou da do Rui | `v2_whoKnowsOnlyTheCodeCannotPoseAsAna` | M65 |
+| Mais tarde, o código e a chave PGP de quem escreveu o começo | es precisa da chave nova de quem começou (apagada) | `v2_anasKeyAndTheCodeLaterDoNotOpenHerStart` | M80 |
+| A chave PGP do Rui sem o código | o código entra como psk, antes de tudo | `v2_ruisKeyWithoutTheCodeReadsNothing` | M66 |
+| Uma cópia do estado da Ana sem a chave PGP dela lê a primeira resposta | se precisa da chave PGP de quem começou | `v2_aCopyOfAnasStateWithoutHerKeyCannotReadTheFirstReply` | M67 |
+| Mais tarde, as duas chaves PGP e o código leem a primeira resposta | ee: as duas chaves novas, já apagadas | `v2_bothPgpKeysLaterDoNotOpenTheFirstReply` | M68 |
+| Descer à versão 1 depois da versão 2 | a fixação por contacto, guardada antes do estado | `v2_afterV2AV1StartIsRefused`, `throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message` | M69, M74 |
+| Pontos de ordem baixa como chave estática ou chave nova | a BouncyCastle recusa, e a app também | `v2_lowOrderKeysAreRefused` | — |
+| Mensagens hostis com o primeiro byte 2 | sem chave: só "precisa da chave" ou nada; com chave: nada | `v2_hostileMessagesNeverBreakIt` | — |
+| Uma subchave PGP com a parte privada de outra chave | a privada tem de dar a pública | `aPgpKeyWithTheWrongPrivatePartIsNotUsed` | M72 |
+| Uma chave revogada (primária ou subchave) usada para a versão 2 | só subchaves de uma chave que ainda encripta | `x25519KeysComeFromThePgpEncryptionSubkey`, `throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1` | M75, M82 |
+| Atrasar uma mensagem e apreender o telemóvel depois | as chaves saltadas apagam-se aos 7 dias | `skippedKeysExpireAfterSevenDays`, `throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays`, `oldSkippedKeysLeaveTheVaultWhenTheAppOpens` | M70, M86 |
+| Pôr o relógio para a frente e depois para trás | uma data no futuro passa logo a agora | `aClockThatWentBackDoesNotKeepKeysForever` | M71 |
+
+O formato da versão 2 está preso por uma derivação independente, escrita no teste com a
+BouncyCastle e sem o código da app, e pelo SHA-256 das duas primeiras mensagens
+(`v2_theFormatIsTheDocumentedOneAndNeverChanges`).
+
+### Defeitos que os testes da 1.9 apanharam antes de sair
+
+1. **Reabrir uma mensagem já aberta pedia a palavra-passe**, antes de dizer que já tinha aberto.
+   Apareceu no primeiro teste de ida e volta. Corrigido: uma chave minha de volta, ou uma corrente
+   já conhecida, dá logo "não abre". Teste: `v2_reopeningOrMyOwnMessagesDoNotAskForTheKey` (M77, M81).
+2. **Um estado da 1.8 nunca perdia as chaves saltadas** se nunca fosse regravado: cada leitura dava-lhes
+   a data de "agora". Encontrado ao reler a correção do ponto 12 como um atacante. Corrigido: o estado
+   antigo é regravado logo na primeira leitura. Teste: `throughTheVault_anOldStateIsRewrittenAtTheFirstRead` (M73).
+3. **A PGPainless 1.7.8 dá a subchave de encriptação de uma chave cuja primária está revogada**
+   (`getEncryptionSubkeys`); só `isUsableForEncryption` o vê. Apareceu quando o teste da revogação
+   falhou. Corrigido em `Pgp.x25519Publics`. Testes: `x25519KeysComeFromThePgpEncryptionSubkey`,
+   `throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1` (M75).
+4. **Dois começos ao mesmo tempo, um da versão 1 e outro da 2, acabavam à sorte**: ficava o da chave
+   menor, e metade das vezes era o da versão 2, que o contacto da 1.8 não lê. O teste-barreira falhou
+   numa corrida (esperava a versão 1, veio a 2). Corrigido: fica o da versão 1, dos dois lados. Teste:
+   `v2_aV1AndAV2StartAtTheSameTimeEndInTheV1One`, com 20 repetições porque a regra antiga acertava
+   metade (M76).
+5. **O nome "chatv2-" era recusado pelo armazenamento da app**, que só aceita letras antes da
+   impressão digital, e a fixação era escrita DEPOIS do estado: a mensagem ficava gasta sem ser
+   mostrada ("Erro inesperado (IllegalArgumentException)" no teste da app). Os testes do núcleo não
+   o viam, porque o `MemoryStore` aceitava qualquer nome. Corrigido de três maneiras: o nome passou a
+   `chatfixa-`; a fixação é escrita antes do estado; e o `MemoryStore` aplica a regra de nomes da app
+   (`Store.NAME`), uma barreira para todos os nomes futuros. Testes:
+   `throughTheVault_aFailedPinWriteDoesNotLoseTheMessage` (M79),
+   `barrier_theTestStoreRefusesNamesTheAppRefuses` (M84) e, na app,
+   `SecureStoreTest.theNameRuleIsTheSameAsTheCoreTestStore`. Com a barreira, o nome antigo é apanhado
+   pelos testes do cofre no núcleo (M78).
+
+Duas defesas não tinham nenhum teste que falhasse sem elas: só o es (o ss também impedia a leitura a
+quem só sabe o código), e a limpeza das chaves saltadas ao abrir a app. Encontrado ao planear as
+mutações; cada uma tem agora o seu teste (M80, M86).
+
+### Mutação das defesas da 1.9
+
+<!-- tabela gerada por tools/mutacoes_1_9.py (pesquisa/conversa_v2/mutacoes-1.9.md) -->
+
+### O que NÃO foi auditado na 1.9
+
+Esta é a parte mais importante desta secção.
+
+- **Não há modelo formal** (ProVerif ou Tamarin) da versão 2, nem da junção do Noise KKpsk0 com o
+  Double Ratchet e com as subchaves PGP. O padrão Noise está analisado; esta junção não. É o ponto 8.
+- **Não houve revisão às cegas** do código novo, por outro agente ou por uma pessoa (ponto 8).
+- **Não foi experimentado num telemóvel verdadeiro**, só no Robolectric: o diálogo da palavra-passe,
+  a impressão digital a dar a palavra-passe para a conversa, e o tempo do cálculo num telemóvel lento.
+- **Não há outra implementação** com que comparar a versão 2: a interoperabilidade só foi testada
+  entre cópias da própria app (a derivação independente do teste do formato é a única segunda
+  opinião).
+- **Chaves com várias subchaves Curve25519** foram testadas no núcleo
+  (`v2_theRightKeyPairIsFoundAmongSeveral`), mas não com chaves vindas do GnuPG com subchaves rodadas.
+- **A revogação** depende do que a PGPainless 1.7.8 diz em `isUsableForEncryption`. Não foram
+  revistas outras formas de invalidar uma chave, como uma ligação de subchave com assinatura expirada.
+- **O número de pares tentados** (todas as minhas subchaves × todas as dele) não tem limite próprio:
+  o tempo cresce com o produto. O teste de mensagens hostis mede só com uma subchave de cada lado.
+- **O prazo das chaves saltadas** confia no relógio do telemóvel (limite escrito no THREAT_MODEL).
+- **Apagar de facto na memória flash** continua como na 1.8: não se mexeu.
+

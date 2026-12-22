@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.8.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.9.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -21,8 +21,9 @@ A app nunca teve uma auditoria independente. Foi desenhada, atacada e medida por
 | Notas | Cofre | OpenPGP para as tuas chaves e cifra do cofre |
 | PIN da app e PIN de pânico | Cofre | scrypt (N=2^14, r=8, p=1) com sal, e cifra do cofre |
 | Preferências pessoais (formato por contacto, backups feitos) | Cofre | Cifra do cofre |
-| Mensagens em trânsito | A app de mensagens que escolheres | OpenPGP, e opcionalmente disfarce e código secreto; ou, na conversa privada (1.8), só o código e as chaves da conversa |
+| Mensagens em trânsito | A app de mensagens que escolheres | OpenPGP, e opcionalmente disfarce e código secreto; ou, na conversa privada, o código e as chaves da conversa (desde a 1.9, com o começo ligado também às chaves PGP dos dois) |
 | Estado da conversa privada (as chaves atuais de cada conversa) | Cofre (`chat-<impressão digital>`), um por contacto | Cifra do cofre; nunca vai no backup; apaga-se quando o código muda ou é apagado, e quando o contacto é apagado |
+| Fixação na versão 2 da conversa privada (1.9: "este contacto já usa a versão ligada às chaves") | Cofre (`chatfixa-<impressão digital>`), um por contacto | Cifra do cofre; não vai no backup; sai com o contacto |
 
 A "cifra do cofre" é AES-256-GCM por ficheiro, com uma chave do Android Keystore que não sai do chip
 de segurança (StrongBox, quando existe). Atenção: só as chaves privadas e as notas precisam também
@@ -96,10 +97,18 @@ depende só da chave do Keystore.
 | Conversa privada: os três ataques ao Double Ratchet publicados em 2026 (Cheval, Jacomme e Richards, IEEE S&P 2026) não passam | Sem corrente de receção, recusa (não tira chaves de um valor vazio); o cabeçalho é autenticado tal como vem escrito (uma chave X25519 com o bit 255 trocado não reabre um começo); um começo só fica se a mensagem abrir com ele, e o estado nunca guarda as chaves iniciais | `ConversaPrivadaTest.theEmptyChainAttackIsRefused`, `aReplayWithTheKeyWrittenDifferentlyIsRefused`, `aHalfBuiltConversationIsNeverKept`; `pesquisa/ESTADO_DA_ARTE.md` |
 | Conversa privada: cada mensagem abre uma só vez; repetida, alterada ou de uma conversa que já acabou, é recusada e não muda nada | O estado novo só se guarda depois de a mensagem abrir; as chaves de começo já vistas não voltam a abrir; o cabeçalho vai autenticado | `ConversaPrivadaTest.eachMessageOpensOnlyOnce`, `tamperedMessagesAreRefusedAndChangeNothing`, `throughTheVault` |
 | Conversa privada: mensagens perdidas ou fora de ordem abrem, sem deixar prender a app | Guardam-se até 50 chaves saltadas por corrente e 200 no total; mais do que isso é recusado | `ConversaPrivadaTest.outOfOrderAndLostMessagesStillOpen`, `tooManySkippedMessagesAreRefused`, `hostileMessagesNeverBreakIt` |
-| Conversa privada: começarem os dois ao mesmo tempo acaba numa conversa só, e um recomeço do contacto é aceite | Desempate pela chave de começo menor, igual dos dois lados | `ConversaPrivadaTest.bothStartingAtTheSameTimeEndsInOneConversation`, `aRestartedConversationIsAdoptedAndTheOldOneEnds` |
+| Conversa privada: começarem os dois ao mesmo tempo acaba numa conversa só, e um recomeço do contacto é aceite | Desempate pela chave de começo menor, igual dos dois lados; se um começo é da versão 1 e o outro da 2, fica o da versão 1, dos dois lados (1.9) | `ConversaPrivadaTest.bothStartingAtTheSameTimeEndsInOneConversation`, `aRestartedConversationIsAdoptedAndTheOldOneEnds`; `ConversaV2Test.v2_aV1AndAV2StartAtTheSameTimeEndInTheV1One` |
 | Conversa privada: só quem tem o código do par abre, ou vê que é uma conversa | Chaves e selo derivados do código do par (com as duas impressões digitais), com nomes próprios, separados dos do poema | `ConversaPrivadaTest.theWrongCodeOpensNothing`, `theChatSeal`; `Disguise.chatKeysOf` |
 | Conversa privada: o estado nunca vai no backup, e acaba quando o código muda | Fora dos tipos do backup; apagado em `setCode`, `clearCode` e `deleteContact`; cada envio guarda o estado antes de a mensagem sair (uma chave nunca serve duas vezes) | `Vault.chatSend`, `chatReceive`; `ConversaPrivadaTest.throughTheVault` |
-| Conversa privada, na app: vem desligada, fica lembrada por contacto, sem assinatura nem modo compacto; abre sem palavra-passe e o "Responder" segue na conversa | `app/EncryptScreen.kt`, `app/DecryptScreen.kt` | `ConversaPrivadaAppTest` |
+| Conversa privada v2 (1.9): quem só sabe o código já não lê o começo nem escreve um começo em nome do contacto | O padrão Noise KKpsk0 com as subchaves Curve25519 das chaves PGP: o começo junta es (chave nova com a chave do contacto) e ss (as duas chaves PGP), com o código como psk | `ConversaPrivada.startV2`, `kdfComeco`, `psk`; `ConversaV2Test.v2_whoKnowsOnlyTheCodeCannotReadTheStart`, `v2_whoKnowsOnlyTheCodeCannotPoseAsAna`, `v2_ruisKeyWithoutTheCodeReadsNothing` |
+| Conversa privada v2: o começo não abre mais tarde com o código e a chave PGP de quem o escreveu | es precisa da chave nova de quem começou (apagada) ou da chave de quem recebe | `ConversaV2Test.v2_anasKeyAndTheCodeLaterDoNotOpenHerStart` |
+| Conversa privada v2: a primeira resposta só abre com a chave PGP de quem começou, e mais tarde nem com as duas chaves PGP e o código | A primeira resposta junta ee (as duas chaves novas) e se (a chave PGP de quem começou com a chave nova de quem responde) | `ConversaPrivada.kdfResposta`; `ConversaV2Test.v2_aCopyOfAnasStateWithoutHerKeyCannotReadTheFirstReply`, `v2_bothPgpKeysLaterDoNotOpenTheFirstReply` |
+| Conversa privada v2: sem descida de versão. Depois da primeira mensagem da versão 2 de um contacto, um começo da versão 1 "dele" é recusado | A fixação (`chatfixa-`), guardada antes do estado; com ela, a versão 1 nem é aceite | `ConversaV2Test.v2_afterV2AV1StartIsRefused`, `throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message`, `throughTheVault_aFailedPinWriteDoesNotLoseTheMessage` |
+| Conversa privada v2: todos os caminhos de começar uma conversa usam a versão 2 quando as duas chaves o permitem (barreira) | `Vault.chatSend`: sem estado, estado estragado, conversa terminada, código novo, ou conversa da versão 1 que eu comecei | `ConversaV2Test.barrier_everyWayToStartAConversationUsesV2WhenBothKeysAllowIt` |
+| Conversa privada v2: uma chave revogada ou expirada não serve; com a fixação e sem versão 2 possível, a app diz porquê em vez de descer à versão 1 | `Pgp.x25519Publics` (só subchaves de encriptação válidas, de uma chave que ainda encripta) e `Pgp.x25519Privates` (a privada tem de dar a pública) | `ConversaV2Test.x25519KeysComeFromThePgpEncryptionSubkey`, `aPgpKeyWithTheWrongPrivatePartIsNotUsed`, `throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1` |
+| Conversa privada: as chaves de mensagens saltadas apagam-se ao fim de 7 dias (1.9) | Cada uma guarda a data; a limpeza corre ao abrir, ao ler e ao guardar o estado, e ao abrir a app; uma data no futuro passa a agora | `ConversaPrivada.purge`, `PRAZO_SALTADAS`, `Vault.purgeChats`; `ConversaV2Test.skippedKeysExpireAfterSevenDays`, `aClockThatWentBackDoesNotKeepKeysForever`, `throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays`, `throughTheVault_anOldStateIsRewrittenAtTheFirstRead`; `ConversaPrivadaAppTest.oldSkippedKeysLeaveTheVaultWhenTheAppOpens` |
+| Os nomes que o cofre usa são os que o armazenamento da app aceita (barreira) | `Store.NAME`, aplicado pelo `KeystoreStore` e pelo `MemoryStore` dos testes do núcleo | `ConversaV2Test.barrier_theTestStoreRefusesNamesTheAppRefuses`; `SecureStoreTest.theNameRuleIsTheSameAsTheCoreTestStore` |
+| Conversa privada, na app: vem desligada, fica lembrada por contacto, sem assinatura nem modo compacto; na versão 2 pede a palavra-passe da chave só no começo (a quem recebe, no começo e na primeira resposta); o "Responder" segue na conversa | `app/EncryptScreen.kt`, `app/DecryptScreen.kt`, `MainActivity.workChat` | `ConversaPrivadaAppTest` |
 | Um backup que não se sabe abrir é recusado | Só devolve o que foi de facto decifrado com a palavra-passe | `Pgp.openPasswordBackup`; `AuditoriaCorrecoesTest.passwordBackupOpensOrRefusesNeverReturnsTheInputAsIs` |
 
 ### 4.2 O cofre e os ficheiros (A6)
@@ -186,8 +195,13 @@ O que a app não garante, e onde isso está.
   chave, mas não de quem são (`HiddenRecipientsTest`).
 - **Sem sigilo futuro no PGP.** É OpenPGP: quem obtiver a chave privada e a palavra-passe lê as
   mensagens antigas que tiver guardado. A conversa privada (1.8) tem-no, com os limites seguintes.
-- **Conversa privada: o código é tudo.** Não há PGP nem assinaturas: a conversa abre-se e escreve-se
-  com o código secreto do par.
+- **Conversa privada da versão 1 (1.8, ou com uma chave RSA): o código é tudo.** Não há PGP nem
+  assinaturas: a conversa abre-se e escreve-se com o código secreto do par. A versão 2 (1.9) fecha
+  os dois primeiros pontos abaixo; os seus limites estão no ponto seguinte. A versão 1 continua a
+  abrir para sempre, e escreve-se quando uma das chaves é RSA ou expirou, ou quando foi o contacto
+  (ainda na 1.8) que a começou. Os dois ataques ficam provados na 1.8 em `pesquisa/conversa_v2/` e
+  continuam como limites escritos da versão 1 (`ConversaV2Test.v1_whoKnowsOnlyTheCodeReadsTheStart`,
+  `v1_whoKnowsOnlyTheCodePosesAsAna`).
   - Quem souber o código lê as mensagens de uma conversa até à primeira resposta, porque a chave
     inicial de cada um sai do código. Depois da primeira resposta, já não
     (`ConversaPrivadaTest.copyingThePhoneLaterDoesNotOpenOldMessages`, a última verificação). Para
@@ -206,6 +220,31 @@ O que a app não garante, e onde isso está.
   - Quem tem a app vê que é um poema (ou um código) do Reczi cypher. Pelo tamanho, uma mensagem curta
     da conversa distingue-se de uma mensagem PGP, porque é mais pequena do que qualquer PGP. Sem o
     código não se vê mais nada: nem o cabeçalho, nem de quem é.
+- **Conversa privada da versão 2 (1.9): o código e as chaves PGP.** Os limites (os três primeiros
+  têm o seu teste `v2_limite_` em `ConversaV2Test`, que passa porque o limite existe):
+  - Quem tiver o código E a chave PGP de um dos dois (com a palavra-passe) faz-se passar pelo outro
+    junto desse um (KCI), como no Noise KK (`v2_limite_kciWithRuisKeyPosesAsAnaToRui`).
+  - O começo não tem sigilo para trás contra quem, mais tarde, juntar o código à chave PGP de quem o
+    recebeu: es e ss saem dessa chave (`v2_limite_theStartOpensLaterWithTheCodeAndRuisKey`). A partir
+    da primeira resposta já não abre (ee). Na versão 1 bastava o código.
+  - Um começo gravado e repetido depois de se apagar a conversa abre outra vez, como na versão 1: a
+    lista de começos vistos vai com o estado. Apaga-se ao terminar a conversa, ao combinar outra vez o
+    mesmo código, e não vai no backup (outro telemóvel). Com outro código já não abre: o selo e a psk
+    mudam com ele (`v2_limite_aRecordedStartOpensAgainAfterTheConversationIsDeleted`).
+  - **Antes da fixação, quem sabe o código pode baixar a conversa à versão 1.** A fixação só chega com
+    a primeira mensagem da versão 2 do contacto. Até lá, um começo falso da versão 1 "do contacto" é
+    aceite (é o que a 1.8 dele enviaria), e a conversa segue nele: quem o forjou lê as respostas,
+    como na 1.8. A app mostra-o: a mensagem aparece "só com o código, como na 1.8", e o aviso ao
+    escrever diz que a conversa é só com o código. Para uma conversa nova, o começo é o momento
+    frágil; a ideia de fixar à mão está no IDEIAS (ponto 6, "o que falta")
+    (`throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message`, primeira verificação).
+  - Quem ainda tem a 1.8 não abre a versão 2: os dois telemóveis precisam da 1.9.
+  - A fixação não vai no backup: depois de restaurar, até o contacto voltar a escrever na versão 2,
+    um começo da versão 1 vindo dele volta a ser aceite (e só o escreve quem sabe o código).
+  - As chaves saltadas apagam-se ao fim de 7 dias, mas quem atrasar o relógio do telemóvel estica o
+    prazo (uma data no futuro passa logo a "agora", por isso adiantar o relógio não serve).
+  - A palavra-passe da chave fica na memória só durante o cálculo, e o array é apagado no fim; o
+    Java não garante que não fique cópia noutro sítio da memória.
 - **Frases fracas no código secreto escritas à mão** continuam a cair a um ataque dirigido ao vosso
   par (A10), a uns 150 ms por tentativa num portátil: "benfica1904" caiu à 6.ª tentativa de um
   dicionário pequeno (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Cai só
@@ -292,16 +331,16 @@ Já identificados e ainda não feitos.
   exatamente as mesmas probabilidades.
 - **A conversa privada não foi revista por mais ninguém.** Segue a especificação do Double Ratchet
   do Signal, com primitivas da BouncyCastle, e passou a bateria de ataques e as mutações; mas é o
-  código mais delicado da app.
+  código mais delicado da app. A versão 2 (1.9) segue o padrão Noise KKpsk0, mas a combinação com o
+  Double Ratchet e com as subchaves PGP ainda não teve um modelo formal (ProVerif) nem revisão às
+  cegas: é o ponto 8 do plano.
 - **A Quinas não foi analisada por mais ninguém.** Passou os ataques da pesquisa (`pesquisa/cifras/`)
   com margem de 7×, mas um só atacante durante horas não prova que seja forte. Por isso fica por
   dentro do ChaCha20 e do HMAC, e nunca sozinha. Em dezembro de 2026 foi atacada também com as
   ferramentas de hoje para cifras deste tipo (procura automática de trilhos com SAT, diferencial-linear
   com até mil milhões de pares, rede neuronal): caem 3 voltas das 21, com ou sem chave relacionada, e a
   4.ª aguentou. A margem é de 7× (`pesquisa/cifras/FERRAMENTAS_2026.md`).
-- **As chaves saltadas da conversa privada não têm prazo.** Guardam-se até 200, sem data. A
-  especificação do Double Ratchet recomenda apagá-las ao fim de algum tempo: quem atrasar uma
-  mensagem de propósito e depois apreender o telemóvel encontra lá a chave dela.
+- ~~As chaves saltadas da conversa privada não têm prazo.~~ Feito na 1.9: apagam-se ao fim de 7 dias.
 
 ## 7. Suposições
 
