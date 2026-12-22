@@ -1,0 +1,3 @@
+ctx alfa=0.3 lambda=0.05 mu=20 beta=0.6: bits por palavra N 9.30, A 7.99, VI 6.33, VT 7.46; versos por poema: mediana 89 (de 49 a 185)
+medido pelo leitor: 7.41 bits por palavra de dados, 3.34 palavras de dados por verso, 3.04 bytes de dados por verso
+EXIT 0

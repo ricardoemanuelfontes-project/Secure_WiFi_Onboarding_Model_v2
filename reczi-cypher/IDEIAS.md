@@ -420,6 +420,18 @@ O projeto repensado no fim da 1.8.
   - Trocar o Huffman por codificação por intervalos, também inteira, segue melhor as probabilidades
     de cada par de palavras e esconde mais bits por verso.
   - Cuidado com as palavras raras: a precisão finita apaga a cauda, e isso deixa marca.
+- **Feito na 1.9, só em pesquisa** (`pesquisa/poema_contexto/RELATORIO.md`):
+  - **Mudança ao plano:** em vez do corpus inteiro, o gerador tira os pares de metade das obras e o
+    detetor mede na outra metade. Sem isso, o detetor estaria a ver os próprios pares do gerador.
+  - **O detetor tinha um defeito:** as palavras raras não custavam nada. Foi corrigido com
+    `--fortes`, sem mudar os números antigos.
+  - **Resultado:** escolher cada palavra pela anterior, com pesos iguais no léxico, fica abaixo do
+    poema da 1.8 em todos os modelos de palavras, nas 3 voltas. A 16 versos: 14% no modelo antigo
+    (1.8: 22%), 2% com custo das raras (6%), 8% para os dois lados (18%). Custa uns 4% mais versos.
+  - **Falta** baixar o modelo antigo dos 10%. O que o apanha é haver palavras raras a menos, porque o
+    léxico é de palavras comuns (como o aviso acima previa).
+  - **Por decidir (teu):** mais variantes, ou um léxico maior com curadoria. Depois disso, o formato
+    v6.
 
 ### 8. Repetir a revisão às cegas
 
@@ -647,7 +659,8 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
   - na 1.6, 11 de 11;
   - na 1.7, 16 de 16;
   - na 1.8, 31 de 32 (a que sobrou é equivalente);
-  - depois da 1.8, nos testes dos ataques de 2026, 4 de 4.
+  - depois da 1.8, nos testes dos ataques de 2026, 4 de 4;
+  - na 1.9, 26 de 27 (a que sobrou é equivalente), cada uma pelo teste que lhe estava destinado.
 
   Ver `AUDITORIA.md`.
 - Um formato publicado nunca muda. As melhorias vão para formatos novos, e as mensagens antigas
@@ -679,6 +692,20 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Pontos 6 e 12 (1.9.0).** Ver as secções 6 e 12, e a secção da 1.9 no `AUDITORIA.md`.
+  - **Conversa privada ligada às chaves PGP (versão 2):** o começo junta o código às subchaves
+    Curve25519 das duas chaves PGP (Noise KKpsk0, negável), e depois segue o Double Ratchet. Quem só
+    sabe o código já não lê nem se faz passar por ninguém. Com uma chave RSA, ou com um contacto ainda
+    na 1.8, fica a versão 1. Os ataques da 1.8 foram provados primeiro, na 1.8, e deixam de passar.
+  - **Chaves saltadas com prazo:** apagam-se ao fim de 7 dias.
+  - **Seis defeitos do código novo** encontrados antes de sair (pelos testes e por releituras), e
+    três defesas sem teste. Todos corrigidos, cada um com um teste.
+  - **Mutações:** 26 de 27 apanhadas (a que sobrou é equivalente).
+  - Com chaves Curve25519, as conversas novas são da versão 2, que a 1.8 não abre: é preciso
+    atualizar os dois telemóveis (a versão 1 continua a abrir).
+- **Ponto 7 começado (só pesquisa, nada mudou na app).** `pesquisa/poema_contexto/`: o detetor tinha
+  um defeito (as palavras raras não custavam nada), corrigido sem mudar os números antigos; e um poema
+  que escolhe cada palavra pela anterior já fica abaixo do da 1.8 em todos os modelos de palavras.
 - **Ponto 11, a Quinas contra as ferramentas de 2026 (dezembro de 2026).**
   `pesquisa/cifras/FERRAMENTAS_2026.md`: caem 3 voltas das 21, e a 4.ª aguentou; margem de 7×.
 - **Pesquisa do estado da arte (dezembro de 2026, depois da 1.8.0).** `pesquisa/ESTADO_DA_ARTE.md`:

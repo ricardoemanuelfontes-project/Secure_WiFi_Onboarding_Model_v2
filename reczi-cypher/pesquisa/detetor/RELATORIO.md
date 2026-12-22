@@ -342,6 +342,16 @@ Os oito primeiros só sabem como é a poesia portuguesa (aprendem-no com um grup
   passo precisa do `wordfreq`: sem ele, as listas saem diferentes das da app, e o detetor recusa-se a
   correr.
 
+**Com `--fortes` (1.9).** O modelo de pares junta num só símbolo as palavras que viu menos de 2
+vezes, e esse símbolo não custa nada. Por isso confunde duas coisas: pares estranhos e palavras raras
+a menos. Encontrado no ponto 7 (`../poema_contexto/RELATORIO.md`). A opção junta três adversários:
+- o mesmo modelo de pares, com custo para as raras (log2 de quantas raras o treino viu);
+- os modelos de linguagem para os dois lados (também apitam com texto previsível demais);
+- o "todos juntos" para os dois lados.
+
+Controlos: sem a opção, o resultado sai idêntico ao de antes; com ela, os adversários antigos dão os
+mesmos números. O "todos juntos" e o classificador mudam, porque passam a contar o adversário novo.
+
 ### Validação
 
 - **Grupos:** as obras vão para 3 grupos com tamanhos parecidos em cada época. Cada livro conta

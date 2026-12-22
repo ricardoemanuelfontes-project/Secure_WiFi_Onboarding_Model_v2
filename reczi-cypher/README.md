@@ -695,6 +695,23 @@ Depois da 1.8, uma pesquisa do estado da arte
 publicados em 2026 (IEEE S&P 2026). `ConversaPrivadaTest` ganhou um teste para cada um, e nenhum
 passa na conversa privada. As quatro mutações das defesas foram apanhadas.
 
+**`ConversaV2Test`** (núcleo, 1.9, 37 funções de teste), com `ConversaPrivadaTest` e, na app,
+`ConversaPrivadaAppTest` e `SecureStoreTest`, atacam a versão 2 da conversa privada:
+
+- quem só sabe o código tenta ler o começo e fazer-se passar por um de vocês (provado primeiro na 1.8,
+  onde passa);
+- a chave de quem escreveu, junta mais tarde ao código, tenta abrir o começo;
+- começos da versão 1 e da 2 ao mesmo tempo, a fixação na versão 2, chaves revogadas ou expiradas e
+  chaves PGP com a parte privada trocada;
+- as chaves saltadas com mais de 7 dias, por todos os caminhos por onde o estado é lido.
+
+Os testes e as releituras encontraram seis defeitos no código novo antes de sair, e três defesas sem
+teste; todos têm agora um teste que falha sem a correção. Estragou-se de propósito cada defesa nova
+(27 mutações, 24 no núcleo e 3 na app), e os testes apanharam 26, cada uma pelo teste que lhe estava
+destinado. A que sobrou é equivalente: tira uma linha que só servia para pedir a palavra-passe mais
+cedo. Resultados em
+[AUDITORIA.md](AUDITORIA.md).
+
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um
 falha sem a sua correção.
 

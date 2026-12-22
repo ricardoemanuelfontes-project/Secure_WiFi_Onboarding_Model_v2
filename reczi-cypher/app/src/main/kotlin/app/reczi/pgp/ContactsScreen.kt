@@ -32,7 +32,8 @@ internal class ContactsScreen(a: MainActivity) : Screen(a, "Contactos") {
             "mensagem (em Escrever, a opção \"Conversa privada\"). Mudar ou apagar o código, ou apagar o contacto, acaba a conversa: " +
             "a mensagem seguinte começa uma nova. Desde a 1.9, com chaves Curve25519, o começo fica ligado às vossas chaves PGP; " +
             "depois de o contacto escrever nessa conversa, a app recusa começos antigos (só com o código) vindos dele, porque só os " +
-            "conseguiria escrever quem sabe o código sem ter a chave dele."
+            "conseguiria escrever quem sabe o código sem ter a chave dele. " +
+            "Se abrires uma mensagem antes de outra mais antiga, a mais antiga só abre durante 7 dias: depois disso, a chave dela é apagada."
 
     init {
         col.addView(heading("Adicionar destinatário"))

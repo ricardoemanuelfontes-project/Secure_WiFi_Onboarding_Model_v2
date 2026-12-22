@@ -75,11 +75,18 @@ def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.
         C = verso_ctx.Contexto(F, os.path.join(pasta, "corpus-H1.jsonl"), mu=ctx_mu, beta=ctx_beta)
         E = verso_ctx.EscritorCtx(F, rng, C, rima=True)
         leitor = lambda p: verso_ctx.ler_ctx(F, C, p)  # noqa: E731
+        medida = lambda p: verso_ctx.bits_ctx(F, C, p)  # noqa: E731
     else:
         E = verso.Escritor(F, rng, rima=True)
         leitor = lambda p: verso.ler(F, p)  # noqa: E731
+
+        def medida(p):
+            ks = [F.ler.get(verso.dobra(w)) for w in verso.PALAVRA.findall(p)]
+            ks = [k for k in ks if k]
+            return sum(len(F.cod[k[0]].cod[k[1]]) for k in ks), len(ks)
     bits = {k: F.bits_medios(k) for k in ("N", "A", "VI", "VT")}
     nv = []
+    tot = {"bits": 0, "palavras": 0, "bytes": 0, "versos": 0}
     with open(saida, "w", encoding="utf-8") as f:
         for i in range(n):
             nb = verso.tamanho_v5(rng.choice([161, 239, 408, 494]), True)
@@ -88,10 +95,16 @@ def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.
             assert leitor(p)[:nb] == dados, f"ida e volta falhou no poema {i}"
             versos = sum(1 for x in p.split("\n") if x.strip())
             nv.append(versos)
+            b, w = medida(p)
+            tot["bits"] += b; tot["palavras"] += w; tot["bytes"] += nb; tot["versos"] += versos - 1
             f.write(f"### n={i} bytes={nb} versos={versos}\n{p}\n\n")
     nv.sort()
     print(f"{modo} alfa={alfa} lambda={lam} mu={ctx_mu} beta={ctx_beta}: bits por palavra {', '.join(f'{k} {v:.2f}' for k, v in bits.items())}; "
           f"versos por poema: mediana {nv[len(nv) // 2]} (de {nv[0]} a {nv[-1]})")
+    # Medido pelo leitor, no texto: os bits de código de todas as palavras de dados (as do fim, sem
+    # dados, também contam) e os bytes de dados por verso (sem o título).
+    print(f"medido pelo leitor: {tot['bits'] / tot['palavras']:.2f} bits por palavra de dados, "
+          f"{tot['palavras'] / tot['versos']:.2f} palavras de dados por verso, {tot['bytes'] / tot['versos']:.2f} bytes de dados por verso")
 
 
 def main():

@@ -22,6 +22,7 @@ import argparse
 import glob
 import hashlib
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -227,7 +228,7 @@ def correr(onde, init):
                 falharam.append(tc.get("classname").split(".")[-1] + "." + tc.get("name"))
     compilou = total > 0
     return dict(rc=p.returncode, total=total, falharam=falharam, compilou=compilou, segundos=round(time.time() - t0),
-                cauda="\n".join(p.stdout.splitlines()[-15:]))
+                cauda="\n".join([x for x in p.stdout.splitlines() if not ruido(x)][-15:]))
 
 
 def main():
@@ -238,9 +239,14 @@ def main():
     ap.add_argument("--so")
     ap.add_argument("--juntar", help="JSON de uma corrida anterior: as mutações desta corrida substituem as dela")
     ap.add_argument("--colar", nargs=2, metavar=("GERADO", "DESTINO"))
+    ap.add_argument("--reescrever", action="store_true",
+                    help="refaz o .md de --saida a partir do JSON ao lado, sem correr nada (só se o commit for o da corrida)")
     a = ap.parse_args()
     if a.colar:
         colar(*a.colar)
+        return
+    if a.reescrever:
+        reescrever(a.saida)
         return
     erros = verificar()
     if erros:
@@ -294,6 +300,24 @@ def main():
         escrever(a.saida, linhas, base)
 
 
+def reescrever(saida):
+    """Refaz o texto de uma corrida a partir do JSON dela (por exemplo, depois de corrigir o texto do resumo).
+
+    Guarda a hora a que a corrida acabou e recusa se o commit de agora não for o da corrida: os
+    resultados nunca podem passar a ser atribuídos a outro código."""
+    js = os.path.splitext(saida)[0] + ".json"
+    d = json.load(open(js, encoding="utf-8"))
+    velho = open(saida, encoding="utf-8").read()
+    m_cod = re.search(r"^Código: (\w+)", velho, re.M)
+    m_hora = re.search(r"Gerado a (\d{4}-\d\d-\d\d \d\d:\d\d UTC)", velho)
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, stdout=subprocess.PIPE, text=True).stdout.strip()
+    if not m_cod or not m_hora or m_cod.group(1) != head:
+        sys.exit(f"{saida}: não refaço: o commit da corrida ({m_cod.group(1) if m_cod else '?'}) não é o de agora ({head}), "
+                 "ou falta a hora da corrida.")
+    escrever(saida, d["linhas"], d["base"], corrida=m_hora.group(1))
+    print(f"{saida}: refeito a partir de {js} (corrida de {m_hora.group(1)}, código {head}).")
+
+
 INICIO = "<!-- início: gerado por tools/mutacoes_1_9.py; não editar à mão -->"
 FIM = "<!-- fim: gerado por tools/mutacoes_1_9.py -->"
 
@@ -310,7 +334,18 @@ def colar(gerado, destino):
     print(f"{destino}: bloco gerado atualizado a partir de {gerado}.")
 
 
-def escrever(saida, linhas, base):
+PLURAL = {"apanhada": "apanhadas", "apanhada por outros": "apanhadas por outros", "sobreviveu": "sobreviveram",
+          "sobreviveu (equivalente)": "sobreviveram (equivalentes)", "não compilou": "não compilaram"}
+
+
+def ruido(linha):
+    """Linhas do ambiente (opções da JVM com o proxy, aviso do SDK): não dizem nada dos testes e não vão
+    para os resultados, que ficam num repositório."""
+    return linha.startswith(("Picked up JAVA_TOOL_OPTIONS", "Picked up _JAVA_OPTIONS", "Warning: SDK processing"))
+
+
+def escrever(saida, linhas, base, corrida=None):
+    """corrida: com --reescrever, a hora a que a corrida acabou (o texto é refeito a partir do JSON)."""
     head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, stdout=subprocess.PIPE, text=True).stdout.strip()
     sujo = subprocess.run(["git", "status", "--porcelain", "--", "core/src/main", "app/src/main"], cwd=RAIZ,
                           stdout=subprocess.PIPE, text=True).stdout.strip()
@@ -326,12 +361,13 @@ def escrever(saida, linhas, base):
         "# Mutações da 1.9 (gerado por tools/mutacoes_1_9.py; não editar à mão)",
         "",
         f"Código: {head}{' (com alterações por commitar em core/src/main ou app/src/main)' if sujo else ''}. "
-        f"Gerado a {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}.",
+        + (f"Gerado a {corrida} (a corrida); texto refeito a {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())} a partir do JSON."
+         if corrida else f"Gerado a {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}."),
         "",
         f"Sem mutação passou tudo: " + "; ".join(f"{o}: {r['total']} funções de teste" for o, r in sorted(base.items())) + ".",
         "",
         f"{len(linhas)} mutações ({n_core} no núcleo, {n_app} na app): "
-        + ", ".join(f"{v} {k}" for k, v in sorted(conta.items())) + ". "
+        + ", ".join(f"{v} {k if v == 1 else PLURAL.get(k, k)}" for k, v in sorted(conta.items())) + ". "
         "Depois de cada uma, o ficheiro voltou ao original (SHA-256 conferido).",
         "",
         "| Mutação | O que tira | Resultado | Funções de teste que falharam |",

@@ -201,3 +201,20 @@ def ler_ctx(F, ctx, texto):
                 prev = ctx.chave(d)
     b = "".join(bits)
     return bytes(int(b[i:i + 8], 2) for i in range(0, len(b) - 7, 8))
+
+
+def bits_ctx(F, ctx, texto):
+    """(bits de código, palavras de dados) do texto, lidos como o leitor os lê."""
+    b = n = 0
+    for linha in texto.split("\n"):
+        prev = "^"
+        for w in PALAVRA.findall(linha):
+            d = dobra(w)
+            k = F.ler.get(d)
+            if k:
+                b += len(ctx.codigo(k[0], prev).cod[k[1]])
+                n += 1
+                prev = ("L",) + k
+            else:
+                prev = ctx.chave(d)
+    return b, n

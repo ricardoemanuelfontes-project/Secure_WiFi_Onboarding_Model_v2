@@ -14,6 +14,8 @@ Os adversários dão cada um uma nota a um texto (quanto mais alta, mais desconf
   modelo de linguagem de palavras, e "todos juntos" (dispara se algum achar o texto raro).
   Com --neural (os bits por verso que o neural.py mediu), também um modelo de linguagem neural
   pré-treinado; corre só nos poemas que estão nessas medições.
+  Com --fortes (1.9): o modelo de palavras com custo para as palavras raras, e os modelos de
+  linguagem e o "todos juntos" também para os dois lados (apanham texto previsível demais).
 - Com exemplos da app: um classificador treinado com poemas da app e poesia verdadeira.
 - Com a app: as listas de palavras do poema (Poem.kt, ou com --listas cancioneiro as do poema da
   1.8: as palavras de dados e as dos moldes, tiradas do protótipo em ../poema).
@@ -54,8 +56,13 @@ NOMES = {
     "metrica": "Falta de métrica",
     "letras": "Modelo de linguagem (letras)",
     "palavras": "Modelo de linguagem (palavras)",
+    "palavras_raras": "Modelo de linguagem (palavras), com custo para as palavras raras",
     "neural": "Modelo de linguagem neural (Qwen2.5-0.5B), longe do normal para os dois lados",
+    "letras±": "Modelo de linguagem (letras), longe do normal para os dois lados",
+    "palavras±": "Modelo de linguagem (palavras), longe do normal para os dois lados",
+    "palavras_raras±": "Modelo de linguagem (palavras, com custo das raras), para os dois lados",
     "juntos": "Todos os anteriores juntos (Fisher)",
+    "juntos±": "Todos juntos, cada um para os dois lados (Fisher)",
     "treinado": "Classificador treinado com poemas da app",
     "listas": "Quem tem a app (listas do Poem.kt)",
 }
@@ -262,6 +269,11 @@ class Palavras:
     def treinar(self, toks):
         cont = Counter(w for t in toks for w in t)
         self.voc = {w for w, c in cont.items() if c >= 2}
+        # Para o adversário com custo das raras (--fortes): o <unk> junta todas as palavras raras num só
+        # símbolo e não diz QUAL é. Sem custo, um texto com palavras que a poesia não usa parece mais
+        # normal (encontrado no ponto 7, na 1.9). O custo de escolher uma entre as raras do treino
+        # (log2 de quantas são) é o mínimo: uma palavra nunca vista teria de custar mais.
+        self.pen = math.log2(1 + sum(1 for c in cont.values() if c < 2))
         self.big = Counter()
         for t in toks:
             s = [self.INICIO] + [w if w in self.voc else self.RARA for w in t] + [self.FIM]
@@ -360,6 +372,8 @@ def notas(V, R, janela):
     lm = [R.lm(V, i) for i in ids]
     out["letras"] = -sum(x[0] for x in lm) / max(1, sum(x[1] for x in lm))
     out["palavras"] = -sum(x[2] for x in lm) / max(1, sum(x[3] for x in lm))
+    out["palavras_raras"] = (-sum(x[2] for x in lm) + R.palavras.pen * sum(x[4] for x in lm)) / max(1, sum(x[3] for x in lm))
+    out["fora"] = sum(x[4] for x in lm) / max(1, sum(len(V.TOK[i]) for i in ids))
     if "neural" in V.gen:
         out["neural_bpl"] = float(V.NB[a].sum()) / max(1, int(V.NL[a].sum()))
         out["neural"] = abs(out["neural_bpl"] - R.neural_ref)
@@ -540,6 +554,9 @@ def main():
     ap.add_argument("--neural", action="append", help="medições do neural.py (corpus e disfarces)")
     ap.add_argument("--listas", choices=["poem", "cancioneiro"], default="poem",
                     help="as listas de quem tem a app: as do Poem.kt (até à 1.7) ou as do Cancioneiro (1.8)")
+    ap.add_argument("--fortes", action="store_true",
+                    help="1.9: junta o modelo de palavras com custo das raras e adversários para os dois lados "
+                         "(os números dos outros adversários não mudam; o 'juntos' e o 'treinado' sim)")
     a = ap.parse_args()
     rng = random.Random(a.semente)
 
@@ -549,7 +566,10 @@ def main():
     neu = ler_neural(a.neural)
     if neu:
         V.gen.append("neural")
+    if a.fortes:
+        V.gen.append("palavras_raras")
     GEN = V.gen
+    DOIS = ["letras", "palavras", "palavras_raras"] if a.fortes else []
     obras = ler_corpus(a.corpus)
     unid = {o: unidades_obra(V, d["poemas"], neu) for o, d in obras.items()}
     unid = {o: u for o, u in unid.items() if u}
@@ -567,8 +587,10 @@ def main():
     print(f"poesia: {len(unid)} obras, {sum(tamanho.values())} versos; {a.nome}: {len(disf)} poemas, "
           f"{sum(comprimentos)} versos (mediana {sorted(comprimentos)[len(comprimentos) // 2]} por poema)", flush=True)
 
-    res = {d: {str(k): [] for k in KS} for d in GEN + ["juntos", "treinado", "listas"]}
-    notas_medias = {d: {str(k): [] for k in KS} for d in GEN + (["neural_bpl"] if "neural" in GEN else [])}
+    res = {d: {str(k): [] for k in KS} for d in GEN + [x + "±" for x in DOIS] + ["juntos"] + (["juntos±"] if a.fortes else [])
+           + ["treinado", "listas"]}
+    notas_medias = {d: {str(k): [] for k in KS} for d in GEN + (["neural_bpl"] if "neural" in GEN else [])
+                    + (["fora"] if a.fortes else [])}
     for volta in range(3):
         treino = [o for o in unid if g[o] == volta]
         cal_o = [o for o in unid if g[o] == (volta + 1) % 3]
@@ -597,6 +619,18 @@ def main():
             jun = lambda v: -np.sum([np.log(1.0 - percentil(ref[d], np.array([s[d] for s in v])) + 0.5 / len(ref[d]))  # noqa: E731
                                      for d in GEN], axis=0)
             res["juntos"][str(k)].append(medir(jun(cal), jun(tes), jun(app)))
+            if a.fortes:
+                # Para os dois lados: o alarme também dispara num texto previsível demais (um gerador que
+                # copia os pares da poesia pode ficar abaixo do normal). A nota é a distância ao meio da
+                # poesia de afinação; o alarme afina-se como os outros, em 1% dela.
+                for d in DOIS:
+                    lado = lambda v, d=d: np.abs(percentil(ref[d], np.array([s[d] for s in v])) - 0.5)  # noqa: E731
+                    res[d + "±"][str(k)].append(medir(lado(cal), lado(tes), lado(app)))
+                jun2 = lambda v: -np.sum([np.log(2.0 * np.minimum(q, 1.0 - q) + 0.5 / len(ref[d]))  # noqa: E731
+                                          for d in GEN for q in [percentil(ref[d], np.array([s[d] for s in v]))]], axis=0)
+                res["juntos±"][str(k)].append(medir(jun2(cal), jun2(tes), jun2(app)))
+                t, x = (np.array([s["fora"] for s in v]) for v in (tes, app))
+                notas_medias["fora"][str(k)].append((float(t.mean()), float(x.mean())))
             # Treinado: aprende com metade do grupo de afinação e com um terço dos poemas da app; a
             # outra metade afina o alarme; mede com o grupo de teste e com outro terço da app.
             tr_app = [notas(V, R, w) for w in janelas_app(app_tr, k, rng)]
@@ -631,6 +665,11 @@ def main():
     desc["disfarce"]["em 8 versos, versos na métrica mais comum ±1 (%)"] = 100.0 * (1 - nm["metrica"]["8"][1])
     desc["poesia"]["modelo de palavras, bits por palavra (16 versos)"] = nm["palavras"]["16"][0]
     desc["disfarce"]["modelo de palavras, bits por palavra (16 versos)"] = nm["palavras"]["16"][1]
+    if a.fortes:
+        desc["poesia"]["modelo de palavras com custo das raras, bits por palavra (16 versos)"] = nm["palavras_raras"]["16"][0]
+        desc["disfarce"]["modelo de palavras com custo das raras, bits por palavra (16 versos)"] = nm["palavras_raras"]["16"][1]
+        desc["poesia"]["palavras que o treino viu menos de 2 vezes (%, 16 versos)"] = 100.0 * nm["fora"]["16"][0]
+        desc["disfarce"]["palavras que o treino viu menos de 2 vezes (%, 16 versos)"] = 100.0 * nm["fora"]["16"][1]
     print("\nSem detetor (poesia verdadeira | disfarce):")
     for nome in desc["poesia"]:
         x, y = desc["poesia"][nome], desc["disfarce"][nome]
