@@ -740,7 +740,11 @@ Precisa de JDK 17+ e do SDK do Android (plataforma 35).
 O mesmo código dá sempre o mesmo APK, byte a byte. A 1.4.3 foi compilada duas vezes do zero, uma
 delas noutra pasta, e o APK assinado saiu com o mesmo SHA-256
 (`dc2e4e52f676a81a4b64f9805b8ab425259ab21e76e6f8f2685cb4833f68dc94`). Isto foi confirmado com o
-OpenJDK 21 e o Linux; noutro sistema ou com outro JDK ainda não foi experimentado. Assim, qualquer
+OpenJDK 21 e o Linux; noutro sistema ou com outro JDK ainda não foi experimentado. Na 1.9.0
+repetiu-se: o commit `997a5ed`, compilado do zero numa cópia noutra pasta (um `git worktree`), deu o
+mesmo APK assinado
+(`54b2ccab346f6a96339318b3b68a41ccded09fbca7c11deba88c97833141dff1`) e o mesmo desfazedor
+(`18efe9714a051d7709609b6d8880875193af218bce3e1e62dda9adf0836847c4`). Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).

@@ -101,7 +101,9 @@ corri o teste e vi-o falhar, depois repus o ficheiro e comparei-o byte a byte co
 As correções 3 e 6 são da app e têm testes na `AttackTest` (Robolectric, no computador). Na 1.6.0,
 a suíte da app passou toda (48 testes), e a do núcleo também (140 testes; 6 são estudos que só correm
 quando pedidos). Na 1.7.0 passaram as duas: 56 testes na app e 151 no núcleo, com os mesmos 6 estudos
-de fora.
+de fora. Na 1.9.0 também passaram as duas: 64 funções de teste na app e 230 no núcleo, das quais 7
+são estudos que só correm quando pedidos. As contagens foram tiradas por script dos resultados do
+JUnit, numa corrida feita do zero.
 
 Efeito secundário da correção 7: uma mensagem normal (assinada, destinatários escondidos) abre em
 391 ms em vez de 1109 ms (medianas de 5, neste portátil). Antes, a chave abria até três vezes (uma para confirmar a palavra-passe e uma por cada cópia experimentada); agora abre uma.
