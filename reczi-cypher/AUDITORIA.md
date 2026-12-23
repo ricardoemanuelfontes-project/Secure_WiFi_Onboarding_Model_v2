@@ -40,6 +40,13 @@ prosa desde a 1.2 (a auditoria de dezembro não o apanhou: foi um erro meu). For
 antes de sair, cada um com um teste que falhou primeiro. Na corrida final das mutações (gerada por
 script, em "1.10"), as 41 foram apanhadas, cada uma por um dos testes que lhe estavam destinados.
 
+**Estado na 1.11.0:** chegou a chave pública por NFC (ponto 16), com uma permissão nova (`NFC`) e um
+serviço que só o sistema pode chamar e que só está ligado com o ecrã de partilha aberto. A app
+continua sem Internet. Antes de sair apanharam-se nove erros meus ou do instrumento (ver "1.11"),
+entre eles uma frase errada no plano ("nos dois sentidos com um toque"), um teste que voltava a
+ligar o que media, e uma defesa contra um relé que assentava num comportamento sem teste.
+«ESTADO_MUTACOES_1_11»
+
 ## Achados
 
 | # | Gravidade | Onde | O quê | Prova | Estado |
@@ -890,3 +897,142 @@ No commit 9838208 (o da corrida final das mutações), as duas suites correram d
 outra, e passaram todas: no núcleo, 255 funções de teste em 33 classes (7 são estudos que só correm
 quando pedidos); na app, 74 funções de teste em 10 classes. As contas saíram dos XML do JUnit, com
 `tools/falhas_junit.py` (os estudos, do atributo `skipped`).
+
+## 1.11: a chave pública por NFC (ponto 16)
+
+Um telemóvel faz de cartão (Host Card Emulation, `HostApduService`) e o outro lê-o (modo de leitor,
+`IsoDep`). O protocolo é Kotlin puro, no núcleo (`core/ChaveNfc.kt`), e testa-se no computador
+ligando o leitor ao cartão no mesmo processo (`ChaveNfcTest`). A ligação ao Android está em
+`app/PartilhaNfc.kt` e `MainActivity` (os diálogos), e testa-se com o Robolectric (`NfcAppTest`).
+A chave lida entra pelo mesmo `importPublic` do QR.
+
+### O desenho, confirmado antes do código
+
+Na documentação do Android (lida a 23-12-2026, por um agente de leitura):
+
+- `enableReaderMode` põe o controlador de NFC "só como leitor", e isso desliga a emulação de cartão.
+  Por isso é **um toque para cada sentido**. No IDEIAS, ponto 16, eu tinha escrito "nos dois sentidos
+  com um toque": estava errado. Erro meu, apanhado aqui, antes de escrever código.
+- Para ler outro telemóvel, as bandeiras recomendadas são `FLAG_READER_NFC_A` e
+  `FLAG_READER_SKIP_NDEF_CHECK`. Um AID privado começa por F; a documentação do `HostApduService`
+  recomenda pelo menos 6 bytes. O AID da app tem 7, tirados ao acaso: `F0CA9FC9956691`.
+- O serviço declara-se exportado, com a permissão `BIND_NFC_SERVICE` (só o sistema a tem). Por
+  omissão, `requireDeviceUnlock` é falso e `requireDeviceScreenOn` é verdadeiro: a app põe os dois a
+  verdadeiro.
+- Com APDU curtos, uma resposta leva até 256 bytes; a app usa partes de 240.
+
+No código do Android (AOSP), lido pelo mesmo agente: o NFC no Android 14 (`android-14.0.0_r1`) e o
+`PackageManagerService` no ramo atual. As citações estão no relatório do agente, não no repositório.
+
+- **`setPreferredService` obriga o NFC a reler a lista de serviços** quando não conhece o pedido
+  (`CardEmulationManager.isServiceRegistered`, com um comentário a dizer que o aviso do sistema chega
+  atrasado depois de `setComponentEnabledSetting`). A app chama-o logo depois de ligar o serviço.
+- **Um AID que ninguém registou recebe `6A 82`** (`HostEmulationManager.AID_NOT_FOUND`). O mesmo
+  código responde `6A 82` quando falta desbloquear o telemóvel ou ligar o ecrã. O serviço da app,
+  sem partilha aberta, responde o mesmo. Quem sonda o AID não distingue "a app, sem partilha" de
+  "um telemóvel sem a app" pela resposta. Pelo tempo não foi medido; com o serviço desligado, nem há
+  código da app a correr.
+- **O aviso de que um componente mudou** (com `DONT_KILL_APP`) chega com 1 s de atraso, ou 10 s
+  durante o arranque do telemóvel. Eu lembrava-me de 10 s em geral: estava errado. O comentário no
+  código do NFC fala em 10 s.
+
+### O protocolo e as defesas
+
+| Defesa | Onde | Teste |
+|---|---|---|
+| Sem o ecrã de partilha aberto, o serviço está desligado: vem assim no manifesto, e a app só o liga com o diálogo aberto | `AndroidManifest.xml`, `PartilhaNfc` | `NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto` |
+| Fechar, voltar atrás ou sair da app fecham a partilha (primeiro a chave, depois o serviço) e tiram a preferência | `MainActivity.fecharNfc`, `onPause` | `NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha` |
+| Ao abrir, a app desliga um serviço que tenha ficado ligado de uma queda | `MainActivity.onCreate` | `NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir` |
+| Sem partilha, o cartão responde `6A 82` a tudo | `ChaveNfc.resposta` | `ChaveNfcTest.semPartilhaAbertaOCartaoNaoDaNada` |
+| Só a parte pública: `Partilha.de` só aceita um `PGPPublicKeyRing` | `ChaveNfc.Partilha` | `ChaveNfcTest.oCartaoSoServeAParteDaChaveQueEPublica` (com controlo: na privada, a mesma contagem encontra os pacotes secretos) |
+| O cartão recusa pedidos mal feitos e nunca rebenta | `ChaveNfc.resposta` | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos` (16 casos com o código esperado), `oCartaoSoDaDadosAPedidosBemFeitos` (30 000 pedidos estragados, com um oráculo da resposta certa) |
+| O leitor aceita no máximo o tamanho do QR (44 000 bytes) e sabe antes de começar quantos pedidos faz | `ChaveNfc.ler` | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `umCartaoHostilNaoPrendeOLeitor` (3000 cartões hostis, nenhum passa do limite) |
+| O leitor recusa partes do tamanho errado, outra versão e um cabeçalho do tamanho errado, e confere o SHA-256 | `ChaveNfc.ler` | `ChaveNfcTest.oLeitorDesconfiaDoCartao` (14 cartões estragados, cada um com a sua explicação) |
+| O leitor desiste ao fim de 20 s | `ChaveNfc.ler` | `ChaveNfcTest.umCartaoLentoNaoPrendeOLeitor` (relógio falso; controlo: o mesmo cartão, rápido, lê-se) |
+| Uma ligação perdida explica-se, não rebenta | `ChaveNfc.ler`, `MainActivity.lerEtiqueta` | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `NfcAppTest.oLeitorExplicaOQueCorreuMal` |
+| O modo de leitor só fica ligado com o ecrã de leitura aberto | `MainActivity.lerPorNfc`, `fecharNfc` | `NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto` |
+| A chave lida entra pelo caminho do QR, com os avisos, e por verificar | `MainActivity.fimDaLeituraNfc` | `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos` |
+| Uma leitura que acaba depois de cancelar não entra | `MainActivity.fimDaLeituraNfc` | `NfcAppTest.umaChaveQueChegaDepoisDeCancelarNaoEntra` |
+| O formato publicado não muda (AID, pedidos, cabeçalho) | `ChaveNfc` | `ChaveNfcTest.oFormatoEstaFixado` |
+| O serviço está declarado como deve: `BIND_NFC_SERVICE`, desligado, desbloqueado e ecrã ligado, um só AID, o do protocolo | `AndroidManifest.xml`, `res/xml/servico_nfc.xml` | `NfcAppTest.oServicoEstaDeclaradoComoDeve`; no APK, `tools/auditar_nfc.py` |
+
+### Erros meus e do instrumento, apanhados antes de sair
+
+1. **"Nos dois sentidos com um toque"** (IDEIAS, ponto 16): errado, ver acima.
+2. **O instrumento mexia no que media.** `Robolectric.buildService` liga o componente para o poder
+   criar: medido, o estado passava de `DISABLED` (2) a `ENABLED` (1). A ajuda do teste que chamava o
+   serviço voltava a ligar o que a app tinha acabado de desligar, e dois testes falhavam. O teste
+   passou a criar o serviço à mão (`ServicoNfc()`). **E a minha primeira explicação estava errada:**
+   atribuí a falha a um defeito do Robolectric com o `COMPONENT_ENABLED_STATE_DEFAULT`, e mudei o
+   código para `DISABLED` por causa disso. Depois de encontrar a causa, repus o `DEFAULT` à experiência, sem
+   o `buildService`: os 11 testes passaram. O código ficou com `DISABLED` por outra razão (não
+   depende do manifesto), e só escreve quando o estado muda.
+3. **`Tag.createMockTag` mudou na API 34** (ganhou um quarto argumento). Só afeta o teste.
+4. **O `auditar_nfc.py` contava duas vezes a mesma falha** quando a cadeia se partia: no APK 1.10.0
+   dizia 3 falhas onde havia 2. Corrigido; as provas passaram a dar uma falha por estrago.
+5. **A lista de permissões do `auditar-apk.sh` comparava pedaços de nome.** "CAMERA" deixava passar
+   `android.permission.SYSTEM_CAMERA`, e o sufixo `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` de outra
+   app também passava. Passou a comparar nomes inteiros. Controlos, com o filtro antigo e o novo lado
+   a lado:
+
+   | Permissões no APK | Filtro antigo | Filtro novo |
+   |---|---|---|
+   | `CAMERA` e `NFC` (as esperadas) | apanha (o `NFC` não estava na lista) | passa |
+   | `android.permission.SYSTEM_CAMERA` | passa | apanha |
+   | `android.permission.NFC_TRANSACTION_EVENT` | apanha | apanha |
+   | `android.permission.NFC_PREFERRED_PAYMENT_INFO` | apanha | apanha |
+   | `app.reczi.pgp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | passa | passa |
+   | `outra.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | passa | apanha |
+
+6. **O `AttackTest.onlyTheFrontDoorIsOpen` exigia uma lista de permissões sem `NFC`, e "nenhum
+   serviço".** Vi-o ao reler o teste antes da suite completa. Com a permissão nova, a primeira parte
+   falha de certeza. A segunda pede os componentes sem `MATCH_DISABLED_COMPONENTS`, e um serviço
+   desligado pode nem aparecer: «ATTACK_1_11».
+7. **A defesa contra um relé assentava num comportamento sem teste:** a app só deixa encriptar para
+   contactos verificados (`EncryptScreen`), mas nenhum teste o provava. O `NfcAppTest` passou a
+   provar que uma chave lida por NFC não aparece nos destinatários até ser verificada.
+8. **O atraso do aviso do sistema:** lembrava-me de 10 s; são 1 s (10 s só no arranque).
+9. **A lista de permissões do README** não tinha a `USE_BIOMETRIC`, que lá está desde a impressão
+   digital.
+
+### A auditoria do APK
+
+O `tools/auditar-apk.sh` passou a aceitar a permissão `NFC` e o serviço, e a exigir que a câmara e o
+NFC não sejam obrigatórios. O serviço é conferido por `tools/auditar_nfc.py`, que segue a cadeia como
+o Android: o único `<service>`, a meta-data `host_apdu_service`, o id do recurso, o ficheiro na tabela
+de recursos (no APK de release o caminho vem encurtado, `res/3W.xml`) e, nele, as condições e o AID.
+Com `--provas`, estraga as dumps do APK uma coisa de cada vez (15 estragos: sem a permissão, outra
+permissão, ligado, sem `enabled`, um segundo serviço, uma ação a mais, outra meta-data, um recurso
+que não existe, sem desbloqueio (falso e ausente), sem ecrã ligado, pagamentos, outro AID, um AID a
+mais, um filtro de prefixo) e confirma que cada um faz falhar pelo menos uma verificação; sem
+estragos, nenhuma falha (controlo positivo). No APK da 1.10.0, que não tem NFC, a auditoria inteira
+falha em 2 verificações, como devia.
+
+### Mutação das defesas da 1.11
+
+«MUTACOES_1_11»
+
+### O que NÃO foi auditado na 1.11
+
+- **Não foi experimentado entre dois telemóveis verdadeiros.** O Robolectric simula o adaptador de
+  NFC, a emulação de cartão e o gestor de pacotes; não simula o encaminhamento do AID nem o rádio.
+  Fica por ver: quanto tempo o Android demora a ver o serviço depois de a app o ligar; o NFC seguro
+  (Android 10+); as diferenças entre fabricantes; e o que acontece se outra app registar o mesmo AID
+  (com a app à frente, a preferência devia ganhar).
+- **O caminho do `IsoDep` só foi testado com a sombra do Robolectric**, que não responde a nada: só
+  se viu o caso da ligação perdida. A conversa inteira testa-se ligando o leitor ao cartão no mesmo
+  processo, sem rádio.
+- **Os tempos não foram afinados num telemóvel:** 2 s por pedido e 20 s para a leitura inteira.
+  «PEDIDOS_RSA»; o máximo são 185.
+- **O NFC não é cifrado**, de propósito: só passa a chave pública. Com o ecrã de partilha aberto, uma
+  antena perto lê-a (o nome e o email). Um relé pode trocá-la a meio; isso não passa da verificação
+  da impressão digital, que se faz com a pessoa à frente.
+- **O ecrã de partilha não se fecha sozinho**: fecha-se ao sair da app ou quando o ecrã se desliga.
+- **O que o telemóvel mostra por NFC fora da app** (o próprio controlador, outras apps com HCE) não é
+  da app e não foi visto.
+- **Registar o AID em tempo de execução** (`registerAidsForService`) não foi usado: não se sabe se o
+  registo fica depois de a app fechar, e o serviço desligado faz o mesmo sem essa dúvida.
+
+### As suites na 1.11.0
+
+«SUITES_1_11»

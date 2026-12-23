@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.10.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.11.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -44,6 +44,7 @@ depende só da chave do Keystore.
 | A8 | Um teclado de terceiros | Ver tudo o que se escreve |
 | A9 | A cadeia de fornecimento | Trocar uma biblioteca, o Gradle ou o APK que alguém instala |
 | A10 | Quem ataca um par concreto com código secreto | Experimentar frases comuns contra as mensagens desse par |
+| A11 | Quem está perto com uma antena ou um leitor de NFC (1.11) | Falar com o NFC do telemóvel a poucos centímetros; com um relé, levar a conversa mais longe |
 
 **Fora do modelo** (a app não se defende disto, e diz que não):
 
@@ -62,9 +63,11 @@ depende só da chave do Keystore.
    num ficheiro (`app/src/main/AndroidManifest.xml`). Desde a 1.10, também o endereço que confirmas
    abrir no navegador: a pesquisa de um email ou de uma impressão digital no keys.openpgp.org, ou a
    página do CERT.PT no Trusted Introducer (`MainActivity.openInBrowser`). A app não recebe nada
-   dessa ligação: o que vier entra como qualquer ficheiro escolhido por ti.
-4. **Entradas de fora ↔ núcleo.** Texto colado ou partilhado, ficheiros, QR e backups são lidos
-   como não confiáveis. Os leitores de texto, disfarces, QR e backups são Kotlin puro (sem código
+   dessa ligação: o que vier entra como qualquer ficheiro escolhido por ti. Desde a 1.11, o NFC:
+   só com o ecrã "Partilhar por NFC" aberto sai a tua chave pública, e só com o ecrã "Ler por NFC"
+   aberto entra uma chave (secção 4.6).
+4. **Entradas de fora ↔ núcleo.** Texto colado ou partilhado, ficheiros, QR, backups e, desde a
+   1.11, o que chega por NFC (`core/ChaveNfc.kt`) são lidos como não confiáveis. Os leitores de texto, disfarces, QR e backups são Kotlin puro (sem código
    nativo) e passaram por fuzzing. Um QR lido de uma imagem passa antes pelo descodificador de
    imagens do Android (`BitmapFactory`, código nativo), dentro do processo da app.
 
@@ -151,7 +154,7 @@ depende só da chave do Keystore.
 | Toques através de janelas por cima são recusados | `guard()` nos botões críticos e, desde a 1.6, no botão principal e nas listas de todos os diálogos de escolha (`showSecure`), também no Android 8 a 11; `setHideOverlayWindows` (Android 12+) | `app/Ui.kt`; `AttackTest.tapsThroughAnOverlayAreRefused`, `choiceDialogsIgnoreTapsThroughOverlays` |
 | O teclado não aprende | `IME_FLAG_NO_PERSONALIZED_LEARNING` e fora do preenchimento automático | `AttackTest.theKeyboardLearnsNothing` |
 | A área de transferência esquece | Copiado como sensível e limpo depois | `app/ClipboardClearReceiver.kt`; `AttackTest.copiedSecretsLeaveTheClipboard` |
-| Só a porta da frente está aberta | Uma só atividade exportada, que só aceita texto; tarefa própria | `AttackTest.onlyTheFrontDoorIsOpen`, `sharedFilePointingAtTheVaultIsIgnored` |
+| Só a porta da frente está aberta | Uma só atividade exportada, que só aceita texto; tarefa própria. Desde a 1.11 também o serviço do NFC, a que só o sistema se pode ligar (`BIND_NFC_SERVICE`) e que está desligado fora do ecrã de partilha (secção 4.6) | `AttackTest.onlyTheFrontDoorIsOpen`, `sharedFilePointingAtTheVaultIsIgnored`; `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
 
 ### 4.5 Código e distribuição (A9)
 
@@ -162,6 +165,17 @@ depende só da chave do Keystore.
 | Entradas maliciosas não rebentam a app | Cerca de 23 000 entradas estragadas ou aleatórias em todos os leitores de fora; texto colado ou partilhado limitado a 1 048 576 caracteres; procura de chaves linear (o regex antigo demorava 29 s com 578 KB); ler o fim de uma conversa com um milhão de caracteres hostis demora menos de 0,2 s; desde a 1.10, também um texto com marcas combinantes alternadas (até à 1.9 prendia a leitura do poema e da prosa, ver acima) | `FuzzTest`; `MAX_INPUT_TEXT` em `app/MainActivity.kt`, `AttackTest.hugeSharedOrPastedTextIsRefused`; `AuditoriaCorrecoesTest.extractPublicKeysIsLinearWithManyBeginsAndNoEnd`; `Ataques16Test.lastActNeverHangsOrCrashes`; `NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp` |
 | Bibliotecas conferidas | SHA-256 de cada dependência e do Gradle wrapper | `gradle/verification-metadata.xml`, `gradle/wrapper/gradle-wrapper.properties` |
 | O APK é o que o código diz | Compilação reprodutível (byte a byte) e auditoria do APK final: não depurável, permissões mínimas, assinatura v2/v3 com o certificado esperado, sem código nativo nem bibliotecas de rede | `README.md` (Compilação reprodutível); `tools/auditar-apk.sh` |
+
+### 4.6 NFC (A11, 1.11)
+
+| Garantia | Como | Onde se confirma |
+|---|---|---|
+| Sem o ecrã de partilha aberto, nada sai por NFC | O serviço vem desligado no manifesto e o diálogo liga-o; fechar, voltar atrás e sair da app desligam-no; ao abrir, a app desliga um que tenha ficado ligado de uma queda. Mesmo ligado, sem partilha responde `6A 82` a tudo, a mesma resposta que o Android dá a um AID que ninguém registou (`HostEmulationManager`, Android 14) | `NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto`, `voltarAtrasOuSairDaAppFechaAPartilha`, `seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir`; `ChaveNfcTest.semPartilhaAbertaOCartaoNaoDaNada` |
+| Só passa a parte pública da chave | `ChaveNfc.Partilha.de` só aceita um `PGPPublicKeyRing`: com uma chave privada, nem compila | `ChaveNfcTest.oCartaoSoServeAParteDaChaveQueEPublica`; `NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto` |
+| Só o sistema fala com o serviço, com o telemóvel desbloqueado e o ecrã ligado | `BIND_NFC_SERVICE`; `requireDeviceUnlock` e `requireDeviceScreenOn`; um só AID, privado (`F0CA9FC9956691`), da categoria "other" | `NfcAppTest.oServicoEstaDeclaradoComoDeve`; no APK, `tools/auditar_nfc.py` (com `--provas`) |
+| O cartão não rebenta nem dá dados a pedidos mal feitos | Não guarda estado; a pedidos estragados responde só com códigos de erro | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `oCartaoSoDaDadosAPedidosBemFeitos` (30 000 pedidos, com um oráculo da resposta certa) |
+| Um cartão hostil não prende nem engana o leitor | No máximo o tamanho do QR (44 000 bytes); o número de pedidos sabe-se antes de começar; partes do tamanho certo; SHA-256 no fim; desiste ao fim de 20 s; cada falha explica-se | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `umCartaoHostilNaoPrendeOLeitor`, `umCartaoLentoNaoPrendeOLeitor` |
+| O que chega por NFC passa pelas defesas do QR | O mesmo `importPublic` (avisos da chave que diz ser do CERT.PT e do email repetido) e fica por verificar; o modo de leitor só com o ecrã de leitura aberto; uma leitura que acaba depois de cancelar não entra | `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos`, `umaChaveQueChegaDepoisDeCancelarNaoEntra`, `oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto` |
 
 ## 5. Limites conhecidos
 
@@ -344,6 +358,20 @@ O que a app não garante, e onde isso está.
   ou um + colado antes do email («CERT.PT.cert@cert.pt») lê-se como parte dele, como em maria.ana@…,
   e também não avisa. Confirmar a
   impressão digital continua a ser o que protege (`ChavesDeFora.emailsDe`).
+- **O NFC não é cifrado (1.11).** Com o ecrã de partilha aberto, uma antena perto lê a chave pública,
+  com o nome e o email que tem lá dentro (o mesmo que fotografar o QR). Um relé pode levar a conversa
+  mais longe e trocar a chave a meio. Isso não passa pela verificação da impressão digital, desde que
+  ela se faça: a app não deixa encriptar para um contacto por verificar. O SHA-256 do protocolo só
+  apanha estragos, não trocas.
+- **O NFC não foi experimentado entre dois telemóveis verdadeiros (1.11).** Está testado no computador:
+  o protocolo e a ligação ao Android, com o Robolectric. Fica por ver: quanto tempo o Android demora a
+  ver o serviço depois de a app o ligar; o NFC seguro (Android 10+); e as diferenças entre
+  fabricantes. Sobre o tempo, a app chama `setPreferredService` logo depois de ligar o serviço, e
+  isso obriga o NFC do Android a reler a lista de serviços (`CardEmulationManager.isServiceRegistered`,
+  lido no código do Android 14). O aviso geral do sistema chega com 1 s de atraso, ou 10 s durante o
+  arranque do telemóvel (`PackageManagerService`, lido no código atual). Ao fechar, o Android pode
+  continuar a encaminhar o AID para a app durante esse atraso; a app já responde `6A 82`, porque
+  apaga a partilha antes de desligar o serviço.
 - **Auto-auditoria.** Quem fez a app auditou-a. É necessário, não é suficiente.
 
 ## 6. Em aberto
@@ -369,6 +397,8 @@ Já identificados e ainda não feitos.
   com até mil milhões de pares, rede neuronal): caem 3 voltas das 21, com ou sem chave relacionada, e a
   4.ª aguentou. A margem é de 7× (`pesquisa/cifras/FERRAMENTAS_2026.md`).
 - ~~As chaves saltadas da conversa privada não têm prazo.~~ Feito na 1.9: apagam-se ao fim de 7 dias.
+- **Experimentar o NFC entre dois telemóveis** (1.11): um com o NFC seguro (Android 10+) e um mais
+  antigo; abrir a partilha e encostar logo; fechar e encostar logo.
 
 ## 7. Suposições
 

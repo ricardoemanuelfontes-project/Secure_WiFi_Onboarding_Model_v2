@@ -75,7 +75,8 @@ novo (ponto 3).
     públicos, pelo navegador).
 14. Feito na 1.10: o CERT.PT de origem na app, com o email e a chave.
 15. Feito na 1.10: "Ainda é válida?" em cada contacto, com atualização da mesma chave.
-16. Pedido teu: passar a chave pública de um telemóvel para outro por NFC.
+16. Feito na 1.11: passar a chave pública de um telemóvel para outro por NFC (um toque para cada
+    sentido).
 
 A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
@@ -573,7 +574,7 @@ acima, e porquê:
   uma prosa recebidos. Provas em `pesquisa/chaves_de_fora/defeito-antes-2.txt` e
   `defeito-antes-3.txt`.
 
-### 16. Passar a chave pública por NFC (pedido teu, no fim da lista)
+### 16. Passar a chave pública por NFC (pedido teu; feito na 1.11)
 
 Pergunta de 22-12-2026: dá para passar a chave pública de um telemóvel para outro por NFC? Dá.
 
@@ -581,19 +582,36 @@ Pergunta de 22-12-2026: dá para passar a chave pública de um telemóvel para o
   34). Não serve.
 - **O caminho que resta:** um telemóvel faz de cartão (Host Card Emulation, `HostApduService`) e o
   outro lê-o como leitor (`enableReaderMode` com `IsoDep`), com comandos APDU:
-  - o "cartão" só responde com o ecrã "Partilhar a minha chave" aberto e com o telemóvel
+  - o "cartão" só responde com o ecrã "Partilhar por NFC" aberto e com o telemóvel
     desbloqueado (`requireDeviceUnlock`);
   - um identificador de aplicação (AID) privado, que começa por F0;
   - o alcance é de uns 4 cm;
   - só precisa da permissão de NFC, não da de Internet: a garantia de não ter rede fica. O NFC fica
     opcional no manifesto (`required="false"`), para a app instalar em telemóveis sem NFC.
-- **Nos dois sentidos com um toque:** cada telemóvel pode mostrar a sua chave e ler a do outro.
+- **Um toque para cada sentido (corrigido na 1.11).** Escrevi aqui "nos dois sentidos com um toque",
+  e está errado: um telemóvel em modo de leitor deixa de poder fazer de cartão (a documentação do
+  `enableReaderMode` diz que o controlador de NFC passa a ser só leitor e desliga a emulação de
+  cartão). Para trocarem as chaves são dois toques, com os papéis trocados. Erro meu, apanhado ao
+  confirmar o desenho na documentação, antes de escrever código.
 - **O que se ganha:** uma chave RSA passa num toque, em vez de vários QR.
 - **O que não muda:** a chave recebida entra pelo caminho de importar que já existe (com os limites
   de tamanho e a limpeza da chave), e a impressão digital continua a confirmar-se com a pessoa à
   frente. O NFC só transporta: não prova de quem é a chave.
 - **Riscos a testar:** um leitor escondido perto (só com o ecrã aberto, a 4 cm), um "cartão" com uma
   chave trocada (por isso a impressão digital), e entradas hostis nos APDU (limites e fuzz).
+- **Como ficou na 1.11** (pormenores e provas em AUDITORIA.md, "1.11: a chave pública por NFC"):
+  - o serviço vem desligado no manifesto e a app só o liga com o ecrã "Partilhar por NFC" aberto;
+    fechar, voltar atrás ou sair da app desligam-no, e abrir a app desliga um que tenha ficado
+    ligado de uma queda;
+  - só o sistema se pode ligar a ele (`BIND_NFC_SERVICE`), e só com o telemóvel desbloqueado e o
+    ecrã ligado; sem partilha aberta responde `6A 82` a tudo, como um AID que ninguém registou;
+  - o AID é `F0CA9FC9956691` (privado, 7 bytes ao acaso); a chave vai em partes de 240 bytes, com
+    a versão, o tamanho e o SHA-256 à frente;
+  - o leitor desconfia do cartão: aceita no máximo o mesmo que o QR (44 000 bytes), sabe antes de
+    começar quantos pedidos vai fazer, recusa partes do tamanho errado, confere o SHA-256 e
+    desiste ao fim de 20 s;
+  - a chave lida entra pelo caminho do QR, com os mesmos avisos (chave que diz ser do CERT.PT,
+    email repetido) e por verificar.
 - **Fontes:** Android Beam (en.wikipedia.org/wiki/Android_Beam); remoções da API 34
   (developer.android.com/sdk/api_diff/34/changes/alldiffs_index_removals); Host Card Emulation
   (developer.android.com/develop/connectivity/nfc/hce); um exemplo de HCE com leitor
@@ -606,7 +624,8 @@ Porquê esta ordem:
 - O 11 está feito.
 - O 8 e o 9 podem ir em qualquer altura.
 - O 13, o 14 e o 15 ficam no fim, como pediste. Sem Internet, são pequenos.
-- O 16 (NFC) vem depois deles: é o único que acrescenta uma permissão nova (a de NFC).
+- O 16 (NFC) vem depois deles: é o único que acrescenta uma permissão nova (a de NFC). Feito na
+  1.11.
 
 ## O que a pesquisa de dezembro mudou
 
@@ -730,6 +749,12 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Ponto 16 (1.11.0): a chave pública por NFC.** Ver a secção 16, e a secção da 1.11 no
+  `AUDITORIA.md`.
+  - **Um toque para cada sentido**, e não "nos dois sentidos com um toque", como eu tinha escrito.
+  - **Só com o ecrã de partilha aberto:** o serviço vem desligado e só o sistema o pode chamar.
+  - **O leitor desconfia do cartão,** e a chave lida entra pelo caminho do QR, por verificar.
+  - **Não foi experimentado entre dois telemóveis verdadeiros.**
 - **Pontos 13, 14 e 15 (1.10.0), sem Internet na app.** Ver a secção 13, 14 e 15, e a secção da 1.10
   no `AUDITORIA.md`.
   - **Email repetido:** aviso ao criar uma chave e ao importar; a pesquisa no keys.openpgp.org só

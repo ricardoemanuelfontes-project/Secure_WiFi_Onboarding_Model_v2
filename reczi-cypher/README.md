@@ -29,6 +29,8 @@ App Android para encriptar e desencriptar mensagens com OpenPGP, compatível com
   palavra-passe. O título de cada nota fica visível na lista e não é protegido pela palavra-passe.
 - **QR**: "Mostrar QR" mostra a tua chave pública; "Ler QR" em Contactos importa a de outra pessoa
   com a câmara (ou de uma fotografia). A verificação da impressão digital continua a ser pedida.
+- **NFC** (1.11, se os dois telemóveis o tiverem): "Partilhar por NFC" em As minhas chaves e "Ler por
+  NFC" em Contactos passam a chave pública num toque, mesmo uma RSA. Um toque para cada sentido.
 - **Chaves grandes (RSA)**: não cabem num só QR, por isso vão em vários códigos (3 para uma
   pública RSA 4096, 5 para a privada), mostrados ou impressos em sequência e lidos um a um, por
   qualquer ordem; a app diz quais faltam.
@@ -219,6 +221,27 @@ São os pontos 13, 14 e 15 de [IDEIAS.md](IDEIAS.md), feitos sem Internet na app
   palavras lidas não mudam.
   O teste falhou antes da correção
   ([pesquisa/chaves_de_fora/defeito-antes-3.txt](pesquisa/chaves_de_fora/defeito-antes-3.txt)).
+
+## Da 1.10 para a 1.11
+
+A 1.11 instala-se por cima da 1.10 (é a mesma chave de assinatura) e não perde nada. Nada do que a
+app escreve mudou: quem ainda tem a 1.10 abre tudo o que a 1.11 escreve. É o ponto 16 de
+[IDEIAS.md](IDEIAS.md).
+
+- **A chave pública por NFC.** Num telemóvel, ☰ > As minhas chaves > "Partilhar por NFC"; no outro,
+  ☰ > Contactos > "Ler por NFC do telemóvel do contacto". Encostam-se as costas dos dois. É um toque
+  para cada sentido: um telemóvel a ler não consegue mostrar a sua. Uma chave RSA passa num toque,
+  em vez de três QR.
+- **Só com o ecrã aberto.** A chave só passa enquanto o ecrã de partilha estiver aberto: fechá-lo,
+  voltar atrás, sair da app ou desligar o ecrã acabam com a partilha. O serviço de NFC da app vem
+  desligado e só se liga nesse momento; só o sistema se pode ligar a ele, e só com o telemóvel
+  desbloqueado e o ecrã ligado.
+- **O NFC não prova de quem é a chave.** A chave lida entra pelo mesmo caminho do QR, com os mesmos
+  avisos, e fica por verificar. Confirmem a impressão digital: aparece no ecrã de quem partilha.
+- **Uma permissão nova, `NFC`.** É uma permissão normal: o Android não pergunta. A app continua sem
+  Internet, e instala-se num telemóvel sem NFC (aí os botões não aparecem).
+- **Não foi experimentado entre dois telemóveis verdadeiros.** Foi testado no computador: o protocolo
+  e a ligação ao Android (com o Robolectric). Ver [AUDITORIA.md](AUDITORIA.md), secção 1.11.
 
 ## Ajuda dentro da app
 
@@ -512,8 +535,10 @@ passa-o em pessoa. Os pormenores estão em `ConversaPrivada.kt` e no
   escolhes. Desde a 1.10, três botões pedem ao navegador que abra um endereço (keys.openpgp.org e a
   página do CERT.PT no Trusted Introducer), sempre depois de um aviso que diz o que o site fica a
   saber; a app não recebe nada dessa ligação. Permissões: `HIDE_OVERLAY_WINDOWS`, para esconder janelas de outras apps por cima
-  desta (Android 12+), e `CAMERA`, pedida só
-  quando carregas em "Ler QR" (as imagens não são guardadas, e podes recusar e usar uma fotografia).
+  desta (Android 12+); `CAMERA`, pedida só
+  quando carregas em "Ler QR" (as imagens não são guardadas, e podes recusar e usar uma fotografia);
+  `USE_BIOMETRIC`, para a impressão digital (sem pedido); e, desde a 1.11, `NFC`, para passar a chave
+  pública (sem pedido). Até à 1.10 esta lista não tinha a `USE_BIOMETRIC`, que já lá estava.
 - **Chaves privadas protegidas em duas camadas**:
   1. A palavra-passe OpenPGP (mínimo 12 caracteres): AES-256, SHA-512 iterado com sal,
      65 011 712 iterações. É o máximo do formato que o GnuPG 2.4 também aceita.
@@ -606,6 +631,10 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   cima, teclado, preenchimento automático, área de transferência, acessibilidade).
 - **Fugas pela rede**: a app não tem permissão de Internet, por isso o Android não a deixa abrir
   ligações. Os três endereços da 1.10 abrem-se no navegador, e só depois de confirmares.
+- **Alguém que tente usar o NFC da app** (1.11): sem o ecrã de partilha aberto, o serviço está
+  desligado, não fica registado no Android, e o telemóvel responde a um leitor como se a app não
+  estivesse instalada. Com o ecrã aberto, só passa a chave pública. Uma chave trocada a meio do caminho (um relé) não passa pela
+  verificação, porque a impressão digital se confirma com a pessoa à frente.
 - **Bibliotecas adulteradas na compilação**: conferidas por SHA-256.
 
 **Não protege contra:**
@@ -644,6 +673,9 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   continuam com o sal antigo, igual para todos, até os combinarem de novo.
 - **Perder o telemóvel sem backup**: as chaves vão com ele.
 - **Verificar o destinatário errado**: confirmar o fingerprint de cada contacto é contigo.
+- **Ler a tua chave pública por NFC** (1.11): não vai cifrada. Com o ecrã de partilha aberto, uma
+  antena escondida perto pode lê-la, com o nome e o email que tem lá dentro (o mesmo que fotografar
+  o QR).
 
 ## Estrutura
 
@@ -788,7 +820,9 @@ subchave acabou), e os testes foram reforçados. Resultados em
 falha sem a sua correção.
 
 **`tools/auditar-apk.sh`** olha para o APK final como quem o descarrega: não é depurável, cópias de
-segurança desligadas, só as permissões esperadas e sem Internet, só a atividade principal aberta,
+segurança desligadas, só as permissões esperadas (pelo nome inteiro) e sem Internet, só a atividade
+principal e o serviço do NFC abertos (o serviço conferido até ao AID por `tools/auditar_nfc.py`, que
+também prova que apanha cada estrago com `--provas`),
 assinatura v2/v3 sem v1 e com o certificado do Reczi cypher, sem bibliotecas nativas, sem chaves
 ou palavras-passe embutidas, sem bibliotecas de testes, rede, anúncios ou estatísticas, sem logcat.
 
@@ -819,7 +853,7 @@ mesmo APK assinado
 (`18efe9714a051d7709609b6d8880875193af218bce3e1e62dda9adf0836847c4`). Na 1.10.0 também: o commit
 `33170bb`, compilado do zero noutra pasta, deu o mesmo APK assinado
 (`8e67acd2c10326f3ed770c0646ea814564662202e7dad1cbc85a1239bc13ae05`) e o mesmo desfazedor
-(`a28f0b266b3f3a90bc1d9b7c1426bf9a6bacdcb31316ae10fcf0ed88cafd48de`). Assim, qualquer
+(`a28f0b266b3f3a90bc1d9b7c1426bf9a6bacdcb31316ae10fcf0ed88cafd48de`). Na 1.11.0 também: «APK_1_11». Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).
