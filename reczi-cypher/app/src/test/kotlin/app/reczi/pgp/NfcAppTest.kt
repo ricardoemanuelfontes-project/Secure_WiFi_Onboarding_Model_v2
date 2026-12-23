@@ -12,6 +12,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.widget.CheckBox
 import android.widget.TextView
 import app.reczi.pgp.core.ChaveNfc
 import app.reczi.pgp.core.Pgp
@@ -280,6 +281,37 @@ class NfcAppTest {
         press(AlertDialog.BUTTON_POSITIVE)
         val verificar = dialogText()
         assertTrue(verificar, "Verificar destinatário" in verificar && Pgp.prettyFingerprint(Pgp.fingerprint(falsa)).replace("  ", "\n") in verificar)
+    }
+
+    /**
+     * A defesa contra um relé que troque a chave a meio do caminho: a chave lida fica por verificar, e
+     * a app só deixa encriptar para contactos verificados (EncryptScreen). Até à 1.11 não havia teste
+     * que o provasse.
+     */
+    @Test
+    fun umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada() {
+        abrirApp()
+        withMyKey()
+        activity.show(MainActivity.TAB_CONTACTS)
+        idle()
+        val ana = Pgp.generate("Ana", "ana@exemplo.pt", pass.toCharArray())
+        val cartao = ChaveNfc.Partilha.de(Pgp.certificateOf(ana))
+        click(lerPorNfc)
+        activity.chaveLidaPorNfc { ChaveNfc.resposta(it, cartao) }
+        waitIdle()
+        assertTrue(dialogText(), "Verificar destinatário" in dialogText())
+        press(AlertDialog.BUTTON_NEGATIVE) // Agora não
+        val destinatarios = { screen().filterIsInstance<CheckBox>().map { it.text.toString() } }
+        click("☰")
+        click("✉  Escrever (encriptar)")
+        assertTrue("controlo: a lista de destinatários está no ecrã (${destinatarios()})", destinatarios().any { it.startsWith("Eu:") })
+        assertTrue(destinatarios().toString(), destinatarios().none { it.startsWith("Ana") })
+        // Controlo: depois de verificada, aparece.
+        activity.change("…", { activity.vault.setVerified(Pgp.fingerprint(ana), true) })
+        waitIdle()
+        click("☰")
+        click("✉  Escrever (encriptar)")
+        assertTrue(destinatarios().toString(), destinatarios().any { it.startsWith("Ana") })
     }
 
     @Test

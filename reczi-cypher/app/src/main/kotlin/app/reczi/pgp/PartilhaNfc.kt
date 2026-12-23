@@ -42,8 +42,8 @@ internal object PartilhaNfc {
 
     /**
      * Fechar põe `DISABLED` explícito, que não depende do manifesto. Só escreve se o estado mudar:
-     * abrir a app sem partilha (o [fechar] do onCreate) não mexe em nada. `DONT_KILL_APP`: sem ele,
-     * mudar um componente mata a app.
+     * abrir a app sem partilha (o [fechar] do onCreate) só escreve da primeira vez, quando o estado
+     * ainda é o do manifesto. `DONT_KILL_APP`: sem ele, mudar um componente mata a app.
      */
     private fun servico(ctx: Context, ligado: Boolean) {
         val pm = ctx.packageManager

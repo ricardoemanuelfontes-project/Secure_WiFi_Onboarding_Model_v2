@@ -1460,7 +1460,7 @@ class MainActivity : Activity(), Ui {
         val d = AlertDialog.Builder(this).setTitle(titulo)
             .setMessage(
                 "Encosta as costas deste telemóvel às do outro. No outro, abre ☰ > As minhas chaves > \"Partilhar por NFC\".\n\n" +
-                    "Não afastes os telemóveis até a app dizer que leu."
+                    "Não afastes os telemóveis até aparecer a chave do outro."
             )
             .setNegativeButton("Cancelar") { _, _ -> fecharNfc() }
             .setOnDismissListener { if (este != null && nfcLeitura === este) fecharNfc() }

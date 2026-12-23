@@ -267,17 +267,21 @@ class AttackTest {
 
     /**
      * Ataque: outra app procura portas abertas. Só a atividade principal pode ser aberta de fora
-     * (e só recebe texto partilhado); nada de serviços, fornecedores de conteúdo ou recetores
-     * exportados; sem Internet; tarefa própria (contra o sequestro de tarefas, "StrandHogg").
+     * (e só recebe texto partilhado); nada de fornecedores de conteúdo ou recetores exportados; um só
+     * serviço, o do NFC (1.11), a que só o sistema se pode ligar; sem Internet; tarefa própria
+     * (contra o sequestro de tarefas, "StrandHogg"). Até à 1.11, este teste não via os componentes
+     * desligados (medido: sem MATCH_DISABLED_COMPONENTS, a lista de serviços vinha vazia).
      */
     @Test
     fun onlyTheFrontDoorIsOpen() {
         val pm = app.packageManager
+        // MATCH_DISABLED_COMPONENTS (1.11): sem ele, um componente desligado nem aparece, e o serviço do
+        // NFC vem desligado.
         @Suppress("DEPRECATION")
         val p = pm.getPackageInfo(
             app.packageName,
             PackageManager.GET_ACTIVITIES or PackageManager.GET_RECEIVERS or PackageManager.GET_SERVICES or
-                PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS,
+                PackageManager.GET_PROVIDERS or PackageManager.GET_PERMISSIONS or PackageManager.MATCH_DISABLED_COMPONENTS,
         )
         val mine = { name: String -> name.startsWith("app.reczi.pgp.") }
         val activities = p.activities.orEmpty().filter { mine(it.name) }
@@ -286,12 +290,17 @@ class AttackTest {
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, main.launchMode)
         assertEquals("", main.taskAffinity ?: "")
         assertTrue(p.receivers.orEmpty().filter { mine(it.name) }.none { it.exported })
-        assertTrue(p.services.orEmpty().none { mine(it.name) })
+        // 1.11: um só serviço, o do NFC. Exportado porque é o sistema que se liga a ele, e só o sistema
+        // pode (BIND_NFC_SERVICE); vem desligado e a app só o liga com o ecrã de partilha aberto.
+        val servicos = p.services.orEmpty().filter { mine(it.name) }
+        assertEquals(listOf("app.reczi.pgp.ServicoNfc"), servicos.map { it.name })
+        assertEquals("android.permission.BIND_NFC_SERVICE", servicos.single().permission)
+        assertFalse("o serviço do NFC vem desligado", servicos.single().enabled)
         assertTrue(p.providers.orEmpty().none { mine(it.name) })
         val perms = p.requestedPermissions.orEmpty().toSet()
         assertFalse("sem Internet", "android.permission.INTERNET" in perms)
         assertTrue(perms.toString(), perms.all {
-            it in setOf("android.permission.HIDE_OVERLAY_WINDOWS", "android.permission.CAMERA", "android.permission.USE_BIOMETRIC") ||
+            it in setOf("android.permission.HIDE_OVERLAY_WINDOWS", "android.permission.CAMERA", "android.permission.USE_BIOMETRIC", "android.permission.NFC") ||
                 it.endsWith(".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
         })
         // De fora, a atividade só aceita partilhas de texto.

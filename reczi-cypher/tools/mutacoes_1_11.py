@@ -5,6 +5,9 @@ que o teste dessa defesa falha. Regra da casa: um ataque só conta se, sem a def
 O mesmo funcionamento do tools/mutacoes_1_10.py (copiado; só mudam a lista, as classes e os nomes).
 
 O que faz, por esta ordem:
+  0. Lê o commit, e se o código ou os testes têm alterações por commitar, no início e no fim da
+     corrida (a corrida de ensaio da 1.11 começou num commit e acabou noutro, e o texto só dizia o
+     do fim).
   1. Confirma que cada mutação encontra o seu texto exatamente uma vez (senão não corre nada).
   2. Corre as classes de teste SEM mutação: têm de passar todas (o instrumento está bom).
   3. Para cada mutação: muda o ficheiro, corre as classes, lê os resultados JUnit, repõe o ficheiro
@@ -39,13 +42,27 @@ PN = "app/src/main/kotlin/app/reczi/pgp/PartilhaNfc.kt"
 MA = "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt"
 CS = "app/src/main/kotlin/app/reczi/pgp/ContactsScreen.kt"
 KS = "app/src/main/kotlin/app/reczi/pgp/KeysScreen.kt"
+ES = "app/src/main/kotlin/app/reczi/pgp/EncryptScreen.kt"
 MF = "app/src/main/AndroidManifest.xml"
 SX = "app/src/main/res/xml/servico_nfc.xml"
 
 CLASSES = {
     "core": ["app.reczi.pgp.core.ChaveNfcTest"],
-    "app": ["app.reczi.pgp.NfcAppTest"],
+    # O AttackTest só com a porta da frente: desde a 1.11 vê os componentes desligados (o serviço do NFC).
+    "app": ["app.reczi.pgp.NfcAppTest", "app.reczi.pgp.AttackTest.onlyTheFrontDoorIsOpen"],
 }
+
+# O que conta como código para dizer se a corrida foi feita sobre um commit limpo.
+CODIGO = ["core/src", "app/src", "build.gradle.kts", "settings.gradle.kts", "core/build.gradle.kts",
+          "app/build.gradle.kts", "gradle.properties"]
+
+
+def git(*args):
+    return subprocess.run(["git", *args], cwd=RAIZ, stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+def estado_git():
+    return dict(commit=git("rev-parse", "--short", "HEAD"), sujo=bool(git("status", "--porcelain", "--", *CODIGO)))
 
 # (id, o que tira, ficheiro, texto original, texto mutado, onde, funções de teste que a devem apanhar)
 MUTACOES = [
@@ -132,11 +149,11 @@ MUTACOES = [
     ("M151", "o serviço vem ligado no manifesto", MF,
      '            android:enabled="false"',
      '            android:enabled="true"', "app",
-     ["NfcAppTest.oServicoEstaDeclaradoComoDeve"]),
+     ["NfcAppTest.oServicoEstaDeclaradoComoDeve", "AttackTest.onlyTheFrontDoorIsOpen"]),
     ("M152", "qualquer app se pode ligar ao serviço (sem BIND_NFC_SERVICE)", MF,
      '            android:exported="true"\n            android:permission="android.permission.BIND_NFC_SERVICE">',
      '            android:exported="true">', "app",
-     ["NfcAppTest.oServicoEstaDeclaradoComoDeve"]),
+     ["NfcAppTest.oServicoEstaDeclaradoComoDeve", "AttackTest.onlyTheFrontDoorIsOpen"]),
     ("M153", "o serviço responde com o telemóvel bloqueado", SX,
      '    android:requireDeviceUnlock="true"',
      '    android:requireDeviceUnlock="false"', "app",
@@ -191,6 +208,11 @@ MUTACOES = [
      "            !nfc.isEnabled -> confirm(",
      "            false -> confirm(", "app",
      ["NfcAppTest.comONfcDesligadoDizComoLigar"]),
+    # ---- a defesa contra um relé (uma defesa antiga, que não tinha teste)
+    ("M166", "Escrever oferece contactos por verificar (uma chave trocada por um relé serviria logo)", ES,
+     "        val verified = a.snap.contacts.filter { it.verified }.sortedBy { it.info.userId.lowercase() }",
+     "        val verified = a.snap.contacts.sortedBy { it.info.userId.lowercase() }", "app",
+     ["NfcAppTest.umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada"]),
 ]
 
 
@@ -276,6 +298,7 @@ def main():
     print(f"{len(MUTACOES)} mutações: todos os textos encontrados uma vez.")
     if a.verificar:
         return
+    inicio = estado_git()
     escolha = [m for m in MUTACOES if not a.so or m[0] in a.so.split(",")]
     onde_usados = sorted({m[5] for m in escolha})
     base = {}
@@ -318,7 +341,10 @@ def main():
         linhas = sorted(todas.values(), key=lambda l: ordem.index(l["id"]))
         base = {**antes["base"], **base}
     if a.saida:
-        escrever(a.saida, linhas, base)
+        fim = estado_git()
+        g = dict(inicio=inicio, fim=fim, juntou=bool(a.juntar),
+                 diferencas=inicio["commit"] != fim["commit"] and bool(git("diff", "--name-only", inicio["commit"], fim["commit"], "--", *CODIGO)))
+        escrever(a.saida, linhas, base, git_info=g)
 
 
 def reescrever(saida):
@@ -335,7 +361,7 @@ def reescrever(saida):
     if not m_cod or not m_hora or m_cod.group(1) != head:
         sys.exit(f"{saida}: não refaço: o commit da corrida ({m_cod.group(1) if m_cod else '?'}) não é o de agora ({head}), "
                  "ou falta a hora da corrida.")
-    escrever(saida, d["linhas"], d["base"], corrida=m_hora.group(1))
+    escrever(saida, d["linhas"], d["base"], corrida=m_hora.group(1), git_info=d.get("git"))
     print(f"{saida}: refeito a partir de {js} (corrida de {m_hora.group(1)}, código {head}).")
 
 
@@ -365,11 +391,20 @@ def ruido(linha):
     return linha.startswith(("Picked up JAVA_TOOL_OPTIONS", "Picked up _JAVA_OPTIONS", "Warning: SDK processing"))
 
 
-def escrever(saida, linhas, base, corrida=None):
-    """corrida: com --reescrever, a hora a que a corrida acabou (o texto é refeito a partir do JSON)."""
-    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RAIZ, stdout=subprocess.PIPE, text=True).stdout.strip()
-    sujo = subprocess.run(["git", "status", "--porcelain", "--", "core/src/main", "app/src/main"], cwd=RAIZ,
-                          stdout=subprocess.PIPE, text=True).stdout.strip()
+def escrever(saida, linhas, base, corrida=None, git_info=None):
+    """corrida: com --reescrever, a hora a que a corrida acabou (o texto é refeito a partir do JSON).
+    git_info: o commit e o estado do código no início e no fim da corrida."""
+    if git_info is None:  # um JSON de antes de haver estes dados: só se sabe o de agora
+        agora = estado_git()
+        git_info = dict(inicio=agora, fim=agora, juntou=False, diferencas=False)
+    h0, h1 = git_info["inicio"]["commit"], git_info["fim"]["commit"]
+    codigo = f"Código: {h1}" if h0 == h1 else (
+        f"Código: começou em {h0} e acabou em {h1}, "
+        + ("COM diferenças no código entre os dois" if git_info["diferencas"] else "sem diferenças no código entre os dois"))
+    if git_info["inicio"]["sujo"] or git_info["fim"]["sujo"]:
+        codigo += " (com alterações por commitar no código ou nos testes)"
+    if git_info.get("juntou"):
+        codigo += "; juntou mutações de outra corrida (ver o JSON)"
     for l in linhas:
         if l["estado"] == "sobreviveu" and l["id"] in EQUIVALENTES:
             l["estado"] = "sobreviveu (equivalente)"
@@ -381,7 +416,7 @@ def escrever(saida, linhas, base, corrida=None):
     out = [
         "# Mutações da 1.11 (gerado por tools/mutacoes_1_11.py; não editar à mão)",
         "",
-        f"Código: {head}{' (com alterações por commitar em core/src/main ou app/src/main)' if sujo else ''}. "
+        f"{codigo}. "
         + (f"Gerado a {corrida} (a corrida); texto refeito a {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())} a partir do JSON."
          if corrida else f"Gerado a {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())}."),
         "",
@@ -413,7 +448,7 @@ def escrever(saida, linhas, base, corrida=None):
         out += [f"- {l['id']}: {REESCRITAS[l['id']]}." for l in rs]
     out += ["", "Isto deteta defesas sem teste; não prova que as defesas chegam nem que não há outras faltas.", ""]
     open(saida, "w", encoding="utf-8").write("\n".join(out))
-    json.dump(dict(base=base, linhas=linhas), open(os.path.splitext(saida)[0] + ".json", "w", encoding="utf-8"),
+    json.dump(dict(git=git_info, base=base, linhas=linhas), open(os.path.splitext(saida)[0] + ".json", "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
 
 
