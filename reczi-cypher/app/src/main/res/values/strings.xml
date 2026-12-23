@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- O nome do serviço NFC nas definições do telemóvel (1.11). -->
+    <string name="servico_nfc">Reczi cypher: passar a chave pública</string>
+</resources>

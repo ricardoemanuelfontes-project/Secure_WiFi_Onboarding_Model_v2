@@ -66,6 +66,8 @@ object Qr {
     private const val PART_MARK: Byte = 0x01
     private const val PART_HEADER = 7
     const val MAX_PARTS = 40
+    /** O tamanho máximo de uma chave nos códigos QR; o NFC usa o mesmo ([ChaveNfc.MAX_BYTES]). */
+    const val MAX_KEY_BYTES = MAX_PARTS * PART_BYTES
 
     /**
      * QR de uma chave pública (ou de uma privada protegida, para o backup em papel). As chaves

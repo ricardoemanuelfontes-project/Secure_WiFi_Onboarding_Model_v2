@@ -29,8 +29,11 @@ check "sem tráfego em claro (usesCleartextTraffic)" "! grep -q 'usesCleartextTr
 perms="$(grep -o "uses-permission: name='[^']*'" "$TMP/badging.txt" | sed "s/.*name='//;s/'//" | sort | tr '\n' ' ')"
 echo "  permissões: $perms"
 check "sem acesso à Internet" "! grep -q 'android.permission.INTERNET' <<< '$perms'"
-extra="$(tr ' ' '\n' <<< "$perms" | grep -v -E '^$|HIDE_OVERLAY_WINDOWS|CAMERA|USE_BIOMETRIC|DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION' || true)"
+# Nomes inteiros (grep -x). Até à 1.10 eram pedaços de nome: "CAMERA" deixava passar SYSTEM_CAMERA, e
+# "NFC" deixaria passar NFC_TRANSACTION_EVENT. O NFC entrou na 1.11 (passar a chave pública).
+extra="$(tr ' ' '\n' <<< "$perms" | grep -v -x -E '(android\.permission\.(HIDE_OVERLAY_WINDOWS|CAMERA|USE_BIOMETRIC|NFC)|app\.reczi\.pgp\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)?' || true)"
 check "só as permissões esperadas" "[ -z '$extra' ]"
+check "câmara e NFC não são obrigatórios (a app instala-se sem eles)" "! grep -q -E \"^ *uses-feature: name='android.hardware.(camera|nfc)\" '$TMP/badging.txt'"
 python3 - "$TMP/manifest.txt" > "$TMP/exported.txt" <<'PY'
 import re, sys
 kind = None; name = None; exported = None; out = []
@@ -50,9 +53,15 @@ flush()
 print("\n".join(out))
 PY
 echo "  exportados: $(tr '\n' ' ' < "$TMP/exported.txt")"
-check "só a atividade principal está aberta a outras apps" "[ \"\$(cat '$TMP/exported.txt')\" = 'activity app.reczi.pgp.MainActivity' ]"
+# Da 1.11 em diante também o serviço do NFC, a que só o sistema se pode ligar (ver a secção NFC abaixo).
+check "só a atividade principal e o serviço do NFC estão abertos a outras apps" "[ \"\$(sort '$TMP/exported.txt' | tr '\n' ' ')\" = 'activity app.reczi.pgp.MainActivity service app.reczi.pgp.ServicoNfc ' ]"
 check "atividade numa tarefa própria (taskAffinity vazio, contra StrandHogg)" "grep -q 'android:taskAffinity(0x01010012)=\"\"' '$TMP/manifest.txt'"
-check "sem fornecedores de conteúdo nem serviços" "! grep -q -E 'E: (provider|service) ' '$TMP/manifest.txt'"
+check "sem fornecedores de conteúdo" "! grep -q -E 'E: provider ' '$TMP/manifest.txt'"
+
+echo "== NFC (1.11)"
+# O único serviço é o do NFC; segue-se a cadeia até ao AID. As provas (estragar cada coisa e ver que é
+# apanhada) correm com: python3 -I tools/auditar_nfc.py --provas APK AAPT2
+python3 -I "$(dirname "$0")/auditar_nfc.py" "$APK" "$BT/aapt2" || fails=$((fails + $?))
 
 echo "== Assinatura"
 "$BT/apksigner" verify --verbose --print-certs "$APK" > "$TMP/sig.txt" 2>&1 || true

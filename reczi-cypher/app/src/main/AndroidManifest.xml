@@ -9,6 +9,11 @@
     <!-- Impressão digital: desbloquear a app e a palavra-passe guardada (permissão normal, sem pedido). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- NFC (1.11): passar a chave pública de um telemóvel para outro. Permissão normal, sem pedido.
+         Sem NFC, a app instala-se na mesma e os botões do NFC não aparecem. -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-feature android:name="android.hardware.nfc.hce" android:required="false" />
 
     <application
         android:allowBackup="false"
@@ -42,5 +47,20 @@
         <receiver
             android:name=".ClipboardClearReceiver"
             android:exported="false" />
+        <!-- O "cartão" do NFC (1.11). Vem desligado: só se liga com o ecrã "Partilhar por NFC" aberto, e
+             desliga-se ao fechá-lo. Exportado porque é o sistema que se liga a ele, e só o sistema pode
+             (BIND_NFC_SERVICE). Responde só ao AID desta app, com o telemóvel desbloqueado e o ecrã ligado. -->
+        <service
+            android:name=".ServicoNfc"
+            android:enabled="false"
+            android:exported="true"
+            android:permission="android.permission.BIND_NFC_SERVICE">
+            <intent-filter>
+                <action android:name="android.nfc.cardemulation.action.HOST_APDU_SERVICE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.nfc.cardemulation.host_apdu_service"
+                android:resource="@xml/servico_nfc" />
+        </service>
     </application>
 </manifest>

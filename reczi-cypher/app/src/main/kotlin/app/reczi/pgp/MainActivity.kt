@@ -8,6 +8,7 @@ import android.app.KeyguardManager
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
@@ -18,6 +19,10 @@ import android.graphics.Typeface
 import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
+import android.nfc.NfcAdapter
+import android.nfc.Tag
+import android.nfc.cardemulation.CardEmulation
+import android.nfc.tech.IsoDep
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -55,6 +60,7 @@ import app.reczi.pgp.core.DecryptResult
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.core.CertPt
 import app.reczi.pgp.core.ChavesDeFora
+import app.reczi.pgp.core.ChaveNfc
 import app.reczi.pgp.core.KeyInfo
 import app.reczi.pgp.core.Lock
 import app.reczi.pgp.core.Pgp
@@ -139,6 +145,9 @@ class MainActivity : Activity(), Ui {
         secureWindow(window)
         store = Vaults.store(this)
         vault = Vaults.vault(this)
+        // NFC (1.11): a partilha só existe com o ecrã aberto. Se a app parou a meio de uma (fechada à
+        // força, ou o telemóvel desligou-se), o serviço do NFC fica ligado: desliga-se aqui.
+        PartilhaNfc.fechar(this)
         pendingOpen = savedInstanceState?.getString(STATE_OPEN)
         pendingBackupFpr = savedInstanceState?.getString(STATE_BACKUP)
         pendingIn = savedInstanceState?.getString(STATE_IN)
@@ -184,6 +193,12 @@ class MainActivity : Activity(), Ui {
         outState.putString(STATE_IN, pendingIn)
         outState.putString(STATE_SAVE, pendingSave)
         outState.putString(STATE_SCAN, pendingScan)
+    }
+
+    override fun onPause() {
+        // O NFC só fica ligado com a app à frente: ao sair, fecham-se já a partilha e o modo de leitor.
+        fecharNfc()
+        super.onPause()
     }
 
     override fun onStop() {
@@ -1381,6 +1396,130 @@ class MainActivity : Activity(), Ui {
         }
     }
 
+    // ------------------------------------------------------------------ NFC (ponto 16, 1.11)
+
+    /** O diálogo "Partilhar por NFC" aberto: a chave só passa por NFC enquanto ele estiver aberto. */
+    private var nfcPartilha: AlertDialog? = null
+    /** O diálogo "Ler por NFC" aberto: o modo de leitor só fica ligado enquanto ele estiver aberto. */
+    private var nfcLeitura: AlertDialog? = null
+
+    internal fun temNfc() = packageManager.hasSystemFeature(PackageManager.FEATURE_NFC)
+    internal fun podePartilharPorNfc() = packageManager.hasSystemFeature(PackageManager.FEATURE_NFC_HOST_CARD_EMULATION)
+
+    /** O NFC deste telemóvel, pronto a usar; se não estiver, diz porquê e devolve null. */
+    private fun nfcPronto(titulo: String): NfcAdapter? {
+        val nfc = NfcAdapter.getDefaultAdapter(this)
+        when {
+            nfc == null -> alert(titulo, "Este telemóvel não tem NFC. Usa o QR.")
+            !nfc.isEnabled -> confirm(titulo, "O NFC está desligado. Liga-o nas definições do telemóvel e volta a tentar.", "Abrir as definições") {
+                runCatching { startActivity(Intent(Settings.ACTION_NFC_SETTINGS)) }
+            }
+            else -> return nfc
+        }
+        return null
+    }
+
+    /**
+     * Mostra a chave pública [cert] por NFC enquanto o diálogo estiver aberto. Só aceita a parte
+     * pública ([ChaveNfc.Partilha.de]). Ao fechar o diálogo, ou ao sair da app, a partilha acaba.
+     */
+    internal fun partilharPorNfc(cert: org.bouncycastle.openpgp.PGPPublicKeyRing, nome: String, fingerprint: String) {
+        val titulo = "Partilhar por NFC"
+        val nfc = nfcPronto(titulo) ?: return
+        val partilha = try {
+            ChaveNfc.Partilha.de(cert)
+        } catch (e: PgpError) {
+            return alert(titulo, e.message ?: "")
+        }
+        fecharNfc()
+        var este: AlertDialog? = null
+        val d = AlertDialog.Builder(this).setTitle(titulo)
+            .setMessage(
+                "Encosta as costas deste telemóvel às do outro. No outro, abre ☰ > Contactos > \"Ler por NFC\".\n\n" +
+                    "A tua chave pública só passa enquanto este ecrã estiver aberto. Para receberes a do outro, fecha-o e " +
+                    "carrega tu em \"Ler por NFC\": um telemóvel a ler não consegue mostrar a sua.\n\n" +
+                    "$nome\n${Pgp.prettyFingerprint(fingerprint)}\n\nEm palavras:\n${wordsOf(fingerprint)}\n\n" +
+                    "Depois confirmem os dois que a impressão digital acima é a mesma que aparece no telemóvel do outro."
+            )
+            .setPositiveButton("Fechar") { _, _ -> fecharNfc() }
+            .setOnDismissListener { if (este != null && nfcPartilha === este) fecharNfc() }
+            .showSecure()
+        este = d
+        nfcPartilha = d
+        PartilhaNfc.abrir(this, partilha)
+        // Com a app à frente, este serviço passa à frente de outro que tenha o mesmo AID.
+        runCatching { CardEmulation.getInstance(nfc).setPreferredService(this, ComponentName(this, ServicoNfc::class.java)) }
+    }
+
+    /** Lê a chave pública de um contacto por NFC. O modo de leitor só fica ligado com o diálogo aberto. */
+    internal fun lerPorNfc() {
+        val titulo = "Ler por NFC"
+        val nfc = nfcPronto(titulo) ?: return
+        fecharNfc()
+        var este: AlertDialog? = null
+        val d = AlertDialog.Builder(this).setTitle(titulo)
+            .setMessage(
+                "Encosta as costas deste telemóvel às do outro. No outro, abre ☰ > As minhas chaves > \"Partilhar por NFC\".\n\n" +
+                    "Não afastes os telemóveis até a app dizer que leu."
+            )
+            .setNegativeButton("Cancelar") { _, _ -> fecharNfc() }
+            .setOnDismissListener { if (este != null && nfcLeitura === este) fecharNfc() }
+            .showSecure()
+        este = d
+        nfcLeitura = d
+        // As bandeiras que a documentação do Android recomenda para ler outro telemóvel (HCE).
+        nfc.enableReaderMode(this, { tag -> lerEtiqueta(tag) }, NfcAdapter.FLAG_READER_NFC_A or NfcAdapter.FLAG_READER_SKIP_NDEF_CHECK, null)
+    }
+
+    /** Corre na linha do NFC, não na do ecrã. */
+    private fun lerEtiqueta(tag: Tag) {
+        val iso = IsoDep.get(tag)
+            ?: return runOnUiThread { fimDaLeituraNfc(null, "Isto não é um telemóvel a partilhar uma chave. No outro, abre \"Partilhar por NFC\".") }
+        try {
+            iso.connect()
+            iso.timeout = 2_000
+            chaveLidaPorNfc { iso.transceive(it) }
+        } catch (e: Exception) {
+            runOnUiThread { fimDaLeituraNfc(null, "A ligação perdeu-se. Encosta os telemóveis outra vez e não os afastes até ao fim.") }
+        } finally {
+            runCatching { iso.close() }
+        }
+    }
+
+    /** Lê a chave pela ligação [transceive] e entrega-a ao caminho de importar de sempre (o mesmo do QR). */
+    internal fun chaveLidaPorNfc(transceive: (ByteArray) -> ByteArray) {
+        val lida = try {
+            Result.success(ChaveNfc.ler(transceive))
+        } catch (e: PgpError) {
+            Result.failure(e)
+        }
+        runOnUiThread { fimDaLeituraNfc(lida.getOrNull(), lida.exceptionOrNull()?.message) }
+    }
+
+    private fun fimDaLeituraNfc(chave: ByteArray?, erro: String?) {
+        // Se a leitura foi cancelada entretanto, o que chegou depois não entra.
+        if (nfcLeitura == null) return
+        fecharNfc()
+        if (chave == null) return alert("Ler por NFC", erro ?: "Não consegui ler a chave.")
+        show(TAB_CONTACTS)
+        contacts.importPublic(chave)
+    }
+
+    /** Fecha a partilha e o modo de leitor, já (não espera pelo fecho do diálogo, que chega depois). */
+    private fun fecharNfc() {
+        nfcPartilha?.let { d ->
+            nfcPartilha = null
+            PartilhaNfc.fechar(this)
+            NfcAdapter.getDefaultAdapter(this)?.let { nfc -> runCatching { CardEmulation.getInstance(nfc).unsetPreferredService(this) } }
+            if (d.isShowing) d.dismiss()
+        }
+        nfcLeitura?.let { d ->
+            nfcLeitura = null
+            NfcAdapter.getDefaultAdapter(this)?.let { nfc -> runCatching { nfc.disableReaderMode(this) } }
+            if (d.isShowing) d.dismiss()
+        }
+    }
+
     /** Texto e cor para mostrar o estado da assinatura de uma mensagem, texto assinado ou ficheiro. */
     internal fun signatureText(r: DecryptResult): Pair<String, Int> {
         val who = r.signerName ?: "chave desconhecida"
@@ -1719,6 +1858,10 @@ class MainActivity : Activity(), Ui {
                 "Cada ecrã tem um botão \"? Ajuda\".\n\n" +
                 "CERT.PT: a chave pública do CERT.PT (a equipa nacional de resposta a incidentes) vem com a app e entra nos " +
                 "contactos com a tua primeira chave, para lhe escreveres em PGP normal. Confirma-a antes de a verificares.\n\n" +
+                "NFC (1.11): se os dois telemóveis tiverem NFC, a chave pública passa num toque. Num, \"Partilhar por NFC\" (em " +
+                "As minhas chaves); no outro, \"Ler por NFC\" (em Contactos). É um toque para cada sentido. A chave só passa " +
+                "enquanto o ecrã de partilha estiver aberto, e o NFC não prova de quem ela é: confirmem a impressão digital, " +
+                "como com o QR.\n\n" +
                 "A app não usa a Internet: és tu que copias ou partilhas o que ela produz. Três botões abrem o navegador, só " +
                 "depois de confirmares: procurar um email ou uma chave no keys.openpgp.org, e ver a impressão digital do " +
                 "CERT.PT no diretório Trusted Introducer."

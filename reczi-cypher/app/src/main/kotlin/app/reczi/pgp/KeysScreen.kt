@@ -45,6 +45,9 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
         "Aqui estão as TUAS chaves. Cada chave tem duas partes: a pública, que dás aos outros para te escreverem, e a privada, " +
             "que nunca sai do teu telemóvel e abre o que te enviam.\n\n" +
             "• Partilhar pública e Mostrar QR: para dares a tua chave a alguém.\n" +
+            "• Partilhar por NFC (se o telemóvel tiver NFC): a tua chave pública passa num toque para o telemóvel do outro, " +
+            "que carrega em \"Ler por NFC\" em Contactos. Só passa enquanto o ecrã de partilha estiver aberto. Para receberes " +
+            "a dele, é outro toque, com os papéis trocados. Como no QR, confirmem depois a impressão digital.\n" +
             "• Backup…: a chave privada num ficheiro ou em papel (o backup completo, com contactos e notas, está em ☰ > Definições). " +
             "Sem backup, se perderes o telemóvel ou desinstalares a app, perdes tudo o que te enviaram. Também aqui: o certificado " +
             "de revogação, para guardares com o backup e enviares aos contactos se um dia perderes a chave.\n" +
@@ -198,6 +201,9 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
                 )
             },
         ))
+        if (a.podePartilharPorNfc()) {
+            c.addView(button("Partilhar por NFC") { a.partilharPorNfc(Pgp.certificateOf(k.ring), info.userId, info.fingerprint) })
+        }
         c.addView(buttonRow(
             button("Backup…") { backupMenu(info) },
             button("Mais opções…") { moreMenu(k, pub) },

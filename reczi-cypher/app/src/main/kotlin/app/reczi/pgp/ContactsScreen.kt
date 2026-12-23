@@ -24,7 +24,9 @@ internal class ContactsScreen(a: MainActivity) : Screen(a, "Contactos") {
         "Aqui guardas as chaves PÚBLICAS das pessoas a quem queres escrever.\n\n" +
             "Convidar: envia a tua chave pública com instruções para quem ainda não usa a app.\n" +
             "1. Importa a chave: cola o texto que te enviaram, abre um ficheiro, ou lê o QR do telemóvel da pessoa. " +
-            "Se a chave dela for grande (RSA), o QR vem em vários códigos: lê-os um a um, a app diz quais faltam.\n" +
+            "Se a chave dela for grande (RSA), o QR vem em vários códigos: lê-os um a um, a app diz quais faltam. " +
+            "Se os dois telemóveis tiverem NFC, também podem encostá-los: tu carregas em \"Ler por NFC\" e ela em " +
+            "\"Partilhar por NFC\" (em As minhas chaves).\n" +
             "2. Verifica: comparem a impressão digital (as letras e números) em pessoa ou por chamada. Serve para teres a certeza de que " +
             "a chave é mesmo dela e não de alguém a meio. Só depois podes encriptar para esse contacto.\n\n" +
             "Conversa: abre as Mensagens já viradas para esse contacto, com o formato e o código secreto que usaste da última vez.\n\n" +
@@ -61,6 +63,7 @@ internal class ContactsScreen(a: MainActivity) : Screen(a, "Contactos") {
             guard(primaryButton("Importar") { importPublic(input.text.toString().toByteArray()) }),
         ))
         col.addView(button("Ler QR do telemóvel do contacto") { a.scanQr(KIND_QR_PUBLIC) })
+        if (a.temNfc()) col.addView(button("Ler por NFC do telemóvel do contacto") { a.lerPorNfc() })
         col.addView(heading("Destinatários"))
         col.addView(list)
     }
