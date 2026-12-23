@@ -816,7 +816,10 @@ OpenJDK 21 e o Linux; noutro sistema ou com outro JDK ainda não foi experimenta
 repetiu-se: o commit `997a5ed`, compilado do zero numa cópia noutra pasta (um `git worktree`), deu o
 mesmo APK assinado
 (`54b2ccab346f6a96339318b3b68a41ccded09fbca7c11deba88c97833141dff1`) e o mesmo desfazedor
-(`18efe9714a051d7709609b6d8880875193af218bce3e1e62dda9adf0836847c4`). Assim, qualquer
+(`18efe9714a051d7709609b6d8880875193af218bce3e1e62dda9adf0836847c4`). Na 1.10.0 também: o commit
+`33170bb`, compilado do zero noutra pasta, deu o mesmo APK assinado
+(`8e67acd2c10326f3ed770c0646ea814564662202e7dad1cbc85a1239bc13ae05`) e o mesmo desfazedor
+(`a28f0b266b3f3a90bc1d9b7c1426bf9a6bacdcb31316ae10fcf0ed88cafd48de`). Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).

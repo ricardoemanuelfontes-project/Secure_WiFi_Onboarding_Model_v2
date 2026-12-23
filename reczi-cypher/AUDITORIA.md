@@ -655,7 +655,8 @@ já com a correção feita, e a prova de que falha sem ela é a mutação M106.
 **No APK.** `tools/auditar-apk.sh` passou a conferir o SHA-256 da chave do CERT.PT que vai dentro do
 APK (`app/reczi/pgp/core/cert-pt.asc`, `7543ccc8…2eb6`, o mesmo do ficheiro no repositório). Controlo
 negativo: no APK da 1.9.0, que não a traz, essa verificação falha, e só essa (o script corre até ao
-fim e sai com erro). «APK_1_10»
+fim e sai com erro). Controlo positivo: no APK da 1.10.0 (SHA-256 `8e67acd2…ae05`) passaram todas
+as verificações, esta incluída, e o `unzip -l` mostra lá dentro `app/reczi/pgp/core/cert-pt.asc`.
 
 ### Defeitos e conflitos que os testes da 1.10 apanharam antes de sair
 
