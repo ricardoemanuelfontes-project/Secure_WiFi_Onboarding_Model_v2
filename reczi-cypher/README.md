@@ -853,7 +853,10 @@ mesmo APK assinado
 (`18efe9714a051d7709609b6d8880875193af218bce3e1e62dda9adf0836847c4`). Na 1.10.0 também: o commit
 `33170bb`, compilado do zero noutra pasta, deu o mesmo APK assinado
 (`8e67acd2c10326f3ed770c0646ea814564662202e7dad1cbc85a1239bc13ae05`) e o mesmo desfazedor
-(`a28f0b266b3f3a90bc1d9b7c1426bf9a6bacdcb31316ae10fcf0ed88cafd48de`). Na 1.11.0 também: «APK_1_11». Assim, qualquer
+(`a28f0b266b3f3a90bc1d9b7c1426bf9a6bacdcb31316ae10fcf0ed88cafd48de`). Na 1.11.0 também: o commit
+`552134f`, compilado do zero noutra pasta, deu o mesmo APK assinado
+(`b1f896394ba1e7a9df3ed5cfb63f47d9b7db71352b99e9c55d472dc5319e16e5`) e o mesmo desfazedor
+(`81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`). Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).

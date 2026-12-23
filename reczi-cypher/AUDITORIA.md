@@ -45,8 +45,9 @@ serviço que só o sistema pode chamar e que só está ligado com o ecrã de par
 continua sem Internet. Antes de sair apanharam-se onze erros meus ou do instrumento (ver "1.11"),
 entre eles uma frase errada no plano ("nos dois sentidos com um toque"), um teste que voltava a
 ligar o que media, o teste da porta da frente, que não via componentes desligados, e uma defesa
-contra um relé que assentava num comportamento sem teste.
-«ESTADO_MUTACOES_1_11»
+contra um relé que assentava num comportamento sem teste. Nas mutações (corrida final, toda no
+commit 552134f): 35 mutações (17 no núcleo, 18 na app), as 35 apanhadas, cada uma por um dos testes
+que lhe estavam destinados.
 
 ## Achados
 
@@ -1077,9 +1078,57 @@ teste do NFC (`ChaveNfcTest`, `NfcAppTest` e, desde a corrida final, o
 - **Corrida final**, toda no mesmo commit (o texto abaixo é gerado pelo script e diz qual):
 
 <!-- início: gerado por tools/mutacoes_1_11.py; não editar à mão -->
+Código: 552134f. Gerado a 2026-12-23 18:49 UTC.
+
+Sem mutação passou tudo: app: 13 funções de teste; core: 10 funções de teste.
+
+35 mutações (17 no núcleo, 18 na app): 35 apanhadas. Depois de cada uma, o ficheiro voltou ao original (SHA-256 conferido).
+
+| Mutação | O que tira | Resultado | Funções de teste que falharam |
+|---|---|---|---|
+| M132 | sem partilha aberta, o cartão responde "tudo bem" em vez de "não encontrado" | apanhada | `ChaveNfcTest.semPartilhaAbertaOCartaoNaoDaNada` |
+| M133 | o cartão aceita um SELECT de qualquer AID | apanhada | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos` |
+| M134 | o cartão não confere o Lc do SELECT | apanhada | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos` |
+| M135 | o cartão serve uma parte depois da última (e rebenta) | apanhada | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos` |
+| M136 | o cartão não confere o tamanho nem o Le do pedido de uma parte | apanhada | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos` |
+| M137 | o cartão não confere o tamanho mínimo de um pedido (e rebenta com um vazio) | apanhada | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos` |
+| M138 | o cartão não confere P1 e P2 do SELECT | apanhada | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos` |
+| M139 | uma partilha vazia é aceite | apanhada | `ChaveNfcTest.osTamanhosNaFronteiraDasPartes` |
+| M140 | uma partilha maior do que o QR é aceite | apanhada | `ChaveNfcTest.osTamanhosNaFronteiraDasPartes` |
+| M141 | o leitor aceita um cabeçalho de tamanho errado | apanhada | `ChaveNfcTest.oLeitorDesconfiaDoCartao` |
+| M142 | o leitor não confere a versão | apanhada | `ChaveNfcTest.oLeitorDesconfiaDoCartao` |
+| M143 | o leitor aceita um tamanho acima do máximo (e pede as partes que o cartão quiser) | apanhada | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `ChaveNfcTest.umCartaoHostilNaoPrendeOLeitor` |
+| M144 | o leitor não confere o tamanho de cada parte | apanhada | `ChaveNfcTest.oLeitorDesconfiaDoCartao` |
+| M145 | o leitor não confere a soma de controlo (SHA-256) | apanhada | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `ChaveNfcTest.umCartaoHostilNaoPrendeOLeitor` |
+| M146 | o leitor não tem prazo (um cartão lento prende-o) | apanhada | `ChaveNfcTest.umCartaoLentoNaoPrendeOLeitor` |
+| M147 | uma ligação perdida rebenta em vez de se explicar | apanhada | `ChaveNfcTest.oLeitorDesconfiaDoCartao` |
+| M148 | o AID muda (o formato publicado) | apanhada | `ChaveNfcTest.oFormatoEstaFixado` |
+| M149 | fechar a partilha não apaga a chave (o serviço continua a responder) | apanhada | `NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto`, `NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha` |
+| M150 | fechar a partilha não desliga o serviço | apanhada | `NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto`, `NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha`, `NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir` |
+| M151 | o serviço vem ligado no manifesto | apanhada | `AttackTest.onlyTheFrontDoorIsOpen`, `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
+| M152 | qualquer app se pode ligar ao serviço (sem BIND_NFC_SERVICE) | apanhada | `AttackTest.onlyTheFrontDoorIsOpen`, `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
+| M153 | o serviço responde com o telemóvel bloqueado | apanhada | `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
+| M154 | o AID do manifesto deixa de ser o do protocolo | apanhada | `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
+| M155 | sair da app não fecha a partilha nem o modo de leitor | apanhada | `NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto`, `NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha` |
+| M156 | voltar atrás no ecrã de partilha não a fecha | apanhada | `NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha` |
+| M157 | voltar atrás no ecrã de leitura não desliga o modo de leitor | apanhada | `NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto` |
+| M158 | ao abrir, a app não desliga um serviço que ficou ligado de uma queda | apanhada | `NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir` |
+| M159 | fechar não tira a preferência do serviço | apanhada | `NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto`, `NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha` |
+| M160 | fechar não desliga o modo de leitor | apanhada | `NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto`, `NfcAppTest.oLeitorExplicaOQueCorreuMal`, `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos` |
+| M161 | uma chave que chega depois de cancelar entra na mesma | apanhada | `NfcAppTest.umaChaveQueChegaDepoisDeCancelarNaoEntra` |
+| M162 | a chave lida entra por um atalho, sem os avisos nem a verificação | apanhada | `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos`, `NfcAppTest.umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada` |
+| M163 | o botão de partilhar aparece num telemóvel que não faz de cartão | apanhada | `NfcAppTest.comNfcMasSemFazerDeCartaoSoLe`, `NfcAppTest.semNfcOsBotoesNaoAparecem` |
+| M164 | o botão de ler aparece num telemóvel sem NFC | apanhada | `NfcAppTest.semNfcOsBotoesNaoAparecem` |
+| M165 | com o NFC desligado, abre-se a partilha na mesma (sem dizer como o ligar) | apanhada | `NfcAppTest.comONfcDesligadoDizComoLigar` |
+| M166 | Escrever oferece contactos por verificar (uma chave trocada por um relé serviria logo) | apanhada | `NfcAppTest.umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada` |
+
+Isto deteta defesas sem teste; não prova que as defesas chegam nem que não há outras faltas.
 <!-- fim: gerado por tools/mutacoes_1_11.py -->
 
-«ESTADO_FINAL_MUTACOES_1_11»
+Conferido à parte, a partir do JSON (`pesquisa/nfc/mutacoes-1.11.json`): as 35 compilaram, todas
+fizeram falhar pelo menos um teste destinado a elas, e o `AttackTest.onlyTheFrontDoorIsOpen` falhou
+com a M151 e com a M152. O commit não mudou durante a corrida, e não havia alterações por commitar no
+código nem nos testes.
 
 ### O que NÃO foi auditado na 1.11
 
@@ -1095,11 +1144,12 @@ teste do NFC (`ChaveNfcTest`, `NfcAppTest` e, desde a corrida final, o
   Medido com o código da app: uma chave Curve25519 (a de omissão) tem 680 bytes e são 4 pedidos; uma
   RSA de 4096 bits, 2250 bytes e 11 pedidos; a chave do CERT.PT fixada na app, 9293 bytes e 40
   pedidos; o máximo são 185. Ao ritmo que o guia do HCE dá como razoável (1 KB em 300 ms), a RSA
-  levaria menos de 1 s e a chave maior que a app aceita (44 000 bytes) uns 13 s, perto do prazo. É
-  uma conta, não uma medida.
+  levaria menos de 1 s e a chave maior que a app aceita (44 000 bytes) uns 13 s, abaixo dos 20 s do
+  prazo, mas não muito. É uma conta, não uma medida.
 - **O NFC não é cifrado**, de propósito: só passa a chave pública. Com o ecrã de partilha aberto, uma
   antena perto lê-a (o nome e o email). Um relé pode trocá-la a meio; isso não passa da verificação
-  da impressão digital, que se faz com a pessoa à frente.
+  da impressão digital, que se faz com a pessoa à frente, e até lá a chave não serve para encriptar
+  (testado na 1.11).
 - **O ecrã de partilha não se fecha sozinho**: fecha-se ao sair da app ou quando o ecrã se desliga.
 - **O que o telemóvel mostra por NFC fora da app** (o próprio controlador, outras apps com HCE) não é
   da app e não foi visto.
@@ -1116,4 +1166,16 @@ teste do NFC (`ChaveNfcTest`, `NfcAppTest` e, desde a corrida final, o
 
 ### As suites na 1.11.0
 
-«SUITES_1_11»
+Do zero (`cleanTest`), no commit 552134f, antes da corrida final das mutações:
+
+- **Núcleo:** 34 classes, 265 funções de teste, 0 falharam (7 são os estudos que só correm quando
+  pedidos, os mesmos da 1.10). Mais 10 funções e uma classe do que na 1.10: o `ChaveNfcTest`.
+- **App (Robolectric):** 11 classes, 86 funções de teste, 0 falharam. Mais 12 funções e uma classe:
+  o `NfcAppTest`.
+
+Contadas a partir dos XML do JUnit, por script.
+
+O APK assinado deste commit passou o `tools/auditar-apk.sh` (com o `auditar_nfc.py`) e o
+`auditar_nfc.py --provas`. Compilado outra vez num worktree à parte, no mesmo commit, saiu igual
+byte a byte: APK `b1f896394ba1e7a9df3ed5cfb63f47d9b7db71352b99e9c55d472dc5319e16e5`,
+desfazedor `81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`.

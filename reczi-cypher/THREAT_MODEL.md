@@ -154,7 +154,7 @@ depende só da chave do Keystore.
 | Toques através de janelas por cima são recusados | `guard()` nos botões críticos e, desde a 1.6, no botão principal e nas listas de todos os diálogos de escolha (`showSecure`), também no Android 8 a 11; `setHideOverlayWindows` (Android 12+) | `app/Ui.kt`; `AttackTest.tapsThroughAnOverlayAreRefused`, `choiceDialogsIgnoreTapsThroughOverlays` |
 | O teclado não aprende | `IME_FLAG_NO_PERSONALIZED_LEARNING` e fora do preenchimento automático | `AttackTest.theKeyboardLearnsNothing` |
 | A área de transferência esquece | Copiado como sensível e limpo depois | `app/ClipboardClearReceiver.kt`; `AttackTest.copiedSecretsLeaveTheClipboard` |
-| Só a porta da frente está aberta | Uma só atividade exportada, que só aceita texto; tarefa própria. Desde a 1.11 também o serviço do NFC, a que só o sistema se pode ligar (`BIND_NFC_SERVICE`) e que está desligado fora do ecrã de partilha (secção 4.6) | `AttackTest.onlyTheFrontDoorIsOpen`, `sharedFilePointingAtTheVaultIsIgnored`; `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
+| Só a porta da frente está aberta | Uma só atividade exportada, que só aceita texto; tarefa própria. Desde a 1.11 também o serviço do NFC, a que só o sistema se pode ligar (`BIND_NFC_SERVICE`) e que está desligado fora do ecrã de partilha (secção 4.6) | `AttackTest.onlyTheFrontDoorIsOpen` (desde a 1.11 vê também os componentes desligados), `sharedFilePointingAtTheVaultIsIgnored`; `NfcAppTest.oServicoEstaDeclaradoComoDeve` |
 
 ### 4.5 Código e distribuição (A9)
 
@@ -175,7 +175,7 @@ depende só da chave do Keystore.
 | Só o sistema fala com o serviço, com o telemóvel desbloqueado e o ecrã ligado | `BIND_NFC_SERVICE`; `requireDeviceUnlock` e `requireDeviceScreenOn`; um só AID, privado (`F0CA9FC9956691`), da categoria "other" | `NfcAppTest.oServicoEstaDeclaradoComoDeve`; no APK, `tools/auditar_nfc.py` (com `--provas`) |
 | O cartão não rebenta nem dá dados a pedidos mal feitos | Não guarda estado; a pedidos estragados responde só com códigos de erro | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `oCartaoSoDaDadosAPedidosBemFeitos` (30 000 pedidos, com um oráculo da resposta certa) |
 | Um cartão hostil não prende nem engana o leitor | No máximo o tamanho do QR (44 000 bytes); o número de pedidos sabe-se antes de começar; partes do tamanho certo; SHA-256 no fim; desiste ao fim de 20 s; cada falha explica-se | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `umCartaoHostilNaoPrendeOLeitor`, `umCartaoLentoNaoPrendeOLeitor` |
-| O que chega por NFC passa pelas defesas do QR | O mesmo `importPublic` (avisos da chave que diz ser do CERT.PT e do email repetido) e fica por verificar; o modo de leitor só com o ecrã de leitura aberto; uma leitura que acaba depois de cancelar não entra | `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos`, `umaChaveQueChegaDepoisDeCancelarNaoEntra`, `oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto` |
+| O que chega por NFC passa pelas defesas do QR | O mesmo `importPublic` (avisos da chave que diz ser do CERT.PT e do email repetido) e fica por verificar; o modo de leitor só com o ecrã de leitura aberto; uma leitura que acaba depois de cancelar não entra | `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos`, `umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada`, `umaChaveQueChegaDepoisDeCancelarNaoEntra`, `oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto` |
 
 ## 5. Limites conhecidos
 
