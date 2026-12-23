@@ -566,6 +566,12 @@ acima, e porquê:
   cuja subchave de encriptação acabou, ou foi revogada sozinha, aparecia como "Válida até…" (e, em
   Escrever, como "expirada"). O teste que o prova falhou antes da correção
   (`pesquisa/chaves_de_fora/defeito-antes.txt`).
+- **Ao reler o código como um atacante, antes de sair:** a chave falsa escapava ao aviso com o
+  email escrito de outra maneira (em duas rondas: primeiro sinais, aspas e largura total; depois
+  invisíveis que não são de formatação, um emoji e um sinal raro colado), e um texto com marcas
+  combinantes alternadas prendia a leitura: no cartão e, desde a 1.2, também ao ler um poema ou
+  uma prosa recebidos. Provas em `pesquisa/chaves_de_fora/defeito-antes-2.txt` e
+  `defeito-antes-3.txt`.
 
 ### 16. Passar a chave pública por NFC (pedido teu, no fim da lista)
 
@@ -647,6 +653,8 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 | A cópia antiga da chave do CERT.PT expirou a 18-11-2026 | Feito na 1.10: a app traz a cópia prolongada até 17-11-2031 (ponto 14), e "Ainda é válida?" importa as seguintes (ponto 15) |
 | A validade mostrada só contava a chave principal (encontrado na 1.10) | Feito na 1.10: conta a subchave de encriptação, no cartão, no aviso ao abrir e em Escrever |
 | Uma chave falsa do CERT.PT escapava ao aviso com o email escrito de outra maneira (encontrado na 1.10, antes de sair) | Feito na 1.10: o email lê-se como se vê no ecrã, em tempo linear |
+| Numa segunda releitura, ainda escapavam ao aviso os invisíveis que não são de formatação, um carater de controlo, um emoji e um sinal raro colado (1.10, antes de sair) | Feito na 1.10: tiram-se os carateres que o Unicode manda não desenhar e os de controlo, lidos também como espaço |
+| Um texto com marcas combinantes alternadas prendia a leitura do poema e da prosa: mais de meia hora com 1 MiB (desde a 1.2; encontrado na 1.10) | Feito na 1.10: normalização segura (UAX #15), linear; as palavras lidas não mudam |
 | Um nome com controlos de direção (U+202E) pode aparecer trocado no ecrã, em toda a app: "\u202Etp.trec@trec" pode mostrar-se como "cert@cert.pt" | Por fazer: mostrar os nomes sem esses controlos, ou avisar quando os tiverem. Mexe em todos os ecrãs que mostram nomes; precisa do teu OK. Até lá, a impressão digital é o que protege |
 | O PGP não resiste a um computador quântico | Esperar: não se mexe no PGP, e o PGP pós-quântico está partido em dois formatos. As camadas do código já resistem |
 

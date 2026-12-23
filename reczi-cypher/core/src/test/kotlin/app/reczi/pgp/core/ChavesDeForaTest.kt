@@ -54,7 +54,9 @@ class ChavesDeForaTest {
         assertEquals(setOf("silva@exemplo.pt"), e("Ana <ana silva@exemplo.pt>"))
         assertEquals(setOf("ana@exemplo.pt"), e("Ana ana@exemplo.pt"))
         // A plica pode ser parte do email (O'Neill) ou estar à volta dele: contam as duas leituras.
-        assertEquals(setOf("o'neill@exemplo.pt"), e("O'Neill <O'Neill@exemplo.pt>"))
+        // Como é um sinal raro num email, conta também como separador (segunda releitura): pode dar
+        // um aviso a mais (neill@…), nunca a menos.
+        assertEquals(setOf("o'neill@exemplo.pt", "neill@exemplo.pt"), e("O'Neill <O'Neill@exemplo.pt>"))
         assertEquals(setOf("'ana@exemplo.pt", "ana@exemplo.pt"), e("Ana 'ana@exemplo.pt'"))
     }
 
@@ -94,9 +96,25 @@ class ChavesDeForaTest {
         val hostis = listOf(
             "a".repeat(n), "@".repeat(n), "a@".repeat(n / 2), "a.".repeat(n / 2) + "@b",
             "a".repeat(n / 2) + "@" + "b".repeat(n / 2), "<".repeat(n), "a@b ".repeat(n / 4),
+            // Segunda releitura: invisíveis, que se leem das duas maneiras, e sinais raros.
+            "\u3164".repeat(n), "a|".repeat(n / 2) + "@b",
         )
         for (uid in hostis) emMenosDe(2_000) { ChavesDeFora.emailsDe(uid) }
         assertEquals(setOf("cert@cert.pt"), emMenosDe(2_000) { ChavesDeFora.emailsDe("x ".repeat(n / 2) + "cert@cert.pt") })
+    }
+
+    /**
+     * Marcas combinantes alternadas (U+0301 U+0316 …) tornavam a leitura quadrática, por causa da
+     * normalização do Unicode: medido no Java 21, 40 000 pares levavam 2,6 s, e o tempo quadruplica
+     * quando o texto duplica. Aqui, meio milhão de marcas (cerca de 1 MiB), a cada desenho do cartão.
+     * O U+FF9E com o U+0301 também, porque o U+FF9E passa a marca na NFKC. Controlo: o email do fim
+     * encontra-se.
+     */
+    @Test
+    fun umUserIdComMarcasAlternadasLeSeDepressa() {
+        val n = 1 shl 20
+        val uid = "a" + "\u0301\u0316".repeat(n / 8) + " b" + "\uff9e\u0301".repeat(n / 8) + " cert@cert.pt"
+        assertEquals(setOf("cert@cert.pt"), emMenosDe(2_000) { ChavesDeFora.emailsDe(uid) })
     }
 
     @Test
@@ -242,6 +260,57 @@ class ChavesDeForaTest {
             "CERT.PT <a+cert@cert.pt>", "CERT.PT <cert@cert.pt.exemplo.com>")) {
             assertFalse(CertPt.impostora(falsa(uid)), "Marcada sem razão: $uid")
         }
+        val escaparam = disfarces.filterNot { CertPt.impostora(falsa(it)) }
+        assertTrue(escaparam.isEmpty(), "Escaparam ao aviso ${escaparam.size} de ${disfarces.size}: ${escaparam.map(::legivel)}")
+    }
+
+    /**
+     * Segunda releitura (23-12-2026), depois da correção acima: ainda escapavam ao aviso os
+     * carateres que não se veem e não são de formatação (o CGJ e os seletores de variante, que
+     * contam como marcas, e os preenchimentos do hangul, que contam como letras), um invisível no
+     * lugar de um espaço (o preenchimento do hangul desenha-se como um espaço em muitas letras, e no
+     * espaço de largura zero a linha pode partir), um carater de controlo, um emoji colado (contava
+     * como parte do email) e um sinal raro colado antes. No ecrã, quem vê estas chaves lê
+     * "cert@cert.pt" na mesma.
+     */
+    @Test
+    fun umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados() {
+        fun falsa(uid: String) = PGPainless.extractCertificate(PGPainless.generateKeyRing().modernKeyRing(uid))
+        fun legivel(uid: String) = uid.codePoints().toArray().joinToString("") { if (it in 32..126) Character.toString(it) else "\\u{%x}".format(it) }
+        fun c(cp: Int) = Character.toString(cp)
+        val disfarces = listOf(
+            "CERT.PT <ce\u034frt@cert.pt>", // CGJ, uma marca que não se vê
+            "CERT.PT <cert@cert.pt\ufe0f>", // seletor de variante
+            "CERT.PT <cert@cert.pt${c(0xE0100)}>", // seletor de variante, fora do plano básico
+            "CERT.PT <cert@cert.pt\u3164>", // preenchimentos do hangul, que contam como letras
+            "CERT.PT <\u3164cert@cert.pt>",
+            "CERT.PT <cert@cert.pt\uffa0>",
+            "CERT.PT <cert\u115f@cert.pt>",
+            "CERT.PT <cert@cert.pt\u180b>", // seletor de variante mongol
+            "CERT.PT <cert@cert.pt\u17b4>", // vogal khmer que não se escreve
+            "CERT.PT <cert@cert.pt${c(0xE0002)}>", // por atribuir, mas o Unicode manda não os desenhar
+            "CERT.PT <cert\u2065@cert.pt>",
+            "CERT.PT <cert\u0001@cert.pt>", // um carater de controlo
+            "CERT.PT\u3164cert@cert.pt", // um invisível no lugar de um espaço
+            "CERT.PT\u200bcert@cert.pt",
+            "CERT.PT cert@cert.pt${c(0x1F512)}", // um emoji colado ao fim
+            "CERT.PT|cert@cert.pt", // um sinal raro colado antes
+            "CERT.PT/cert@cert.pt",
+            "CERT.PT=cert@cert.pt",
+            "a".repeat(300) + "|cert@cert.pt", // e com um nome comprido antes do sinal
+        )
+        // Controlos. Já davam aviso antes: um símbolo do plano básico colado ao fim, e um hífen
+        // colado ao princípio, como num travessão de lista. Não dão: uma letra colada, um + (como em
+        // a+cert@…), um domínio mais comprido e um acento que se vê. Limite: com um ponto antes,
+        // lê-se como um email só, tal como maria.ana@… não é ana@….
+        for (uid in listOf("CERT.PT cert@cert.pt\u2713", "CERT.PT -cert@cert.pt")) {
+            assertTrue(CertPt.impostora(falsa(uid)), "Sem aviso: ${legivel(uid)}")
+        }
+        for (uid in listOf("CERT.PT <xcert@cert.pt>", "CERT.PT <a+cert@cert.pt>", "CERT.PT <cert@cert.pt.exemplo.com>",
+            "CERT.PT <cert@cert.pt\u0301>", "CERT.PT.cert@cert.pt")) {
+            assertFalse(CertPt.impostora(falsa(uid)), "Marcada sem razão: ${legivel(uid)}")
+        }
+        assertEquals(setOf("maria.ana@exemplo.pt"), ChavesDeFora.emailsDe("Maria <maria.ana@exemplo.pt>"))
         val escaparam = disfarces.filterNot { CertPt.impostora(falsa(it)) }
         assertTrue(escaparam.isEmpty(), "Escaparam ao aviso ${escaparam.size} de ${disfarces.size}: ${escaparam.map(::legivel)}")
     }

@@ -1,0 +1,18 @@
+Segunda releitura da leitura dos emails, a 23-12-2026: o código do commit 6c29453 com só os testes
+novos acrescentados (dois no ChavesDeForaTest e o NormalizacaoTest), antes de qualquer correção.
+Cada classe correu à parte, para a thread que fica presa num teste de tempo não atrasar os outros.
+Saída de tools/falhas_junit.py, lida do XML do JUnit (carateres fora do ASCII como \u{...}):
+
+app.reczi.pgp.core.ChavesDeForaTest: 22 funções de teste, 2 falharam
+- umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados: java.lang.AssertionError: java.lang.AssertionError: Escaparam ao aviso 19 de 19: [CERT.PT <ce\u{34f}rt@cert.pt>, CERT.PT <cert@cert.pt\u{fe0f}>, CERT.PT <cert@cert.pt\u{e0100}>, CERT.PT <cert@cert.pt\u{3164}>, CERT.PT <\u{3164}cert@cert.pt>, CERT.PT <cert@cert.pt\u{ffa0}>, CERT.PT <cert\u{115f}@cert.pt>, CERT.PT <cert@cert.pt\u{180b}>, CERT.PT <cert@cert.pt\u{17b4}>, CERT.PT <cert@cert.pt\u{e0002}>, CERT.PT <cert\u{2065}@cert.pt>, CERT.PT <cert\u{1}@cert.pt>, CERT.PT\u{3164}cert@cert.pt, CERT.PT\u{200b}cert@cert.pt, CERT.PT cert@cert.pt\u{1f512}, CERT.PT|cert@cert.pt, CERT.PT/cert@cert.pt, CERT.PT=cert@cert.pt, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa|cert@cert.pt]
+- umUserIdComMarcasAlternadasLeSeDepressa: java.lang.AssertionError: java.lang.AssertionError: Demorou mais de 2000 ms
+
+app.reczi.pgp.core.NormalizacaoTest: 1 funções de teste, 1 falharam
+- lerUmTextoComMarcasAlternadasNaoPrendeAApp: java.lang.AssertionError: java.lang.AssertionError: Demorou mais de 3000 ms
+
+A medição que levou aos testes de tempo, com as classes compiladas de 6c29453 no Java 21
+(pesquisa/chaves_de_fora/sonda/Sonda.java e SondaLer.java):
+  NFKC de "a" e n pares U+0301 U+0316: 5 000 pares 56 ms, 10 000 160 ms, 20 000 643 ms, 40 000 2 578 ms;
+  o mesmo com U+FF9E U+0301: 43, 133, 613 e 2 279 ms;
+  Disguise.reveal do primeiro texto: 5 000 pares 486 ms, 10 000 758 ms, 20 000 3 040 ms.
+Ao duplicar o texto, o tempo quadruplica.

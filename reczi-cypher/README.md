@@ -212,6 +212,13 @@ São os pontos 13, 14 e 15 de [IDEIAS.md](IDEIAS.md), feitos sem Internet na app
   "expirada"). Agora o cartão diz "Já não serve para encriptar". O teste que o prova falhou com o ecrã da 1.9
   ([pesquisa/chaves_de_fora/defeito-antes.txt](pesquisa/chaves_de_fora/defeito-antes.txt)); ver
   [AUDITORIA.md](AUDITORIA.md), secção 1.10.
+- **Outro defeito, mais antigo, corrigido.** Um texto com milhares de marcas combinantes alternadas
+  (acentos soltos, uns sobre os outros) prendia a leitura do poema e da prosa: com o máximo que a
+  app aceita (1 MiB), ler a mensagem colada levaria mais de meia hora. Vinha da 1.2. Agora lê-se em
+  menos de um segundo no computador onde correram os testes (no telemóvel não foi medido), e as
+  palavras lidas não mudam.
+  O teste falhou antes da correção
+  ([pesquisa/chaves_de_fora/defeito-antes-3.txt](pesquisa/chaves_de_fora/defeito-antes-3.txt)).
 
 ## Ajuda dentro da app
 
@@ -751,13 +758,15 @@ destinado. A que sobrou é equivalente: tira uma linha que só servia para pedir
 cedo. Resultados em
 [AUDITORIA.md](AUDITORIA.md).
 
-**`ChavesDeForaTest`** (núcleo, 1.10, 20 funções de teste), com **`ChavesDeForaAppTest`** (app, 10)
-e `PrivacyFlowTest`, atacam o que a 1.10 trouxe:
+**`ChavesDeForaTest`** (núcleo, 1.10, 22 funções de teste) e **`NormalizacaoTest`** (núcleo, 3), com
+**`ChavesDeForaAppTest`** (app, 10) e `PrivacyFlowTest`, atacam o que a 1.10 trouxe:
 
 - uma atualização com outra chave, uma cópia velha por cima de uma nova, e uma revogação;
 - uma cópia trocada da chave do CERT.PT, e uma chave que diz ser dele sem o ser;
 - o CERT.PT depois do PIN de pânico, depois de apagado, e antes de haver uma chave tua;
 - emails escritos com maiúsculas e espaços, e um email com `+` e `@` no endereço da pesquisa;
+- emails escritos com carateres que não se veem, um emoji ou um sinal colado, e textos com meio
+  milhão de marcas combinantes alternadas, no cartão e ao ler uma mensagem;
 - o navegador aberto sem confirmação.
 
 Encontraram um defeito que vinha de trás (a validade só contava a chave principal), provado com o
@@ -765,7 +774,11 @@ teste a falhar antes da correção, e dois conflitos do desenho novo com defesas
 pânico e as preferências em claro), que mudaram o desenho. Ao reler o código novo como um atacante,
 apareceu um buraco no aviso de chave falsa: o email do CERT.PT escrito de outra maneira (sem < >,
 com um carater invisível, em letras de largura total) não era marcado. Fechou-se antes de sair, com
-o teste a falhar primeiro e uma leitura em tempo linear, medida com um user ID de 1 MiB. «MUTAÇÕES» Resultados em
+o teste a falhar primeiro e uma leitura em tempo linear, medida com um user ID de 1 MiB. Uma segunda
+releitura, antes da corrida final das mutações, encontrou mais formas de escapar (carateres
+invisíveis que não são de formatação, um emoji, um sinal raro colado) e um defeito de tempo na
+normalização do Unicode, que também estava na leitura do poema e da prosa desde a 1.2. Fecharam-se
+da mesma maneira, com os testes a falhar primeiro. «MUTAÇÕES» Resultados em
 [AUDITORIA.md](AUDITORIA.md).
 
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um

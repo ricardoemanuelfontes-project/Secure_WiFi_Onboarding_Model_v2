@@ -432,8 +432,9 @@ internal class Prose(
             "por" to mapOf("o" to "pelo", "a" to "pela", "os" to "pelos", "as" to "pelas"),
         )
 
+        /** Sem acentos nem maiúsculas. Com a [Normalizacao], um texto recebido com marcas alternadas não prende a leitura. */
         fun fold(word: String): String =
-            Normalizer.normalize(word.lowercase(), Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+            Normalizacao.segura(word.lowercase(), Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
 
         /** As palavras de um texto, sem acentos nem maiúsculas; tudo o que não é letra separa. */
         fun words(text: String): List<String> = fold(text).split(Regex("[^a-z]+")).filter { it.isNotEmpty() }

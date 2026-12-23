@@ -65,7 +65,7 @@ teste que lhe estava destinado; a que sobrou é equivalente.
 | Argon2 a pedir 2 TB (CVE-2026-59648) | recusado em 12 ms |
 | Backup completo: nomes com `../` ou trocados | não há travessia de pastas: cada nome tem de bater com a impressão digital, e o cofre usa nomes de ficheiro aleatórios |
 | QR: 40 partes forjadas | montam, e a seguir passam pela validação normal das chaves |
-| Texto colado de 4 MB (palavras ou base64) em `reveal` | 0,8 a 1 s, sem falhar |
+| Texto colado de 4 MB (palavras ou base64) em `reveal` | 0,8 a 1 s, sem falhar (com marcas combinantes alternadas prendia, e isso não foi experimentado: ver 1.10, defeito 6) |
 
 ## App Android (revisão de código)
 
@@ -630,14 +630,15 @@ já com a correção feita, e a prova de que falha sem ela é a mutação M106.
 
 | Pedido | O que a app faz | Funções de teste | Mutações |
 |---|---|---|---|
-| 13: avisar se o email já existe | Ao criar uma chave, procura o email (sem maiúsculas nem espaços, em NFC) nas tuas chaves e nos contactos, em todos os user IDs, e pede confirmação | `avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto`, `oEmailEscritoComparaSemMaiusculasNemEspacos`, `oEmailRepetidoTambemSeVeSemSinais`, `emailDosUserIds`, `criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro` | M101, M104, M117, M121 |
+| 13: avisar se o email já existe | Ao criar uma chave, procura o email (lido como se vê: sem maiúsculas, espaços nem invisíveis, em NFKC) nas tuas chaves e nos contactos, em todos os user IDs, e pede confirmação | `avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto`, `oEmailEscritoComparaSemMaiusculasNemEspacos`, `oEmailRepetidoTambemSeVeSemSinais`, `emailDosUserIds`, `criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro` | M101, M104, M117, M121 |
 | 13: nos diretórios públicos | "Procurar este email no keys.openpgp.org…": o email vai codificado e só ele; abre no navegador depois de um aviso | `aPesquisaSoLevaOEmailCodificado`, `aPesquisaSoAbreONavegadorDepoisDeConfirmar` | M98, M103 |
 | 13, noutro caminho: importar | Uma chave nova com o email de outra avisa antes da verificação | `importarUmaChaveComOEmailDeOutroContactoAvisa` | M113 |
 | 14: a chave do CERT.PT | Vem nos recursos do núcleo; só se aceita a impressão digital fixa no código | `aChaveDoCertPtQueVemComAAppEAFixadaNoCodigo`, `umaCopiaTrocadaNaoPassaPorSerDoCertPt` | M92 |
 | 14: entra uma vez | Com a primeira chave tua, por verificar; se a apagares, não volta; num cofre vazio não se escreve nada | `oCertPtEntraUmaVezEDepoisSoSeAtualiza`, `oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta`, `oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado`, `PrivacyFlowTest.panicPinLeavesNothingBehind` | M93, M94, M110, M111, M116 |
 | 14: o email | `cert@cert.pt` vai escrito no "Enviar por email…" de uma mensagem para o CERT.PT; um poema ou um código para ele é recusado | `oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe` | M107, M108 |
-| 14: chaves falsas | Uma chave com o email do CERT.PT sem ser a fixada dá um aviso ao importar e fica a vermelho no cartão e ao verificar | `umaChaveQueDizSerDoCertPtSemOSerFicaMarcada`, `umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira`, `aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` | M100, M113, M114, M115, M117, M118, M120 a M122 |
-| 13 e 14: a leitura dos emails não prende a app | Linear, mesmo com um user ID de 1 MiB (o máximo de um ficheiro); o cartão de cada contacto faz esta leitura a cada desenho | `umUserIdEnormeLeSeDepressa` | M119 |
+| 14: chaves falsas | Uma chave com o email do CERT.PT sem ser a fixada dá um aviso ao importar e fica a vermelho no cartão e ao verificar | `umaChaveQueDizSerDoCertPtSemOSerFicaMarcada`, `umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira`, `umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados`, `aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` | M100, M113 a M115, M117, M118, M120 a M127 |
+| 13 e 14: a leitura dos emails não prende a app | Linear, mesmo com um user ID de 1 MiB (o máximo de um ficheiro) ou com meio milhão de marcas combinantes alternadas; o cartão de cada contacto faz esta leitura a cada desenho | `umUserIdEnormeLeSeDepressa`, `umUserIdComMarcasAlternadasLeSeDepressa` | M119, M128, M129 |
+| Fora dos pedidos: ler uma mensagem recebida não prende a app | O poema e a prosa normalizam o texto recebido sem ficar quadráticos (`Normalizacao.segura`, o "Stream-Safe Text Format" do UAX #15); as palavras lidas não mudam | `NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp`, `aNormalizacaoSoTemDeContarMarcasEModificadores`, `aCorrecaoNaoMudaOQueSeLe` | M128 a M131 |
 | 15: a validade | Conta a data até à qual se pode encriptar (a subchave de encriptação) e se ainda se pode | `aValidadeContaComASubchaveDeEncriptacao`, `umaSubchaveDeEncriptacaoRevogadaNaoPassaPorValida`, `aValidadePelaOrdemCerta`, `umaChaveQueJaNaoEncriptaNaoApareceComoValida`, `naEscritaODestinatarioDizPorQueNaoServe` | M95, M96, M97, M105, M106 |
 | 15: "Ainda é válida?" | Diz o que a app sabe; procura a chave pela impressão digital (só v4) no navegador, depois de um aviso | `oEnderecoDaChaveSoComUmaImpressaoDigitalV4`, `procurarAChaveSoDepoisDeConfirmar` | M99, M103 |
 | 15: a atualização | Só aceita a mesma impressão digital; junta (uma cópia velha não desfaz nada); aceita a revogação; não cria contactos | `aAtualizacaoProlongaMasSoComAMesmaChave`, `umaCopiaVelhaNaoDesfazAAtualizacao`, `aAtualizacaoTrazARevogacao`, `atualizarUmContactoQueNaoExisteNaoOCria`, `aAtualizacaoPeloEcraSoAceitaAMesmaChave` | M91, M102, M109 |
@@ -702,10 +703,61 @@ fim e sai com erro). «APK_1_10»
    `umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` e `oEmailRepetidoTambemSeVeSemSinais`,
    com controlos (emails parecidos que não são o mesmo não são marcados) (M117, M118, M120 a M122).
 
+6. **Segunda releitura: ainda escapavam formas ao aviso, e a normalização ficava quadrática.** Antes
+   da corrida final das mutações, voltei a ler `emailsDe` como um atacante, e uma sonda em Java contra
+   as classes compiladas confirmou o que encontrei
+   ([pesquisa/chaves_de_fora/sonda/](pesquisa/chaves_de_fora/sonda/)). Escapavam ao aviso:
+   - os carateres que não se veem e não são de formatação (Cf), que a primeira correção não tirava:
+     marcas que não se desenham (o CGJ U+034F, os seletores de variante, o seletor mongol U+180B e
+     o U+17B4 do khmer), os preenchimentos do hangul (U+115F, U+1160, U+3164 e U+FFA0), que contam
+     como letras e se desenham vazios, e os ignoráveis ainda por atribuir (U+2065, U+E0002);
+   - um carater de controlo pelo meio, e um invisível no lugar de um espaço ("CERT.PT", U+3164,
+     "cert@cert.pt"), que a primeira correção colava ao nome;
+   - um emoji colado ao fim: a leitura ia por Char e aceitava qualquer metade de um par substituto;
+   - um sinal raro colado antes ("CERT.PT|cert@cert.pt", e também com / ou =).
+
+   Havia também um defeito de tempo, mais grave. A normalização do Unicode do Java põe as marcas
+   combinantes por ordem com uma ordenação por inserção, e com marcas alternadas (U+0301 U+0316 …)
+   o tempo quadruplica quando o texto duplica: 40 000 pares levavam 2,6 s. No cartão de um contacto
+   com um user ID assim, do tamanho máximo de um ficheiro, seriam perto de dois minutos a cada desenho
+   (extrapolado das medições).
+
+   O mesmo defeito de tempo estava num sítio mais antigo, que já saiu: a leitura do poema (desde a
+   1.2) e da prosa (desde a 1.4) normaliza o texto inteiro recebido. O `Disguise.reveal` levava 3,0 s
+   com 20 000 pares; com 1 MiB de texto, o máximo que a app aceita, seriam mais de meia hora a ler uma
+   mensagem colada ou partilhada (extrapolado). A auditoria contra a 1.5.0 experimentou texto colado
+   de 4 MB, mas só com palavras ou base64, e não olhou para a normalização: foi um erro meu.
+
+   Os três testes novos falharam antes da correção, e só eles (nas duas classes, 23 funções de teste,
+   3 falharam): escaparam ao aviso 19 das 19 formas,
+   o user ID com meio milhão de marcas passou dos 2 s, e a leitura de 1 MiB passou dos 3 s
+   ([pesquisa/chaves_de_fora/defeito-antes-3.txt](pesquisa/chaves_de_fora/defeito-antes-3.txt)).
+
+   Correção:
+   - `Normalizacao.segura` (novo) faz o que o UAX #15 manda para texto de fora (o "Stream-Safe Text
+     Format"): põe um CGJ depois de 30 carateres seguidos que podem não ser iniciais, e assim a
+     normalização fica linear. O Java não diz que carateres são iniciais, por isso contam-se as marcas
+     e os modificadores (Lm e Sk, porque o U+FF9E passa a marca na NFKC). Um teste percorre o Unicode
+     inteiro do Java e confirma que nenhum outro carater começa a decomposição por um não inicial; o
+     Perl 5.38 (Unicode 15.0) diz o mesmo. Usam-na a `ChavesDeFora`, o poema e a prosa. As palavras
+     lidas não mudam: um teste compara-as com as da normalização do Java.
+   - A leitura dos emails tira todos os carateres que o Unicode manda não desenhar
+     (Default_Ignorable_Code_Point, lista conferida com o Perl) e os de controlo que não são espaços,
+     e lê o texto das duas maneiras: com os invisíveis tirados e como espaço. Vai por carater inteiro
+     (code point): as letras fora do plano básico contam, os emojis não. À esquerda do @ conta também
+     a parte depois do último sinal raro.
+
+   Mudou de propósito: "O'Neill <o'neill@…>" passa a contar também como neill@… (`emailDosUserIds`),
+   o que pode dar um aviso a mais, nunca a menos. A normalização da palavra-passe do backup e do
+   código secreto não mudou: só a própria pessoa os escreve, e mudá-la podia impedir de abrir um
+   backup antigo. Testes novos: `umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados` (com
+   controlos: uma letra colada, um +, um domínio mais comprido e um acento que se vê não são
+   marcados), `umUserIdComMarcasAlternadasLeSeDepressa` e o `NormalizacaoTest` (M118, M123 a M131).
+
 ### Mutação das defesas da 1.10
 
 Como na 1.9: cada defesa nova foi estragada de propósito, uma de cada vez, com as classes de teste
-desta parte a correr por cima (no núcleo `ChavesDeForaTest`; na app `ChavesDeForaAppTest` e
+desta parte a correr por cima (no núcleo `ChavesDeForaTest` e `NormalizacaoTest`; na app `ChavesDeForaAppTest` e
 `PrivacyFlowTest`). O script é `tools/mutacoes_1_10.py`, com o mesmo mecanismo do da 1.9.
 
 <!-- início: gerado por tools/mutacoes_1_10.py; não editar à mão -->
@@ -723,7 +775,9 @@ desta parte a correr por cima (no núcleo `ChavesDeForaTest`; na app `ChavesDeFo
   do CNCS não abriu daqui, e mais ninguém a voltou a conferir.
 - **Emails parecidos** (outro domínio, letras trocadas) não avisam: a comparação é de emails, não de
   pessoas. O aviso lê o email como se vê depois de tirar os invisíveis, mas não junta letras parecidas
-  de outros alfabetos (um "с" cirílico no lugar do "c"). Um email escrito ao contrário com um
+  de outros alfabetos (um "с" cirílico no lugar do "c"). Com um ponto ou um + colado antes
+  («CERT.PT.cert@cert.pt», «a+cert@cert.pt»), lê-se como um email só, tal como maria.ana@… não é
+  ana@…. Um email escrito ao contrário com um
   controlo de direção (U+202E) também não é apanhado, e o ecrã pode mostrá-lo direito. O nome de um
   contacto com controlos de direção também pode aparecer trocado noutros ecrãs da app, e isso não
   foi mexido. Confirmar a impressão digital continua a ser o que protege.
@@ -735,3 +789,17 @@ desta parte a correr por cima (no núcleo `ChavesDeForaTest`; na app `ChavesDeFo
   rodadas.
 - **A marca do CERT.PT não vai nos backups**, como as outras preferências: depois de restaurar um
   backup noutro telemóvel, o CERT.PT volta a entrar uma vez, mesmo que o tivesses apagado.
+- **Como o Android desenha os carateres invisíveis e os de controlo** não foi visto num telemóvel. Por
+  isso a leitura dos emails conta as duas maneiras: tirados e como espaço.
+- **A contagem da `Normalizacao`** (marcas e modificadores) foi conferida nos dados do Unicode do
+  Java 21 e do Perl 5.38, os dois com o Unicode 15.0. O Android normaliza com o ICU, com a sua versão
+  do Unicode, e essa não foi conferida: um carater novo que não fosse marca nem modificador e
+  começasse por um não inicial voltaria a deixar a normalização lenta, só no Android. O teste falha
+  quando o Java onde corre tiver um carater assim.
+- **Os tempos são de um computador** (Java 21), não de um telemóvel, que é mais lento. Os testes
+  mostram que o tempo cresce em linha reta com o tamanho do texto, não quanto demora no telemóvel.
+- **Outros sítios com tempo quadrático.** Depois do defeito 6, procurei as outras normalizações e as
+  expressões regulares aplicadas a texto de fora: as normalizações que ficaram são as da palavra-passe
+  do backup e do código secreto (escritos pela própria pessoa), e as expressões regulares são
+  lineares (sem repetições que se sobreponham). O resto do código que lê texto de fora não voltou a
+  ser revisto à procura de tempo quadrático.

@@ -30,17 +30,56 @@ object ChavesDeFora {
     private const val MAX_EMAIL = 254
     /** Os sinais que podem estar antes do @ de um email (RFC 5322), além de letras e algarismos. */
     private const val SINAIS_LOCAIS = ".!#$%&'*+-/=?^_`{|}~"
+    /** Destes, os que são raros num email e que, no ecrã, se leem como separadores ("CERT.PT|cert@…"). */
+    private const val SINAIS_RAROS = "!#$%&'*/=?^`{|}~"
 
     /**
-     * O texto como se lê no ecrã: sem os carateres de formatação do Unicode (categoria Cf, como o
-     * espaço de largura zero, que não se veem) e na forma NFKC. Assim, a mesma letra acentuada
-     * escrita de duas maneiras fica igual, e as letras de largura total (ｃｅｒｔ＠…) e o espaço
-     * sem quebra passam às normais.
+     * Os carateres que o Unicode manda não desenhar (Default_Ignorable_Code_Point, na
+     * DerivedCoreProperties.txt do Unicode 15.0), em pares de início e fim. Além dos de formatação,
+     * como o espaço de largura zero, estão aqui o CGJ (U+034F) e os seletores de variante, que contam
+     * como marcas, os preenchimentos do hangul (U+115F, U+1160, U+3164 e U+FFA0), que contam como
+     * letras, e alguns ainda por atribuir. Conferida com o Perl 5.38, que tem o Unicode 15.0, o mesmo
+     * do Java 21 (pesquisa/chaves_de_fora/sonda/unicode.pl).
      */
-    private fun comoSeLe(texto: String): String {
+    private val IGNORAVEIS = intArrayOf(
+        0x00AD, 0x00AD, 0x034F, 0x034F, 0x061C, 0x061C, 0x115F, 0x1160, 0x17B4, 0x17B5,
+        0x180B, 0x180F, 0x200B, 0x200F, 0x202A, 0x202E, 0x2060, 0x206F, 0x3164, 0x3164,
+        0xFE00, 0xFE0F, 0xFEFF, 0xFEFF, 0xFFA0, 0xFFA0, 0xFFF0, 0xFFF8,
+        0x1BCA0, 0x1BCA3, 0x1D173, 0x1D17A, 0xE0000, 0xE0FFF,
+    )
+
+    /**
+     * Um carater que não se vê: um dos [IGNORAVEIS], ou um de controlo que não é espaço nem fim de
+     * linha (U+0000 a U+0008, U+000E a U+001B, U+007F a U+0084 e U+0086 a U+009F).
+     */
+    private fun invisivel(c: Int): Boolean {
+        if (c < 0xA0) return (c < 0x20 || c >= 0x7F) && !Character.isWhitespace(c) && c != 0x85
+        var i = 0
+        while (i < IGNORAVEIS.size && c >= IGNORAVEIS[i]) {
+            if (c <= IGNORAVEIS[i + 1]) return true
+            i += 2
+        }
+        return false
+    }
+
+    /**
+     * O texto como se lê no ecrã, na forma NFKC ([Normalizacao.segura]): a mesma letra acentuada
+     * escrita de duas maneiras fica igual, e as letras de largura total (ｃｅｒｔ＠…) e o espaço sem
+     * quebra passam às normais. Os carateres que não se veem ([invisivel]) tiram-se (juntar) ou
+     * passam a espaço, porque tanto podem colar o que está à volta como separá-lo: o preenchimento do
+     * hangul desenha-se como um espaço em muitas letras, e no espaço de largura zero a linha pode
+     * partir. Basta tirá-los antes: a NFKC nunca dá um invisível a partir de um carater que se vê
+     * (pesquisa/chaves_de_fora/sonda/nfkc.pl).
+     */
+    private fun comoSeLe(texto: String, juntar: Boolean): String {
         val b = StringBuilder(texto.length)
-        texto.codePoints().forEach { if (Character.getType(it) != Character.FORMAT.toInt()) b.appendCodePoint(it) }
-        return Normalizer.normalize(b, Normalizer.Form.NFKC)
+        texto.codePoints().forEach { c ->
+            when {
+                !invisivel(c) -> b.appendCodePoint(c)
+                !juntar -> b.append(' ')
+            }
+        }
+        return Normalizacao.segura(b, Normalizer.Form.NFKC)
     }
 
     /** Um email já lido com [comoSeLe]: sem espaços à volta nem pontos no fim, em minúsculas. Null se não for um email. */
@@ -50,50 +89,74 @@ object ChavesDeFora {
     }
 
     /**
-     * Um email pronto a comparar, como se lê no ecrã ([comoSeLe]): sem espaços à volta nem pontos
-     * no fim, e em minúsculas. Null se não for um email.
+     * Um email pronto a comparar, como se lê no ecrã ([comoSeLe], sem os invisíveis): sem espaços à
+     * volta nem pontos no fim, e em minúsculas. Null se não for um email.
      */
-    fun normalizarEmail(texto: String): String? = pronto(comoSeLe(texto))
+    fun normalizarEmail(texto: String): String? = pronto(comoSeLe(texto, juntar = true))
 
-    private fun marca(c: Char) = when (Character.getType(c)) {
+    private fun marca(c: Int) = when (Character.getType(c)) {
         Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() -> true
         else -> false
     }
-    private fun antesDaArroba(c: Char) = c.isLetterOrDigit() || marca(c) || c in SINAIS_LOCAIS || c.isSurrogate()
-    private fun doDominio(c: Char) = c.isLetterOrDigit() || marca(c) || c == '-' || c == '.' || c.isSurrogate()
+
+    // Por carater inteiro (code point), e não por Char: as letras fora do plano básico contam, os emojis não.
+    private fun antesDaArroba(c: Int) = Character.isLetterOrDigit(c) || marca(c) || (c < 0x80 && c.toChar() in SINAIS_LOCAIS)
+    private fun doDominio(c: Int) = Character.isLetterOrDigit(c) || marca(c) || c == '-'.code || c == '.'.code
+    private fun semSinaisAoPrincipio(s: String): String {
+        var i = 0
+        while (i < s.length && !Character.isLetterOrDigit(s.codePointAt(i))) i += Character.charCount(s.codePointAt(i))
+        return s.substring(i)
+    }
 
     /**
      * Todos os emails que um user ID mostra, e não só o do último par de < >. Uma chave falsa pode
      * escrever o email sem < > ("CERT.PT cert@cert.pt"), juntar outro par no fim, pô-lo entre aspas
-     * ou plicas, colar-lhe um sinal, ou meter um espaço sem quebra ou um carater invisível pelo
-     * meio, e quem a vê no ecrã lê o email na mesma. Por isso, a partir de cada @, alarga-se para
-     * os dois lados enquanto os carateres puderem ser de um email; à esquerda conta também a forma
-     * sem os sinais do princípio ('cert@… dá também cert@…).
+     * ou plicas, colar-lhe um sinal, ou meter pelo meio um carater que não se vê, e quem a vê no ecrã
+     * lê o email na mesma. Por isso, a partir de cada @, alarga-se para os dois lados enquanto os
+     * carateres puderem ser de um email. À esquerda contam também a parte depois do último sinal raro
+     * ("CERT.PT|cert@…" dá também cert@…) e a forma sem os sinais do princípio ('cert@… dá também
+     * cert@…); assim, o'neill@… conta também como neill@…, o que pode dar um aviso a mais, nunca a
+     * menos. Os invisíveis contam das duas maneiras, tirados e como espaço ([comoSeLe]).
      *
      * Em tempo linear, de propósito: o cartão de cada contacto chama isto a cada desenho, e um user
-     * ID pode ter perto de 1 MiB (o máximo de um ficheiro). Cada troço entre dois @ é lido no
-     * máximo duas vezes. Uma expressão regular do tipo `[…]+@[…]+` com findAll seria quadrática
-     * numa palavra comprida sem @.
+     * ID pode ter perto de 1 MiB (o máximo de um ficheiro). Em cada leitura, cada troço entre dois @
+     * é lido no máximo duas vezes, e a normalização não fica quadrática ([Normalizacao]). Uma
+     * expressão regular do tipo `[…]+@[…]+` com findAll seria quadrática numa palavra comprida sem @.
      */
     fun emailsDe(userId: String): Set<String> {
-        val t = comoSeLe(userId)
         val achados = LinkedHashSet<String>()
+        lerEmails(comoSeLe(userId, juntar = true), achados)
+        if (userId.codePoints().anyMatch { invisivel(it) }) lerEmails(comoSeLe(userId, juntar = false), achados)
+        return achados
+    }
+
+    private fun lerEmails(t: String, achados: MutableSet<String>) {
         var arroba = t.indexOf('@')
         while (arroba >= 0) {
             var a = arroba
-            while (a > 0 && antesDaArroba(t[a - 1])) a--
+            var depoisDoRaro = -1
+            while (a > 0) {
+                val c = Character.codePointBefore(t, a)
+                if (!antesDaArroba(c)) break
+                a -= Character.charCount(c)
+                if (depoisDoRaro < 0 && c < 0x80 && c.toChar() in SINAIS_RAROS) depoisDoRaro = a + 1
+            }
             var b = arroba + 1
-            while (b < t.length && doDominio(t[b])) b++
-            if (a < arroba && b > arroba + 1 && b - a <= MAX_EMAIL + 2) {
-                val local = t.substring(a, arroba)
+            while (b < t.length) {
+                val c = Character.codePointAt(t, b)
+                if (!doDominio(c)) break
+                b += Character.charCount(c)
+            }
+            for (inicio in intArrayOf(a, depoisDoRaro)) {
+                if (inicio < 0 || inicio >= arroba || b == arroba + 1 || b - inicio > MAX_EMAIL + 2) continue
+                val local = t.substring(inicio, arroba)
                 val dominio = t.substring(arroba + 1, b)
                 pronto("$local@$dominio")?.let { achados += it }
-                val semSinais = local.dropWhile { !it.isLetterOrDigit() }
+                val semSinais = semSinaisAoPrincipio(local)
                 if (semSinais.isNotEmpty() && semSinais != local) pronto("$semSinais@$dominio")?.let { achados += it }
             }
             arroba = t.indexOf('@', arroba + 1)
         }
-        return achados
     }
 
     /** Todos os emails de uma chave, de todos os user IDs (também os revogados ou expirados). */

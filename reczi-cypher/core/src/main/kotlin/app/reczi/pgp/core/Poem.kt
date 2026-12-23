@@ -102,8 +102,9 @@ internal object Poem {
         "sobre o N A V um N", "quando o N V, V o N", "este N A V pelo N", "mas o N V com o N A",
     ).map { it.split(" ") }
 
+    /** Sem acentos nem maiúsculas. Com a [Normalizacao], um texto recebido com marcas alternadas não prende a leitura. */
     private fun fold(word: String): String =
-        Normalizer.normalize(word.lowercase(), Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+        Normalizacao.segura(word.lowercase(), Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
 
     private val INDEX: Map<String, Int> =
         (NOUNS + ADJECTIVES + VERBS).withIndex().associate { (i, w) -> fold(w) to (i % 256) }
