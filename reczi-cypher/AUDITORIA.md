@@ -603,3 +603,135 @@ Esta é a parte mais importante desta secção.
 - **O prazo das chaves saltadas** confia no relógio do telemóvel (limite escrito no THREAT_MODEL).
 - **Apagar de facto na memória flash** continua como na 1.8: não se mexeu.
 
+
+## 1.10: chaves de fora (pontos 13, 14 e 15), sem Internet na app
+
+Pediu o dono do projeto a 2026-12-22, e decidiu que a app continua sem Internet: a parte da rede vai
+pelo navegador. Escreveu Claude (Anthropic), numa sessão do Claude Code. Os testes estão em
+`ChavesDeForaTest` (núcleo) e `ChavesDeForaAppTest` (app); as contas de funções de teste estão no
+fim desta secção, tiradas dos resultados do JUnit.
+
+### O defeito antes da correção
+
+Ao ligar a validade à subchave de encriptação, viu-se que a app da 1.9 só contava a chave principal.
+Uma chave cuja subchave de encriptação acabou, ou foi revogada sozinha (a principal continua
+válida), aparecia no cartão como "Válida até…"; a app já não encriptava para ela, e escondia o botão
+"Conversa", mas não dizia porquê. Em Escrever, o mesmo contacto aparecia como "(expirada)".
+
+Antes de mudar a app, `ChavesDeForaAppTest.umaChaveQueJaNaoEncriptaNaoApareceComoValida` correu com
+o ecrã da 1.9 (só o núcleo já tinha as funções novas, que o ecrã ainda não usava) e falhou: o cartão
+dizia "Válida até 23/12/2028" para uma chave sem subchave de encriptação válida. A mensagem da falha
+está em [pesquisa/chaves_de_fora/defeito-antes.txt](pesquisa/chaves_de_fora/defeito-antes.txt).
+Depois da correção passa. O segundo caminho (a razão em Escrever) foi encontrado a seguir, ao procurar
+o mesmo defeito noutros sítios; o teste dele (`naEscritaODestinatarioDizPorQueNaoServe`) foi escrito
+já com a correção feita, e a prova de que falha sem ela é a mutação M106.
+
+### Como ficou cada pedido
+
+| Pedido | O que a app faz | Funções de teste | Mutações |
+|---|---|---|---|
+| 13: avisar se o email já existe | Ao criar uma chave, procura o email (sem maiúsculas nem espaços, em NFC) nas tuas chaves e nos contactos, em todos os user IDs, e pede confirmação | `avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto`, `oEmailEscritoComparaSemMaiusculasNemEspacos`, `oEmailRepetidoTambemSeVeSemSinais`, `emailDosUserIds`, `criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro` | M101, M104, M117, M121 |
+| 13: nos diretórios públicos | "Procurar este email no keys.openpgp.org…": o email vai codificado e só ele; abre no navegador depois de um aviso | `aPesquisaSoLevaOEmailCodificado`, `aPesquisaSoAbreONavegadorDepoisDeConfirmar` | M98, M103 |
+| 13, noutro caminho: importar | Uma chave nova com o email de outra avisa antes da verificação | `importarUmaChaveComOEmailDeOutroContactoAvisa` | M113 |
+| 14: a chave do CERT.PT | Vem nos recursos do núcleo; só se aceita a impressão digital fixa no código | `aChaveDoCertPtQueVemComAAppEAFixadaNoCodigo`, `umaCopiaTrocadaNaoPassaPorSerDoCertPt` | M92 |
+| 14: entra uma vez | Com a primeira chave tua, por verificar; se a apagares, não volta; num cofre vazio não se escreve nada | `oCertPtEntraUmaVezEDepoisSoSeAtualiza`, `oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta`, `oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado`, `PrivacyFlowTest.panicPinLeavesNothingBehind` | M93, M94, M110, M111, M116 |
+| 14: o email | `cert@cert.pt` vai escrito no "Enviar por email…" de uma mensagem para o CERT.PT; um poema ou um código para ele é recusado | `oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe` | M107, M108 |
+| 14: chaves falsas | Uma chave com o email do CERT.PT sem ser a fixada dá um aviso ao importar e fica a vermelho no cartão e ao verificar | `umaChaveQueDizSerDoCertPtSemOSerFicaMarcada`, `umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira`, `aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` | M100, M113, M114, M115, M117, M118, M120 a M122 |
+| 13 e 14: a leitura dos emails não prende a app | Linear, mesmo com um user ID de 1 MiB (o máximo de um ficheiro); o cartão de cada contacto faz esta leitura a cada desenho | `umUserIdEnormeLeSeDepressa` | M119 |
+| 15: a validade | Conta a data até à qual se pode encriptar (a subchave de encriptação) e se ainda se pode | `aValidadeContaComASubchaveDeEncriptacao`, `umaSubchaveDeEncriptacaoRevogadaNaoPassaPorValida`, `aValidadePelaOrdemCerta`, `umaChaveQueJaNaoEncriptaNaoApareceComoValida`, `naEscritaODestinatarioDizPorQueNaoServe` | M95, M96, M97, M105, M106 |
+| 15: "Ainda é válida?" | Diz o que a app sabe; procura a chave pela impressão digital (só v4) no navegador, depois de um aviso | `oEnderecoDaChaveSoComUmaImpressaoDigitalV4`, `procurarAChaveSoDepoisDeConfirmar` | M99, M103 |
+| 15: a atualização | Só aceita a mesma impressão digital; junta (uma cópia velha não desfaz nada); aceita a revogação; não cria contactos | `aAtualizacaoProlongaMasSoComAMesmaChave`, `umaCopiaVelhaNaoDesfazAAtualizacao`, `aAtualizacaoTrazARevogacao`, `atualizarUmContactoQueNaoExisteNaoOCria`, `aAtualizacaoPeloEcraSoAceitaAMesmaChave` | M91, M102, M109 |
+
+**No APK.** `tools/auditar-apk.sh` passou a conferir o SHA-256 da chave do CERT.PT que vai dentro do
+APK (`app/reczi/pgp/core/cert-pt.asc`, `7543ccc8…2eb6`, o mesmo do ficheiro no repositório). Controlo
+negativo: no APK da 1.9.0, que não a traz, essa verificação falha, e só essa (o script corre até ao
+fim e sai com erro). «APK_1_10»
+
+### Defeitos e conflitos que os testes da 1.10 apanharam antes de sair
+
+1. **O CERT.PT entrava logo ao abrir a app, e a marca ficava nas preferências do Android.** A suite
+   completa da app falhou em três sítios:
+   - `PrivacyFlowTest.panicPinLeavesNothingBehind`: depois do PIN de pânico, a app voltava a escrever
+     o CERT.PT no cofre vazio (ficavam `v2-index` e um ficheiro);
+   - `PrivacyFlowTest.oldPlainPrefsMoveIntoTheVault`: aparecia uma chave nova nas preferências em
+     claro, onde só pode estar "welcomed";
+   - `AppFlowTest.savingABackupRehearsesTheRestore`: o backup passava a ter 1 contacto.
+
+   As duas primeiras são defesas antigas, e não se mexeu nesses testes: mudou-se o desenho. A marca
+   passou para dentro do cofre (`Vault.PREF_CERTPT`), e o CERT.PT só entra num cofre que já tem uma
+   chave tua (`Vault.certPtNestaVersao`). Testes: `oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta`
+   (M94, e a mesma mutação vista da app, M116). A terceira é a mudança pedida (o CERT.PT é um
+   contacto), e o teste passou a esperar "1 contacto", com a razão escrita ao lado.
+2. **Os "Primeiros passos" riscavam "Troca chaves com alguém" por causa do CERT.PT.** Encontrado ao
+   procurar o código que conta contactos. Corrigido: o CERT.PT não conta como uma pessoa. Teste:
+   `oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado` (M112).
+3. **O primeiro teste da subchave de encriptação falhou por causa do próprio teste.** Avaliava a chave
+   no mesmo instante em que a assinatura nova foi feita, e para a PGPainless a subchave ficava sem
+   ligação válida (`AssertionError: Subkey has no valid binding signature`, lançado como `Error` e não como
+   `Exception`). A app avalia sempre depois; o teste passou a fazer o mesmo, e `Pgp.info` apanha as
+   duas coisas, para uma chave estranha nunca rebentar a app.
+4. **A afirmação de proveniência no código foi conferida outra vez.** O comentário de `CertPt` diz
+   que a impressão digital foi conferida no Trusted Introducer a 22-12-2026. Hoje, os primeiros
+   endereços que tentei deram 404; o registo da sessão de 22-12 mostra o endereço certo
+   (`/trusted-introducer/directory/teams/certpt/`), que abriu outra vez a 23-12-2026 com a mesma
+   impressão digital e validade até 2031-11-17. O endereço ficou no código (`CertPt.PAGINA_TI`), e o
+   cartão do CERT.PT abre-o no navegador.
+5. **Uma chave falsa escapava ao aviso se escrevesse o email de outra maneira.** Encontrado ao reler o
+   código novo como um atacante, enquanto corria a primeira ronda de mutações. A app só lia o email do
+   último par de < > (ou o user ID inteiro, se fosse só um email). Uma chave com o user ID
+   "CERT.PT (CNCS) cert@cert.pt" (sem < >) não ficava marcada. O mesmo acontecia com outro par no fim,
+   com o email entre aspas ou plicas, com um sinal colado, com um espaço sem quebra, com um espaço de
+   largura zero pelo meio ou com letras de largura total. No ecrã, quem a vê lê "cert@cert.pt" na
+   mesma. O aviso do email repetido (ponto 13) falhava da mesma maneira. Os dois testes falharam antes
+   da correção, e só eles (19 funções de teste, 2 falharam): escaparam ao aviso 10 das 10 formas, e
+   o aviso do email repetido não encontrou nenhuma das duas chaves
+   ([pesquisa/chaves_de_fora/defeito-antes-2.txt](pesquisa/chaves_de_fora/defeito-antes-2.txt), lido
+   do XML do JUnit com `tools/falhas_junit.py`).
+
+   Corrigido em `ChavesDeFora.emailsDe`. O texto é lido como se vê (sem os carateres invisíveis do
+   Unicode, em NFKC) e, a partir de cada @, a leitura alarga-se para os dois lados enquanto os
+   carateres puderem ser de um email. A leitura tem de ser linear: o cartão de cada contacto faz-a a
+   cada desenho, e um user ID pode ter perto de 1 MiB (o máximo de um ficheiro). Uma expressão regular
+   com `findAll` seria quadrática. `umUserIdEnormeLeSeDepressa` mede-o com 1 MiB; a mutação M119 (a
+   versão com expressão regular) mostra que o teste a apanha.
+
+   O teste `emailDosUserIds` foi reescrito para a função nova (`emailDe` deixou de existir). Mantém
+   os casos antigos e muda dois de propósito: com dois pares de < > contam os dois, e
+   "<ana silva@…>" dá "silva@…". `oEmailEscritoComparaSemMaiusculasNemEspacos` ganhou os invisíveis,
+   as letras de largura total e o ponto do fim. Testes novos:
+   `umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` e `oEmailRepetidoTambemSeVeSemSinais`,
+   com controlos (emails parecidos que não são o mesmo não são marcados) (M117, M118, M120 a M122).
+
+### Mutação das defesas da 1.10
+
+Como na 1.9: cada defesa nova foi estragada de propósito, uma de cada vez, com as classes de teste
+desta parte a correr por cima (no núcleo `ChavesDeForaTest`; na app `ChavesDeForaAppTest` e
+`PrivacyFlowTest`). O script é `tools/mutacoes_1_10.py`, com o mesmo mecanismo do da 1.9.
+
+<!-- início: gerado por tools/mutacoes_1_10.py; não editar à mão -->
+<!-- fim: gerado por tools/mutacoes_1_10.py -->
+
+### O que NÃO foi auditado na 1.10
+
+- **Não foi experimentado num telemóvel verdadeiro**, só no Robolectric: que navegador abre, como o
+  navegador oferece o `.asc` descarregado, se o seletor de ficheiros o mostra, e se a app de email
+  aceita o endereço já escrito (`EXTRA_EMAIL`).
+- **O keys.openpgp.org não entra nos testes**, porque a app não liga. A página da pesquisa e o
+  ficheiro da chave foram vistos à mão a partir daqui, a 22 e 23-12-2026, com o email do CERT.PT
+  (público), e nunca com dados teus.
+- **A impressão digital do CERT.PT** foi conferida no keys.openpgp.org e no Trusted Introducer. O site
+  do CNCS não abriu daqui, e mais ninguém a voltou a conferir.
+- **Emails parecidos** (outro domínio, letras trocadas) não avisam: a comparação é de emails, não de
+  pessoas. O aviso lê o email como se vê depois de tirar os invisíveis, mas não junta letras parecidas
+  de outros alfabetos (um "с" cirílico no lugar do "c"). Um email escrito ao contrário com um
+  controlo de direção (U+202E) também não é apanhado, e o ecrã pode mostrá-lo direito. O nome de um
+  contacto com controlos de direção também pode aparecer trocado noutros ecrãs da app, e isso não
+  foi mexido. Confirmar a impressão digital continua a ser o que protege.
+- **O aviso conta todos os user IDs**, também os revogados: uma chave com um email antigo revogado
+  ainda avisa. Foi de propósito (mais vale avisar a mais).
+- **A data até à qual se pode encriptar** segue a regra da PGPainless 1.7.8
+  (`getExpirationDateForUse`: a mais tardia das subchaves de encriptação, sem passar a da principal),
+  conferida no bytecode. Não foi testada com chaves do GnuPG com várias subchaves de encriptação
+  rodadas.
+- **A marca do CERT.PT não vai nos backups**, como as outras preferências: depois de restaurar um
+  backup noutro telemóvel, o CERT.PT volta a entrar uma vez, mesmo que o tivesses apagado.

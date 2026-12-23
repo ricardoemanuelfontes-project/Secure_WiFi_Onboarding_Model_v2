@@ -24,28 +24,81 @@ object ChavesDeFora {
 
     /** A mesma regra do [Pgp.generate]: algo@algo, sem espaços nem < >. */
     private val EMAIL = Regex("^[^@\\s<>]+@[^@\\s<>]+$")
-    private val ENTRE_SINAIS = Regex("<([^<>]*)>")
     private val IMPRESSAO_V4 = Regex("^[0-9A-F]{40}$")
     private const val DIA = 24 * 3600_000L
+    /** O comprimento máximo de um endereço de email (RFC 5321): mais comprido não é um email. */
+    private const val MAX_EMAIL = 254
+    /** Os sinais que podem estar antes do @ de um email (RFC 5322), além de letras e algarismos. */
+    private const val SINAIS_LOCAIS = ".!#$%&'*+-/=?^_`{|}~"
 
     /**
-     * Um email pronto a comparar: sem espaços à volta, na forma NFC (a mesma letra acentuada
-     * escrita de duas maneiras fica igual) e em minúsculas. Null se não for um email.
+     * O texto como se lê no ecrã: sem os carateres de formatação do Unicode (categoria Cf, como o
+     * espaço de largura zero, que não se veem) e na forma NFKC. Assim, a mesma letra acentuada
+     * escrita de duas maneiras fica igual, e as letras de largura total (ｃｅｒｔ＠…) e o espaço
+     * sem quebra passam às normais.
      */
-    fun normalizarEmail(texto: String): String? {
-        val e = Normalizer.normalize(texto.trim(), Normalizer.Form.NFC).lowercase(Locale.ROOT)
-        return e.takeIf { EMAIL.matches(it) }
+    private fun comoSeLe(texto: String): String {
+        val b = StringBuilder(texto.length)
+        texto.codePoints().forEach { if (Character.getType(it) != Character.FORMAT.toInt()) b.appendCodePoint(it) }
+        return Normalizer.normalize(b, Normalizer.Form.NFKC)
     }
 
-    /** O email de um user ID: o que está entre o último par de < e >, ou o user ID todo se for só um email. */
-    fun emailDe(userId: String): String? {
-        val dentro = ENTRE_SINAIS.findAll(userId).lastOrNull()?.groupValues?.get(1)
-        return normalizarEmail(dentro ?: userId)
+    /** Um email já lido com [comoSeLe]: sem espaços à volta nem pontos no fim, em minúsculas. Null se não for um email. */
+    private fun pronto(texto: String): String? {
+        val e = texto.trim().trimEnd('.', '-').lowercase(Locale.ROOT)
+        return e.takeIf { it.length <= MAX_EMAIL && EMAIL.matches(it) }
+    }
+
+    /**
+     * Um email pronto a comparar, como se lê no ecrã ([comoSeLe]): sem espaços à volta nem pontos
+     * no fim, e em minúsculas. Null se não for um email.
+     */
+    fun normalizarEmail(texto: String): String? = pronto(comoSeLe(texto))
+
+    private fun marca(c: Char) = when (Character.getType(c)) {
+        Character.NON_SPACING_MARK.toInt(), Character.COMBINING_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() -> true
+        else -> false
+    }
+    private fun antesDaArroba(c: Char) = c.isLetterOrDigit() || marca(c) || c in SINAIS_LOCAIS || c.isSurrogate()
+    private fun doDominio(c: Char) = c.isLetterOrDigit() || marca(c) || c == '-' || c == '.' || c.isSurrogate()
+
+    /**
+     * Todos os emails que um user ID mostra, e não só o do último par de < >. Uma chave falsa pode
+     * escrever o email sem < > ("CERT.PT cert@cert.pt"), juntar outro par no fim, pô-lo entre aspas
+     * ou plicas, colar-lhe um sinal, ou meter um espaço sem quebra ou um carater invisível pelo
+     * meio, e quem a vê no ecrã lê o email na mesma. Por isso, a partir de cada @, alarga-se para
+     * os dois lados enquanto os carateres puderem ser de um email; à esquerda conta também a forma
+     * sem os sinais do princípio ('cert@… dá também cert@…).
+     *
+     * Em tempo linear, de propósito: o cartão de cada contacto chama isto a cada desenho, e um user
+     * ID pode ter perto de 1 MiB (o máximo de um ficheiro). Cada troço entre dois @ é lido no
+     * máximo duas vezes. Uma expressão regular do tipo `[…]+@[…]+` com findAll seria quadrática
+     * numa palavra comprida sem @.
+     */
+    fun emailsDe(userId: String): Set<String> {
+        val t = comoSeLe(userId)
+        val achados = LinkedHashSet<String>()
+        var arroba = t.indexOf('@')
+        while (arroba >= 0) {
+            var a = arroba
+            while (a > 0 && antesDaArroba(t[a - 1])) a--
+            var b = arroba + 1
+            while (b < t.length && doDominio(t[b])) b++
+            if (a < arroba && b > arroba + 1 && b - a <= MAX_EMAIL + 2) {
+                val local = t.substring(a, arroba)
+                val dominio = t.substring(arroba + 1, b)
+                pronto("$local@$dominio")?.let { achados += it }
+                val semSinais = local.dropWhile { !it.isLetterOrDigit() }
+                if (semSinais.isNotEmpty() && semSinais != local) pronto("$semSinais@$dominio")?.let { achados += it }
+            }
+            arroba = t.indexOf('@', arroba + 1)
+        }
+        return achados
     }
 
     /** Todos os emails de uma chave, de todos os user IDs (também os revogados ou expirados). */
     fun emails(chave: PGPKeyRing): Set<String> =
-        chave.publicKey.userIDs.asSequence().mapNotNull { emailDe(it) }.toSet()
+        chave.publicKey.userIDs.asSequence().flatMap { emailsDe(it) }.toSet()
 
     /** Uma chave (tua ou de um contacto) que já tem o email. */
     data class Encontro(val fingerprint: String, val nome: String, val minha: Boolean)

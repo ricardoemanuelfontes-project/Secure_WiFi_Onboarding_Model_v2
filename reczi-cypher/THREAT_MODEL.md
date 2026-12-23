@@ -1,6 +1,6 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.9.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.10.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
@@ -59,7 +59,10 @@ depende só da chave do Keystore.
    decifrar (`app/KeystoreStore.kt`).
 2. **App ↔ outras apps.** A caixa de areia do Android, mais as proteções da interface (secção 4.4).
 3. **Telemóvel ↔ mundo.** Sem permissão de Internet: só sai o que tu partilhas, copias ou guardas
-   num ficheiro (`app/src/main/AndroidManifest.xml`).
+   num ficheiro (`app/src/main/AndroidManifest.xml`). Desde a 1.10, também o endereço que confirmas
+   abrir no navegador: a pesquisa de um email ou de uma impressão digital no keys.openpgp.org, ou a
+   página do CERT.PT no Trusted Introducer (`MainActivity.openInBrowser`). A app não recebe nada
+   dessa ligação: o que vier entra como qualquer ficheiro escolhido por ti.
 4. **Entradas de fora ↔ núcleo.** Texto colado ou partilhado, ficheiros, QR e backups são lidos
    como não confiáveis. Os leitores de texto, disfarces, QR e backups são Kotlin puro (sem código
    nativo) e passaram por fuzzing. Um QR lido de uma imagem passa antes pelo descodificador de
@@ -74,6 +77,10 @@ depende só da chave do Keystore.
 | Só o destinatário lê (A1) | OpenPGP com PGPainless 1.7.8 sobre BouncyCastle 1.87 (forçado por cima do 1.82, pelos CVEs de 2026); não há criptografia feita à mão no PGP (a cifra própria, Quinas, fica só no disfarce com código secreto) | `core/Pgp.kt`; `PgpTest.encryptDecryptBetweenTwoPeople`; `GnuPgInteropTest` (GnuPG 2.4, nos dois sentidos) |
 | Uma mensagem alterada não abre | O texto só é devolvido depois de lida até ao fim e verificada a integridade (MDC/AEAD); a assinatura vai à parte | `Pgp.decrypt`; `PgpTest.failureCases`; `CypherTest.damagedDisguiseIsRejected` |
 | Assinaturas que não enganam | Uma subchave alheia não tapa um contacto verificado; chaves revogadas ou expiradas não contam | `ReviewFixesTest.foreignSubkeyCannotShadowAVerifiedContact` e seguintes |
+| Uma atualização nunca troca a chave de um contacto (1.10) | `Vault.atualizarContacto` só aceita a mesma impressão digital; junta à que está (uma cópia velha não desfaz nada) e aceita a revogação | `ChavesDeForaTest.aAtualizacaoProlongaMasSoComAMesmaChave`, `umaCopiaVelhaNaoDesfazAAtualizacao`, `aAtualizacaoTrazARevogacao`; `ChavesDeForaAppTest.aAtualizacaoPeloEcraSoAceitaAMesmaChave` |
+| A chave do CERT.PT que vem com a app é a que está fixada no código (1.10) | `CertPt.ler` só aceita a impressão digital fixa; entra por verificar; uma chave que diz ser do CERT.PT sem o ser dá um aviso ao importar e fica a vermelho no cartão e ao verificar | `ChavesDeForaTest.aChaveDoCertPtQueVemComAAppEAFixadaNoCodigo`, `umaCopiaTrocadaNaoPassaPorSerDoCertPt`, `umaChaveQueDizSerDoCertPtSemOSerFicaMarcada`; `ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` |
+| A validade mostrada conta com a subchave de encriptação (1.10) | `ChavesDeFora.validade`, usada no cartão, no aviso ao abrir e em Escrever; a 1.9 mostrava "Válida até…" para uma chave que já não encriptava | `ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao`, `umaSubchaveDeEncriptacaoRevogadaNaoPassaPorValida`, `aValidadePelaOrdemCerta`; `ChavesDeForaAppTest.umaChaveQueJaNaoEncriptaNaoApareceComoValida`, `naEscritaODestinatarioDizPorQueNaoServe` |
+| Uma chave com um email que já está noutra avisa (1.10) | `ChavesDeFora.ondeEsta`, ao criar uma chave e ao importar; o email lê-se como se vê (`ChavesDeFora.emailsDe`: com ou sem < >, sem maiúsculas nem invisíveis, em NFKC), em tempo linear | `ChavesDeForaTest.avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto`, `oEmailRepetidoTambemSeVeSemSinais`, `umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira`, `umUserIdEnormeLeSeDepressa`; `ChavesDeForaAppTest.criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro`, `importarUmaChaveComOEmailDeOutroContactoAvisa` |
 | Os disfarces não dizem quem fala com quem (A3) | Destinatários escondidos: os ids das chaves vão a zeros; a assinatura vai cifrada | `HiddenRecipientsTest`; `GnuPgInteropTest.hiddenRecipientsBothWays` |
 | Os disfarces passam por texto (A2) | Formatos de prosa sem "BEGIN PGP", sem base64, sem números nem palavras de duplo sentido (nos formatos novos; nos antigos ficaram algumas, ver secção 5) | `core/Prose.kt`, `core/Books.kt`; `ProseTest`; `ConversaTest.noDoubleMeaningWords`; `CancioneiroTest.itLooksLikeAPoem` (o léxico inteiro do poema da 1.8) |
 | O poema da 1.8 lê-se sempre de volta, e só as palavras das listas contam | Dados só nas palavras de conteúdo (substantivos, adjetivos, verbos, rimas), com um código de Huffman por lista; as palavras de ligação, a pontuação, as maiúsculas e a disposição não contam | `core/Cancioneiro.kt`; `CancioneiroTest.everythingWrittenReadsBack`, `layoutCaseAccentsAndPunctuationDontMatter`, `aKnownPoemReadsToKnownBytes`, `noDecorationWordIsADataWordAndEveryFormHasOneOwner`, `hostileTextsNeverBreakTheReader` |
@@ -132,7 +139,7 @@ depende só da chave do Keystore.
 | Não conseguir ler o PIN não deixa entrar | O arranque falha fechado (até à 1.4.5 contava como "sem PIN") | `UnlockedKeyTest.openingWhileThePhoneIsLockedDoesNotSkipTheAppPin`, `aKeystoreErrorWhileReadingThePinDoesNotOpenTheVault` |
 | Ecrã esquecido | Bloqueia ao fim de 1 min fora; o texto em claro sai do ecrã ao fim de 5 min | `AttackTest.forgottenScreenLocksAndForgets` |
 | Partilhar para a app bloqueada não passa | Só aparece o ecrã do PIN | `AttackTest.sharingDoesNotGetPastTheLock` |
-| PIN de pânico | Destrói as chaves do Keystore e os ficheiros, e abre a app vazia, com o mesmo tempo de resposta | `KeystoreStore.wipe`; `PrivacyFlowTest.panicPinLeavesNothingBehind`; `PhasesTest.appPinAndPanicPin` |
+| PIN de pânico | Destrói as chaves do Keystore e os ficheiros, e abre a app vazia, com o mesmo tempo de resposta. Desde a 1.10, o CERT.PT só entra num cofre com uma chave tua, por isso o cofre vazio continua vazio | `KeystoreStore.wipe`; `PrivacyFlowTest.panicPinLeavesNothingBehind`; `PhasesTest.appPinAndPanicPin`; `ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta` |
 
 ### 4.4 Outras apps no mesmo telemóvel (A7, A8)
 
@@ -149,7 +156,7 @@ depende só da chave do Keystore.
 
 | Garantia | Como | Onde se confirma |
 |---|---|---|
-| Sem rede e sem registos | Sem permissão de Internet (o Android recusa qualquer ligação); nada de `android.util.Log` | `AttackTest.noLogsAndNoNetworkInTheCode`; `tools/auditar-apk.sh` |
+| Sem rede e sem registos | Sem permissão de Internet (o Android recusa qualquer ligação); nada de `android.util.Log`. Os três endereços da 1.10 abrem-se no navegador, só depois de um aviso que diz o que o site fica a saber | `AttackTest.noLogsAndNoNetworkInTheCode`; `tools/auditar-apk.sh`; `ChavesDeForaAppTest.aPesquisaSoAbreONavegadorDepoisDeConfirmar`, `procurarAChaveSoDepoisDeConfirmar` |
 | Aleatoriedade boa | `SecureRandom` em tudo | `NoWeakRandomTest` |
 | Entradas maliciosas não rebentam a app | Cerca de 23 000 entradas estragadas ou aleatórias em todos os leitores de fora; texto colado ou partilhado limitado a 1 048 576 caracteres; procura de chaves linear (o regex antigo demorava 29 s com 578 KB); ler o fim de uma conversa com um milhão de caracteres hostis demora menos de 0,2 s | `FuzzTest`; `MAX_INPUT_TEXT` em `app/MainActivity.kt`, `AttackTest.hugeSharedOrPastedTextIsRefused`; `AuditoriaCorrecoesTest.extractPublicKeysIsLinearWithManyBeginsAndNoEnd`; `Ataques16Test.lastActNeverHangsOrCrashes` |
 | Bibliotecas conferidas | SHA-256 de cada dependência e do Gradle wrapper | `gradle/verification-metadata.xml`, `gradle/wrapper/gradle-wrapper.properties` |
@@ -316,6 +323,23 @@ O que a app não garante, e onde isso está.
   Android normais, mesmo bloqueados, sobretudo se já foram desbloqueados desde que ligaram
   (fugas de 2024 e 2025). Desligado, as chaves não estão na memória. Para quem corre mais risco:
   desligar o telemóvel antes de o largar, e um sistema mais duro (GrapheneOS).
+- **A app não sabe sozinha se uma chave foi revogada ou prolongada (1.10).** Sem Internet, só sabe
+  o que lhe dás: "Ainda é válida?" ajuda a ir ver, mas uma revogação só chega quando importas a
+  chave atualizada.
+- **A chave do CERT.PT está fixada no código.** A confiança nela vem de quem fez a app, que conferiu
+  a impressão digital no keys.openpgp.org e na página do CERT.PT no Trusted Introducer (22 e
+  23-12-2026); o site do CNCS não abriu daqui. Por isso entra por verificar. Se o CERT.PT mudar de
+  chave, só uma versão nova da app traz a nova; até lá, ela aparece a vermelho, como "diz ser do
+  CERT.PT", e confirma-se por fora.
+- **O que os sites veem.** O keys.openpgp.org fica a saber o email ou a impressão digital que
+  procuras, e o teu endereço IP; o Trusted Introducer, o IP. O endereço fica no histórico do
+  navegador.
+- **Os avisos do email (o email repetido, e a chave que diz ser do CERT.PT) comparam emails, não
+  pessoas.** Leem o email como se vê no ecrã: com ou sem < >, entre aspas ou com sinais à volta, sem
+  os carateres invisíveis e com as letras de largura total passadas às normais. Um email parecido
+  (outro domínio, letras trocadas, "rn" por "m", um "с" cirílico no lugar do "c") não avisa, nem um
+  email escrito ao contrário com um controlo de direção, que o ecrã pode mostrar direito. Confirmar a
+  impressão digital continua a ser o que protege (`ChavesDeFora.emailsDe`).
 - **Auto-auditoria.** Quem fez a app auditou-a. É necessário, não é suficiente.
 
 ## 6. Em aberto
@@ -346,7 +370,8 @@ Já identificados e ainda não feitos.
 
 - O Android, o Keystore e o chip de segurança cumprem o que prometem.
 - PGPainless e BouncyCastle estão corretos.
-- Confirmas a impressão digital de cada contacto fora da app (em pessoa ou por chamada).
+- Confirmas a impressão digital de cada contacto fora da app (em pessoa ou por chamada); a do
+  CERT.PT, na página dele no Trusted Introducer ou com o próprio CERT.PT.
 - As palavras-passe são fortes, e as frases dos códigos também (as sorteadas pela app são).
 - O APK instalado é o oficial (o certificado confere).
 

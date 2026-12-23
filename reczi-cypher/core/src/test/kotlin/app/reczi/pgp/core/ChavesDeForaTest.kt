@@ -39,15 +39,23 @@ class ChavesDeForaTest {
 
     @Test
     fun emailDosUserIds() {
-        assertEquals("ana@exemplo.pt", ChavesDeFora.emailDe("Ana Silva <Ana@Exemplo.PT>"))
-        assertEquals("ana@exemplo.pt", ChavesDeFora.emailDe("ana@exemplo.pt"))
-        assertEquals("ana@exemplo.pt", ChavesDeFora.emailDe("Ana (casa) <ana@exemplo.pt>"))
-        assertEquals("cert@cert.pt", ChavesDeFora.emailDe("CERT.PT (CNCS) <cert@cert.pt>"))
-        assertNull(ChavesDeFora.emailDe("Ana Silva"))
-        assertNull(ChavesDeFora.emailDe("Ana <>"))
-        assertNull(ChavesDeFora.emailDe("Ana <ana silva@exemplo.pt>"))
-        // Com dois pares de < e >, conta o último, como em "Nome <email>".
-        assertEquals("b@exemplo.pt", ChavesDeFora.emailDe("<a@exemplo.pt> Bea <b@exemplo.pt>"))
+        fun e(uid: String) = ChavesDeFora.emailsDe(uid)
+        assertEquals(setOf("ana@exemplo.pt"), e("Ana Silva <Ana@Exemplo.PT>"))
+        assertEquals(setOf("ana@exemplo.pt"), e("ana@exemplo.pt"))
+        assertEquals(setOf("ana@exemplo.pt"), e("Ana (casa) <ana@exemplo.pt>"))
+        assertEquals(setOf("cert@cert.pt"), e("CERT.PT (CNCS) <cert@cert.pt>"))
+        assertEquals(emptySet(), e("Ana Silva"))
+        assertEquals(emptySet(), e("Ana <>"))
+        assertEquals(emptySet(), e("Ana <@exemplo.pt>"))
+        assertEquals(emptySet(), e("Ana <ana@>"))
+        // Conta tudo o que se lê como um email, e não só o último par de < >. Antes da correção,
+        // "<ana silva@…>" não dava nada e, com dois pares, só contava o último.
+        assertEquals(setOf("a@exemplo.pt", "b@exemplo.pt"), e("<a@exemplo.pt> Bea <b@exemplo.pt>"))
+        assertEquals(setOf("silva@exemplo.pt"), e("Ana <ana silva@exemplo.pt>"))
+        assertEquals(setOf("ana@exemplo.pt"), e("Ana ana@exemplo.pt"))
+        // A plica pode ser parte do email (O'Neill) ou estar à volta dele: contam as duas leituras.
+        assertEquals(setOf("o'neill@exemplo.pt"), e("O'Neill <O'Neill@exemplo.pt>"))
+        assertEquals(setOf("'ana@exemplo.pt", "ana@exemplo.pt"), e("Ana 'ana@exemplo.pt'"))
     }
 
     @Test
@@ -58,6 +66,37 @@ class ChavesDeForaTest {
         assertNull(ChavesDeFora.normalizarEmail(""))
         assertNull(ChavesDeFora.normalizarEmail("semarroba"))
         assertNull(ChavesDeFora.normalizarEmail("a@b@exemplo.pt"))
+        // Como se lê no ecrã: sem invisíveis, sem largura total, sem o ponto final; e não mais
+        // comprido do que um email pode ser.
+        assertEquals("ana@exemplo.pt", ChavesDeFora.normalizarEmail("ana@exem\u200bplo.pt"))
+        assertEquals("ana@exemplo.pt", ChavesDeFora.normalizarEmail("\uff41\uff4e\uff41\uff20exemplo.pt"))
+        assertEquals("ana@exemplo.pt", ChavesDeFora.normalizarEmail("ana@exemplo.pt."))
+        assertNull(ChavesDeFora.normalizarEmail("a".repeat(250) + "@exemplo.pt"))
+    }
+
+    /** Corre [bloco] numa thread à parte e falha se passar de [ms]; a thread é daemon, para não prender os testes. */
+    private fun <T> emMenosDe(ms: Long, bloco: () -> T): T {
+        var r: Result<T>? = null
+        val t = Thread { r = runCatching(bloco) }.apply { isDaemon = true; start() }
+        t.join(ms)
+        assertFalse(t.isAlive, "Demorou mais de $ms ms")
+        return r!!.getOrThrow()
+    }
+
+    /**
+     * Um user ID enorme (até 1 MiB, o máximo de um ficheiro na app) lê-se depressa: o cartão de cada
+     * contacto procura emails a cada desenho, e uma chave hostil não pode prender a app. Controlo:
+     * com o mesmo tamanho e um email lá dentro, encontra-o.
+     */
+    @Test
+    fun umUserIdEnormeLeSeDepressa() {
+        val n = 1 shl 20
+        val hostis = listOf(
+            "a".repeat(n), "@".repeat(n), "a@".repeat(n / 2), "a.".repeat(n / 2) + "@b",
+            "a".repeat(n / 2) + "@" + "b".repeat(n / 2), "<".repeat(n), "a@b ".repeat(n / 4),
+        )
+        for (uid in hostis) emMenosDe(2_000) { ChavesDeFora.emailsDe(uid) }
+        assertEquals(setOf("cert@cert.pt"), emMenosDe(2_000) { ChavesDeFora.emailsDe("x ".repeat(n / 2) + "cert@cert.pt") })
     }
 
     @Test
@@ -177,6 +216,50 @@ class ChavesDeForaTest {
         assertFalse(CertPt.impostora(Pgp.certificateOf(chave("Ana", "ana@exemplo.pt"))))
     }
 
+    /**
+     * Encontrado ao reler o código como um atacante: uma chave falsa escapava ao aviso se escrevesse
+     * o email de outra maneira (só contava o último par de < >, ou o user ID inteiro se fosse só um
+     * email). No ecrã, quem a vê lê "cert@cert.pt" na mesma.
+     */
+    @Test
+    fun umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira() {
+        fun falsa(uid: String) = PGPainless.extractCertificate(PGPainless.generateKeyRing().modernKeyRing(uid))
+        fun legivel(uid: String) = uid.map { if (it.code in 32..126) "$it" else "\\u%04x".format(it.code) }.joinToString("")
+        val disfarces = listOf(
+            "CERT.PT (CNCS) cert@cert.pt", // sem < >
+            "CERT.PT <cert@cert.pt> <outro@exemplo.pt>", // outro par no fim
+            "CERT.PT: cert@cert.pt.", // pontuação à volta
+            "CERT.PT \u00abcert@cert.pt\u00bb", // aspas angulares
+            "CERT.PT 'cert@cert.pt'", // plicas
+            "CERT.PT cert@cert.pt/", // um sinal colado ao fim
+            "CERT.PT\u00a0cert@cert.pt", // espaço sem quebra
+            "CERT.PT <cert@ce\u200brt.pt>", // espaço de largura zero no meio
+            "CERT.PT <\u2060cert@cert.pt\u200d>", // invisíveis nas pontas
+            "CERT.PT \uff43\uff45\uff52\uff54\uff20\uff43\uff45\uff52\uff54\uff0e\uff50\uff54", // letras de largura total
+        )
+        // Controlo: as mesmas formas com outro email, ou outro email parecido, não são marcadas.
+        for (uid in listOf("Ana (casa) ana@exemplo.pt", "Ana <ana@exemplo.pt> <rui@exemplo.pt>", "CERT.PT <xcert@cert.pt>",
+            "CERT.PT <a+cert@cert.pt>", "CERT.PT <cert@cert.pt.exemplo.com>")) {
+            assertFalse(CertPt.impostora(falsa(uid)), "Marcada sem razão: $uid")
+        }
+        val escaparam = disfarces.filterNot { CertPt.impostora(falsa(it)) }
+        assertTrue(escaparam.isEmpty(), "Escaparam ao aviso ${escaparam.size} de ${disfarces.size}: ${escaparam.map(::legivel)}")
+    }
+
+    /** O mesmo no aviso do email repetido (ponto 13), que usa a mesma leitura dos user IDs. */
+    @Test
+    fun oEmailRepetidoTambemSeVeSemSinais() {
+        fun chaveCom(uid: String) = PGPainless.extractCertificate(PGPainless.generateKeyRing().modernKeyRing(uid))
+        val v = Vault(MemoryStore())
+        v.addMyKey(chave("Rui", "rui@exemplo.pt"))
+        val semSinais = chaveCom("Ana ana@exemplo.pt")
+        val entreAspas = chaveCom("Bea «bea@exemplo.pt»")
+        v.importContacts(listOf(semSinais, entreAspas))
+        val s = v.snapshot()
+        val achados = listOf("ana@exemplo.pt", "bea@exemplo.pt").map { e -> ChavesDeFora.ondeEsta(e, s.myKeys, s.contacts).map { it.fingerprint } }
+        assertEquals(listOf(listOf(Pgp.fingerprint(semSinais)), listOf(Pgp.fingerprint(entreAspas))), achados)
+    }
+
     // ------------------------------------------------------------------ ponto 15: a validade e a atualização
 
     private fun ruiComAna(ana: PGPSecretKeyRing): Vault {
@@ -264,7 +347,11 @@ class ChavesDeForaTest {
         val depois = Pgp.info(cert, daqui11)
         assertFalse(depois.canEncrypt)
         assertTrue(depois.expires!!.after(daqui11)) // a principal ainda vale: era aqui que dizia "Válida até"
-        assertEquals(ChavesDeFora.Estado.NAO_ENCRIPTA, ChavesDeFora.validade(depois, daqui11).estado)
+        val v11 = ChavesDeFora.validade(depois, daqui11)
+        assertEquals(ChavesDeFora.Estado.NAO_ENCRIPTA, v11.estado)
+        // Diz quando acabou (a data da subchave de encriptação), e não "foi revogada (ou não existe)".
+        val acabou = v11.data
+        assertTrue(acabou != null && acabou.after(agora) && acabou.before(daqui11), "$acabou")
     }
 
     @Test
@@ -296,6 +383,9 @@ class ChavesDeForaTest {
         assertEquals(ChavesDeFora.Estado.SEM_PRAZO, estado(info(null)))
         assertEquals(ChavesDeFora.Estado.A_ACABAR, estado(info(400 * dia, encriptaAte = 5 * dia)))
         assertEquals(ChavesDeFora.Estado.NAO_ENCRIPTA, estado(info(400 * dia, encripta = false, encriptaAte = -dia)))
+        assertEquals(Date(agora.time - dia), ChavesDeFora.validade(info(400 * dia, encripta = false, encriptaAte = -dia), agora).data)
+        // Uma leitura feita antes de a subchave acabar (canEncrypt ainda true) não pode dar "-1 dia(s)".
+        assertEquals(ChavesDeFora.Estado.NAO_ENCRIPTA, estado(info(400 * dia, encripta = true, encriptaAte = -dia)))
         assertEquals(ChavesDeFora.Estado.NAO_ENCRIPTA, estado(info(null, encripta = false, encriptaAte = null)))
     }
 }

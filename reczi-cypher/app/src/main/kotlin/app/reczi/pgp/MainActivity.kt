@@ -1717,7 +1717,11 @@ class MainActivity : Activity(), Ui {
                 "NO MENU ☰ há ainda: Assinar (provar que foste tu, sem encriptar), Notas (só tuas, encriptadas), o backup completo " +
                 "e o bloqueio com PIN (e um PIN de pânico que apaga tudo). Os ficheiros encriptam-se em Escrever e abrem-se em Ler. " +
                 "Cada ecrã tem um botão \"? Ajuda\".\n\n" +
-                "A app não usa a Internet: és tu que copias ou partilhas o que ela produz."
+                "CERT.PT: a chave pública do CERT.PT (a equipa nacional de resposta a incidentes) vem com a app e entra nos " +
+                "contactos com a tua primeira chave, para lhe escreveres em PGP normal. Confirma-a antes de a verificares.\n\n" +
+                "A app não usa a Internet: és tu que copias ou partilhas o que ela produz. Três botões abrem o navegador, só " +
+                "depois de confirmares: procurar um email ou uma chave no keys.openpgp.org, e ver a impressão digital do " +
+                "CERT.PT no diretório Trusted Introducer."
         const val REQ_SAVE_ALL = 6
         const val KIND_BACKUP_ALL = "backupAll"
         /** Testar um backup sem o restaurar (1.7). */

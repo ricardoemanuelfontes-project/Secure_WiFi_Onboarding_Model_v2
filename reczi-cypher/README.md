@@ -6,13 +6,15 @@ App Android para encriptar e desencriptar mensagens com OpenPGP, compatível com
 - **Chaves**: criar (Curve25519: ed25519 + cv25519, ou RSA 4096 se precisares; válida 2 anos), importar a tua chave privada
   do computador, partilhar a chave pública, backup da privada, prolongar a validade.
 - **Contactos**: importar chaves públicas (colar, ficheiro ou partilhar a partir de outra app) e
-  verificar a impressão digital. Só se pode encriptar para contactos verificados.
+  verificar a impressão digital. Só se pode encriptar para contactos verificados. A chave do
+  CERT.PT vem com a app (1.10), e cada contacto tem "Ainda é válida?" com atualização da mesma chave.
 - **Encriptar**: para um ou vários destinatários, sempre também para ti, assinado por omissão.
   Também podes escolher só a tua própria chave (uma nota para ti).
 - **Desencriptar**: mostra o texto só depois de confirmar a integridade, e diz quem assinou.
   O botão "Responder" abre o Encriptar já com o remetente escolhido e com o formato usado da última
   vez com ele.
-- **Avisos de validade**: ao abrir, a app avisa das chaves que expiram nos próximos 30 dias.
+- **Avisos de validade**: ao abrir, a app avisa das chaves que expiram nos próximos 30 dias. Desde a
+  1.10, a validade conta também com a subchave de encriptação, que pode acabar antes da principal.
 - **Assinar e verificar** (sem encriptar): texto assinado em claro, pronto a enviar por email
   (por exemplo a um CERT), e ficheiros com a assinatura à parte (`nome.asc`, que o GnuPG verifica
   com `gpg --verify nome.asc nome`). Verifica textos assinados e ficheiros com `.asc` ou `.sig`.
@@ -175,6 +177,41 @@ a abrir e a escrever a versão 1, para quem ainda está na 1.8 e para as chaves 
 - **Os defeitos que os testes da 1.9 apanharam antes de sair** estão em [AUDITORIA.md](AUDITORIA.md)
   (secção 1.9), com as provas do defeito na 1.8 em
   [pesquisa/conversa_v2/](pesquisa/conversa_v2/LEIA-ME.md).
+
+## Da 1.9 para a 1.10
+
+A 1.10 instala-se por cima da 1.9 (é a mesma chave de assinatura) e não perde nada. O PGP normal, o
+código, o poema e a conversa privada não mudaram: quem ainda tem a 1.9 abre tudo o que a 1.10 escreve.
+São os pontos 13, 14 e 15 de [IDEIAS.md](IDEIAS.md), feitos sem Internet na app.
+
+- **A app continua sem permissão de Internet.** O que precisa da rede abre o navegador, e só depois de
+  confirmares, num aviso que diz o que o site fica a saber. São três endereços, montados pela app:
+  a pesquisa de um email e a chave de uma impressão digital no keys.openpgp.org, e a página do
+  CERT.PT no diretório Trusted Introducer.
+- **O email já está noutra chave?** Ao criar uma chave, a app avisa se o email já está numa chave tua
+  ou num contacto e pede confirmação. Lê o email como se vê no ecrã: sem contar maiúsculas, com ou
+  sem < >, entre aspas, com carateres invisíveis ou com letras de largura total. "Procurar este email no
+  keys.openpgp.org…" abre a pesquisa no navegador: o diretório só mostra chaves cujo dono confirmou o
+  email. Ao importar uma chave com o email de outro contacto ou de uma chave tua, a app também avisa,
+  antes de pedir a verificação.
+- **CERT.PT de origem.** A chave pública do CERT.PT (a equipa nacional de resposta a incidentes, no
+  CNCS) vem com a app, e a impressão digital está fixa no código:
+  `B83E AA3C F80B 25C8 7C65 184E 3AC9 DECE A0F7 ACFB`. Entra nos contactos com a tua primeira chave,
+  por verificar. Se a apagares, não volta (só uma vez depois de restaurares um backup noutro
+  telemóvel: essa escolha não vai no backup). O cartão tem "Ver no Trusted Introducer…", para a
+  confrontares com a que o diretório publica antes de carregares em "Coincide". Ao escreveres-lhe
+  em PGP normal, "Enviar por email…" já leva o endereço `cert@cert.pt`; um poema ou um código para o
+  CERT.PT é recusado, porque o CERT.PT não tem esta app. Uma chave que diga ser do CERT.PT sem ser
+  esta dá um aviso ao importar e fica a vermelho no cartão e ao verificar. Ela pode ser falsa, ou o
+  CERT.PT pode ter mudado de chave: confirma-a antes de a usares.
+- **A chave ainda é válida?** Em cada contacto. Diz o que a app sabe e deixa procurar a chave no
+  keys.openpgp.org pelo navegador. Depois importa-se o ficheiro descarregado. A atualização só aceita
+  a MESMA chave (a mesma impressão digital): pode prolongá-la ou revogá-la, nunca trocá-la por outra.
+- **Defeito corrigido.** A validade mostrada só contava a chave principal: uma chave cuja subchave
+  de encriptação acabou, ou foi revogada sozinha, aparecia como "Válida até…" (e, em Escrever, como
+  "expirada"). Agora o cartão diz "Já não serve para encriptar". O teste que o prova falhou com o ecrã da 1.9
+  ([pesquisa/chaves_de_fora/defeito-antes.txt](pesquisa/chaves_de_fora/defeito-antes.txt)); ver
+  [AUDITORIA.md](AUDITORIA.md), secção 1.10.
 
 ## Ajuda dentro da app
 
@@ -465,7 +502,9 @@ passa-o em pessoa. Os pormenores estão em `ConversaPrivada.kt` e no
 ## Segurança
 
 - **Sem Internet**: a app não tem acesso à rede. Os ficheiros só entram e saem quando os
-  escolhes. Permissões: `HIDE_OVERLAY_WINDOWS`, para esconder janelas de outras apps por cima
+  escolhes. Desde a 1.10, três botões pedem ao navegador que abra um endereço (keys.openpgp.org e a
+  página do CERT.PT no Trusted Introducer), sempre depois de um aviso que diz o que o site fica a
+  saber; a app não recebe nada dessa ligação. Permissões: `HIDE_OVERLAY_WINDOWS`, para esconder janelas de outras apps por cima
   desta (Android 12+), e `CAMERA`, pedida só
   quando carregas em "Ler QR" (as imagens não são guardadas, e podes recusar e usar uma fotografia).
 - **Chaves privadas protegidas em duas camadas**:
@@ -559,7 +598,7 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
 - **Outras apps no mesmo telemóvel**: as proteções descritas em Segurança (capturas, janelas por
   cima, teclado, preenchimento automático, área de transferência, acessibilidade).
 - **Fugas pela rede**: a app não tem permissão de Internet, por isso o Android não a deixa abrir
-  ligações.
+  ligações. Os três endereços da 1.10 abrem-se no navegador, e só depois de confirmares.
 - **Bibliotecas adulteradas na compilação**: conferidas por SHA-256.
 
 **Não protege contra:**
@@ -710,6 +749,23 @@ teste; todos têm agora um teste que falha sem a correção. Estragou-se de prop
 (27 mutações, 24 no núcleo e 3 na app), e os testes apanharam 26, cada uma pelo teste que lhe estava
 destinado. A que sobrou é equivalente: tira uma linha que só servia para pedir a palavra-passe mais
 cedo. Resultados em
+[AUDITORIA.md](AUDITORIA.md).
+
+**`ChavesDeForaTest`** (núcleo, 1.10, 20 funções de teste), com **`ChavesDeForaAppTest`** (app, 10)
+e `PrivacyFlowTest`, atacam o que a 1.10 trouxe:
+
+- uma atualização com outra chave, uma cópia velha por cima de uma nova, e uma revogação;
+- uma cópia trocada da chave do CERT.PT, e uma chave que diz ser dele sem o ser;
+- o CERT.PT depois do PIN de pânico, depois de apagado, e antes de haver uma chave tua;
+- emails escritos com maiúsculas e espaços, e um email com `+` e `@` no endereço da pesquisa;
+- o navegador aberto sem confirmação.
+
+Encontraram um defeito que vinha de trás (a validade só contava a chave principal), provado com o
+teste a falhar antes da correção, e dois conflitos do desenho novo com defesas antigas (o PIN de
+pânico e as preferências em claro), que mudaram o desenho. Ao reler o código novo como um atacante,
+apareceu um buraco no aviso de chave falsa: o email do CERT.PT escrito de outra maneira (sem < >,
+com um carater invisível, em letras de largura total) não era marcado. Fechou-se antes de sair, com
+o teste a falhar primeiro e uma leitura em tempo linear, medida com um user ID de 1 MiB. «MUTAÇÕES» Resultados em
 [AUDITORIA.md](AUDITORIA.md).
 
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um

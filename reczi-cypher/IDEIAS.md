@@ -71,12 +71,14 @@ novo (ponto 3).
 11. Feito em dezembro: a Quinas contra as ferramentas de 2026. Caem 3 voltas das 21, e a 4.ª
     aguentou (`pesquisa/cifras/FERRAMENTAS_2026.md`).
 12. Feito na 1.9: as chaves saltadas da conversa privada apagam-se ao fim de 7 dias (a tua escolha).
-13. Pedido teu: ao criar uma chave, avisar se o email já existe (na app e nos diretórios públicos).
-14. Pedido teu: o CERT.PT já instalado na app, com o email e a chave.
-15. Pedido teu: um botão "A chave ainda é válida?" em cada contacto, com atualização.
+13. Feito na 1.10: ao criar uma chave, a app avisa se o email já existe (na app; nos diretórios
+    públicos, pelo navegador).
+14. Feito na 1.10: o CERT.PT de origem na app, com o email e a chave.
+15. Feito na 1.10: "Ainda é válida?" em cada contacto, com atualização da mesma chave.
 16. Pedido teu: passar a chave pública de um telemóvel para outro por NFC.
 
-A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito). Os
+A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
+feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
 pontos 13 a 15 são **sem Internet** (decisão tua de 22-12-2026: a parte da rede vai pelo navegador).
 Os pontos 6 a 16 estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e
 do email, e entraram a teu pedido.
@@ -541,6 +543,30 @@ WKD) e atualizava sozinha. O que custa:
 **Decisão (22-12-2026): sem Internet** ("não ter ligação à Internet é o melhor"). O navegador faz a
 parte da rede, e a app continua sem a permissão de Internet.
 
+**Feito na 1.10 (23-12-2026).** Ver a secção 1.10 do `AUDITORIA.md`. Onde ficou diferente do plano
+acima, e porquê:
+- **O CERT.PT entra com a tua primeira chave, e não na instalação.** A primeira versão punha-o logo
+  ao abrir a app, e a suite apanhou dois conflitos com defesas antigas: depois do PIN de pânico, o
+  armazenamento tem de ficar vazio, e nas preferências do Android só pode ficar "welcomed". Agora a
+  marca fica dentro do cofre, e um cofre sem chaves tuas não recebe nada. Se o apagares, não volta;
+  depois de restaurar um backup noutro telemóvel, volta uma vez (a marca não vai no backup, como as
+  outras preferências).
+- **O email do CERT.PT** vai escrito em "Enviar por email…" quando a mensagem encriptada é para
+  ele. Um poema ou um código para o CERT.PT é recusado, porque ele não tem a app. Em "Assinar e
+  verificar" ficou tudo como estava (o plano punha lá o email do CERT.PT): é a parte do email, e
+  mexi o mínimo. Fica por fazer, se quiseres.
+- **Para confirmar a impressão digital**, o cartão do CERT.PT tem "Ver no Trusted Introducer…" (a
+  página dele no diretório, conferida a 22 e 23-12-2026). O site do CNCS continua sem abrir daqui.
+- **Uma chave que diga ser do CERT.PT sem ser a fixada** dá um aviso ao importar e fica a vermelho
+  no cartão e ao verificar. Pode ser falsa, ou o CERT.PT pode ter mudado de chave: confirma-se por fora, e a versão
+  seguinte da app traz a nova.
+- **O aviso do email repetido também aparece ao importar** uma chave com o email de outro contacto
+  ou de uma chave tua (a mesma defesa em todos os caminhos).
+- **Um defeito encontrado pelo caminho:** a validade mostrada só contava a chave principal. Uma chave
+  cuja subchave de encriptação acabou, ou foi revogada sozinha, aparecia como "Válida até…" (e, em
+  Escrever, como "expirada"). O teste que o prova falhou antes da correção
+  (`pesquisa/chaves_de_fora/defeito-antes.txt`).
+
 ### 16. Passar a chave pública por NFC (pedido teu, no fim da lista)
 
 Pergunta de 22-12-2026: dá para passar a chave pública de um telemóvel para outro por NFC? Dá.
@@ -618,7 +644,10 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 | Os três ataques de 2026 ao Double Ratchet | Testados: nenhum passa, e há um teste para cada um (`AUDITORIA.md`) |
 | As chaves saltadas da conversa privada não têm prazo | Ponto 12 |
 | A Quinas não tinha sido atacada com as ferramentas automáticas de hoje | Feito (ponto 11): caem 3 das 21 voltas, margem de 7× |
-| A cópia antiga da chave do CERT.PT expirou a 18-11-2026 | A mesma chave foi prolongada até 17-11-2031: importar por cima. Depois, pontos 14 e 15 |
+| A cópia antiga da chave do CERT.PT expirou a 18-11-2026 | Feito na 1.10: a app traz a cópia prolongada até 17-11-2031 (ponto 14), e "Ainda é válida?" importa as seguintes (ponto 15) |
+| A validade mostrada só contava a chave principal (encontrado na 1.10) | Feito na 1.10: conta a subchave de encriptação, no cartão, no aviso ao abrir e em Escrever |
+| Uma chave falsa do CERT.PT escapava ao aviso com o email escrito de outra maneira (encontrado na 1.10, antes de sair) | Feito na 1.10: o email lê-se como se vê no ecrã, em tempo linear |
+| Um nome com controlos de direção (U+202E) pode aparecer trocado no ecrã, em toda a app: "\u202Etp.trec@trec" pode mostrar-se como "cert@cert.pt" | Por fazer: mostrar os nomes sem esses controlos, ou avisar quando os tiverem. Mexe em todos os ecrãs que mostram nomes; precisa do teu OK. Até lá, a impressão digital é o que protege |
 | O PGP não resiste a um computador quântico | Esperar: não se mexe no PGP, e o PGP pós-quântico está partido em dois formatos. As camadas do código já resistem |
 
 ## Parado: menu de email
@@ -693,6 +722,14 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Pontos 13, 14 e 15 (1.10.0), sem Internet na app.** Ver a secção 13, 14 e 15, e a secção da 1.10
+  no `AUDITORIA.md`.
+  - **Email repetido:** aviso ao criar uma chave e ao importar; a pesquisa no keys.openpgp.org só
+    pelo navegador, depois de um aviso.
+  - **CERT.PT de origem:** a chave fixada no código, que entra com a primeira chave tua; o email já
+    escrito; chaves falsas a vermelho.
+  - **"Ainda é válida?":** a atualização só aceita a mesma impressão digital, e a validade conta com
+    a subchave de encriptação (o defeito da 1.9 está provado).
 - **Pontos 6 e 12 (1.9.0).** Ver as secções 6 e 12, e a secção da 1.9 no `AUDITORIA.md`.
   - **Conversa privada ligada às chaves PGP (versão 2):** o começo junta o código às subchaves
     Curve25519 das duas chaves PGP (Noise KKpsk0, negável), e depois segue o Double Ratchet. Quem só

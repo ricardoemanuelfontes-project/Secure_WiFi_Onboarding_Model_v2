@@ -1,0 +1,11 @@
+ChavesDeForaTest (núcleo), corrido com o código do commit b8be54a e só os testes mudados (os dois testes
+novos acrescentados e os da validade reforçados), a 23-12-2026, antes de corrigir a leitura dos emails.
+Saída de tools/falhas_junit.py, lida do XML do JUnit:
+
+app.reczi.pgp.core.ChavesDeForaTest: 19 funções de teste, 2 falharam
+- oEmailRepetidoTambemSeVeSemSinais: java.lang.AssertionError: java.lang.AssertionError: expected:<[[057C5B6CC35C4C909A244AFC14A6EA8EA381C4F6], [FFAF9166C8C1C381FCFE92DFCD38B6C33EC0D2D0]]> but was:<[[], []]>
+- umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira: java.lang.AssertionError: java.lang.AssertionError: Escaparam ao aviso 10 de 10: [CERT.PT (CNCS) cert@cert.pt, CERT.PT <cert@cert.pt> <outro@exemplo.pt>, CERT.PT: cert@cert.pt., CERT.PT \u00abcert@cert.pt\u00bb, CERT.PT 'cert@cert.pt', CERT.PT cert@cert.pt/, CERT.PT\u00a0cert@cert.pt, CERT.PT <cert@ce\u200brt.pt>, CERT.PT <\u2060cert@cert.pt\u200d>, CERT.PT \uff43\uff45\uff52\uff54\uff20\uff43\uff45\uff52\uff54\uff0e\uff50\uff54]
+
+As formas que escaparam estão escritas com \u para os carateres fora do ASCII: espaço sem quebra
+(00a0), espaço de largura zero (200b), word joiner (2060), zero width joiner (200d), aspas
+angulares (00ab, 00bb) e letras de largura total (ff43...).

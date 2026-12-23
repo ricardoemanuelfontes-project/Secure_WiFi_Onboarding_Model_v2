@@ -8,7 +8,7 @@ Antes de escrever, confere que o certificado que assinou o APK é o documentado 
 tools/auditar-apk.sh exige). Se não for, para sem escrever nada.
 
 Uso (a partir de reczi-cypher/, com ANDROID_HOME definido):
-  python3 tools/preparar-entrega.py 1.9.0 PASTA_DE_SAIDA \\
+  python3 tools/preparar-entrega.py 1.10.0 PASTA_DE_SAIDA \\
       app/build/outputs/apk/release/app-release.apk core/build/libs/reczi-desfazer.jar
 """
 import hashlib

@@ -8,6 +8,9 @@ BT="${ANDROID_HOME:?Define ANDROID_HOME}/build-tools/35.0.0"
 # Certificado da 1.5 em diante. O das versões até à 1.4.6 (2c4c4454…5187c394) perdeu-se com a chave:
 # ver "Da 1.4.6 para a 1.5" no README.
 EXPECTED_CERT="2330f3130de47f4945bd24d6c447ef62f3de72d024d54036158a2b2bf7a724c3"
+# Da 1.10 em diante: a chave pública do CERT.PT que vem com a app (core/src/main/resources/.../cert-pt.asc).
+# A app só a aceita com a impressão digital fixa no código (CertPt.FINGERPRINT); aqui confere-se o ficheiro inteiro.
+EXPECTED_CERTPT="7543ccc8f120ef22b7f5e412cf7ef3afba3f6a1a427fc02a64832e3f28652eb6"
 fails=0
 ok()   { printf '  ok    %s\n' "$1"; }
 bad()  { printf '  FALHA %s\n' "$1"; fails=$((fails + 1)); }
@@ -64,6 +67,9 @@ echo "== Conteúdo"
 check "sem bibliotecas nativas (lib/)" "! grep -q '^lib/' '$TMP/files.txt'"
 check "sem chaves ou certificados soltos (.p12 .jks .keystore .pem .key)" "! grep -q -i -E '\.(p12|pfx|jks|keystore|bks|pem|key)$' '$TMP/files.txt'"
 check "sem configuração de serviços na cloud (google-services, firebase)" "! grep -q -i -E 'google-services|firebase|crashlytics' '$TMP/files.txt'"
+certpt="$( { unzip -p "$APK" app/reczi/pgp/core/cert-pt.asc 2>/dev/null || true; } | sha256sum | cut -d' ' -f1)"
+echo "  chave do CERT.PT: $certpt"
+check "a chave do CERT.PT que vem com a app é a fixada" "[ '$certpt' = '$EXPECTED_CERTPT' ]"
 mkdir "$TMP/x"; unzip -q -o "$APK" 'classes*.dex' -d "$TMP/x"
 cat "$TMP"/x/classes*.dex > "$TMP/all.dex"
 check "sem bibliotecas de testes (junit, robolectric, mockito)" "! grep -a -q -E 'org/junit/|org/robolectric/|org/mockito/' '$TMP/all.dex'"
