@@ -77,11 +77,13 @@ novo (ponto 3).
 15. Feito na 1.10: "Ainda é válida?" em cada contacto, com atualização da mesma chave.
 16. Feito na 1.11: passar a chave pública de um telemóvel para outro por NFC (um toque para cada
     sentido).
+17. Proposta: um disfarce de conversa com quem recebe. A pesquisa está feita, e precisa do teu OK
+    (`pesquisa/conversa_disfarce/PESQUISA.md`).
 
 A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
 pontos 13 a 15 são **sem Internet** (decisão tua de 22-12-2026: a parte da rede vai pelo navegador).
-Os pontos 6 a 16 estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e
+Os pontos 6 a 17 estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e
 do email, e entraram a teu pedido.
 
 ## 0. Do teu lado
@@ -617,6 +619,38 @@ Pergunta de 22-12-2026: dá para passar a chave pública de um telemóvel para o
   (developer.android.com/develop/connectivity/nfc/hce); um exemplo de HCE com leitor
   (github.com/grundid/host-card-emulation-sample).
 
+### 17. Um disfarce de conversa com quem recebe (proposta; precisa do teu OK)
+
+Pergunta de 23-12-2026: o poema não devia ser o único disfarce. Devia haver um de conversa com a
+pessoa de destino? A pesquisa está em `pesquisa/conversa_disfarce/PESQUISA.md`, e as contas saem de
+um script (`contas.py`, na mesma pasta).
+
+- **A ideia faz sentido:** conversar todos os dias é normal, e mandar poemas todos os dias não é.
+- **O obstáculo é o tamanho:**
+  - "Chego às 8." na conversa privada ocupa 96 bytes, e só 12 são texto;
+  - em conversa natural (1 a 3 bits por palavra), dá 256 a 768 palavras;
+  - uma mensagem de WhatsApp tem, em média, 5,2 a 6,5 palavras.
+- **A conversa da 1.6 caiu por três razões:** o tamanho (levava o PGP por dentro), não segurava o fio
+  (48 pessoas numa mensagem) e usava palavras que hoje são proibidas (dias, horas, convites).
+- **Proposta:**
+  - **A.** Uma conversa privada compacta: "Chego às 8." com 22 a 56 bytes, conforme a catraca anda.
+    É uma cifra nova, e discute-se antes de fazer.
+  - **B.** Ler sem saber como foi escrito: um hash com chave por frase (Hopper, Langford e von Ahn,
+    2002). O formato fica pequeno e fixo, e o gerador pode melhorar sem formatos novos.
+  - **C.** Um gerador com as mesmas pessoas, os mesmos temas e o mesmo estilo em cada contacto, e
+    respostas que seguem o fio.
+  - **D.** À parte, senhas combinadas: frases normais com um significado combinado, sem cifra.
+- **Mesmo assim, cada mensagem secreta fica uma mensagem comprida:** 60 a 180 palavras na compacta,
+  quando a catraca não anda. Uma mensagem de tamanho normal não chega sequer para a etiqueta.
+- **Medir primeiro, em Python,** como no ponto 7. Só entra na app se ganhar, e com o teu OK.
+- **Por decidir (teu):**
+  - um segundo disfarce, que seria uma exceção ao ponto 10;
+  - a cifra compacta, e quando anda a catraca;
+  - a leitura por hash, ou como o poema;
+  - o contexto do par: nomes verdadeiros, ou só sorteados;
+  - o corpus para medir;
+  - as senhas combinadas.
+
 Porquê esta ordem:
 - O 6 fechava o maior limite do que é novo (feito na 1.9, negável).
 - O 12 era pequeno e fechava uma recomendação da especificação (feito na 1.9, 7 dias).
@@ -626,6 +660,8 @@ Porquê esta ordem:
 - O 13, o 14 e o 15 ficam no fim, como pediste. Sem Internet, são pequenos.
 - O 16 (NFC) vem depois deles: é o único que acrescenta uma permissão nova (a de NFC). Feito na
   1.11.
+- O 17 (conversa) precisa de uma cifra nova e de medida, por isso vem depois de decidires. Pode
+  andar junto com o 7, porque os dois mexem no gerador.
 
 ## O que a pesquisa de dezembro mudou
 
