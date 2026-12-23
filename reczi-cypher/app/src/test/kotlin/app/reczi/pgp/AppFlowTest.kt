@@ -449,9 +449,10 @@ class AppFlowTest {
         }
 
         val (shown, file) = save("backup.rczbak")
+        // 1.10: o contacto é o CERT.PT, que entra com a primeira chave (ponto 14).
         assertTrue(shown, shown.contains("Ensaio de restauro: o ficheiro abre com a palavra-passe e tem 1 chave (Ana <ana@exemplo.pt>), " +
-            "0 contactos, 0 códigos secretos e 0 notas."))
-        assertEquals(BackupContents(listOf("Ana <ana@exemplo.pt>"), 0, 0, 0), Vault.inspectBackup(file, "frase comprida do backup".toCharArray()))
+            "1 contacto, 0 códigos secretos e 0 notas."))
+        assertEquals(BackupContents(listOf("Ana <ana@exemplo.pt>"), 1, 0, 0), Vault.inspectBackup(file, "frase comprida do backup".toCharArray()))
 
         val ana = activity.vault.myKeys().single()
         val rui = Pgp.generate("Rui", "rui@exemplo.pt", pass.toCharArray())

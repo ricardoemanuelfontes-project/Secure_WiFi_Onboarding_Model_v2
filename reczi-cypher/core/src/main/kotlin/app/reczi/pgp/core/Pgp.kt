@@ -69,6 +69,11 @@ data class KeyInfo(
     val revoked: Boolean,
     val canEncrypt: Boolean,
     val canSign: Boolean,
+    /**
+     * Até quando se pode encriptar para esta chave: a subchave de encriptação pode acabar antes da
+     * principal (1.10, ponto 15). Null se não acaba, ou se não há subchave de encriptação.
+     */
+    val encryptUntil: Date? = null,
 )
 
 sealed interface SignatureStatus {
@@ -432,7 +437,21 @@ object Pgp {
             revoked = !i.revocationState.isNotRevoked(),
             canEncrypt = i.isUsableForEncryption,
             canSign = i.isUsableForSigning,
+            // Só lê: a data mais tardia das subchaves de encriptação, sem passar a da principal.
+            encryptUntil = encryptUntil(i),
         )
+    }
+
+    /**
+     * Até quando se pode encriptar (só lê). Null se não há subchave de encriptação ou se a PGPainless
+     * não a consegue avaliar nesta data (p. ex. a ligação foi assinada depois): fica a data da principal.
+     */
+    private fun encryptUntil(i: org.pgpainless.key.info.KeyRingInfo): Date? = try {
+        i.getExpirationDateForUse(KeyFlag.ENCRYPT_COMMS)
+    } catch (e: Exception) {
+        null
+    } catch (e: AssertionError) {
+        null
     }
 
     /**

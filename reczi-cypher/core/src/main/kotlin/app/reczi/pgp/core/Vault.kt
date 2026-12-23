@@ -279,6 +279,69 @@ class Vault(private val store: Store) {
         return ImportResult(added, updated, rejected)
     }
 
+    /** O que uma atualização mudou: a chave antes e depois, e se o ficheiro trazia alguma coisa nova. */
+    data class Atualizacao(val antes: KeyInfo, val depois: KeyInfo, val guardada: Boolean)
+
+    /**
+     * Ponto 15 (1.10): atualiza a chave de UM contacto com um ficheiro (p. ex. o .asc que o
+     * navegador descarregou do keys.openpgp.org). Só aceita a MESMA chave, com a mesma impressão
+     * digital: uma atualização pode prolongar a validade, trazer subchaves ou assinaturas novas do
+     * próprio dono, ou revogar, mas nunca trocar a chave por outra. As outras chaves do ficheiro
+     * são ignoradas (não entram como contactos novos), e uma cópia mais velha não desfaz nada:
+     * junta-se à que já está.
+     */
+    @Synchronized
+    fun atualizarContacto(fingerprint: String, certs: List<PGPPublicKeyRing>): Atualizacao {
+        val guardado = load(PUB + fingerprint) ?: throw PgpError("Este contacto já não existe.")
+        val antes = PGPainless.readKeyRing().publicKeyRing(guardado)
+            ?: throw PgpError("A chave guardada deste contacto está estragada: importa-a de novo.")
+        val nova = certs.firstOrNull { Pgp.fingerprint(it) == fingerprint }
+            ?: throw PgpError(
+                "Este ficheiro não traz a chave deste contacto: a impressão digital não é a mesma. Uma atualização só pode " +
+                    "prolongar ou revogar a MESMA chave; uma chave diferente nunca a substitui (se a pessoa mudou de chave, " +
+                    "importa a nova como um contacto novo e confirma a impressão digital com ela)."
+            )
+        val depois = Pgp.cleanCertificate(PGPainless.mergeCertificate(antes, nova), requireUsable = false)
+        val mudou = !depois.encoded.contentEquals(antes.encoded)
+        if (mudou) save(PUB + fingerprint, depois.encoded)
+        return Atualizacao(Pgp.info(antes), Pgp.info(depois), mudou)
+    }
+
+    /**
+     * Ponto 14 (1.10): a chave do CERT.PT que vem com a app. Se já estiver nos contactos, junta-lhe
+     * a cópia desta versão da app (é a mesma chave: só pode prolongar ou revogar). Se não estiver,
+     * só a junta com [juntar] (a app pede isso uma vez; se a pessoa a apagar, não volta sozinha).
+     * Devolve true se a juntou agora. Não a marca como verificada: a impressão digital confirma-se
+     * à parte, como a de qualquer contacto.
+     */
+    @Synchronized
+    fun certPt(juntar: Boolean): Boolean {
+        val chave = CertPt.chave()
+        if (load(PUB + CertPt.FINGERPRINT) != null) {
+            atualizarContacto(CertPt.FINGERPRINT, listOf(chave))
+            return false
+        }
+        if (!juntar) return false
+        return CertPt.FINGERPRINT in importContacts(listOf(chave)).added
+    }
+
+    /**
+     * Ponto 14 (1.10): o CERT.PT nesta [versao] da app. A app chama-a ao abrir o cofre e depois de
+     * cada mudança. Num cofre sem chaves tuas não faz nada nem escreve nada: o PIN de pânico deixa o
+     * cofre vazio e assim fica. Na primeira vez com uma chave tua, junta o CERT.PT aos contactos; numa
+     * versão nova da app, só junta a cópia nova à que lá estiver (se a apagaste, não volta). A marca
+     * fica nas preferências do cofre, que não vão nos backups: depois de restaurar um backup noutro
+     * telemóvel, o CERT.PT volta a entrar uma vez. Devolve true se o juntou agora.
+     */
+    @Synchronized
+    fun certPtNestaVersao(versao: String): Boolean {
+        val feita = prefs()[PREF_CERTPT]
+        if (feita == versao || store.names().none { it.startsWith(SEC) }) return false
+        val juntou = certPt(juntar = feita == null)
+        setPrefs(mapOf(PREF_CERTPT to versao))
+        return juntou
+    }
+
     @Synchronized
     fun deleteContact(fingerprint: String) {
         remove(PUB + fingerprint)
@@ -1025,6 +1088,8 @@ class Vault(private val store: Store) {
     private inline fun succeeds(block: () -> Unit): Boolean = orNull { block(); true } ?: false
 
     companion object {
+        /** Preferência do cofre: a versão da app em que o CERT.PT foi visto pela última vez (1.10). */
+        const val PREF_CERTPT = "certPt"
         private const val SEC = "sec-"
         private const val PUB = "pub-"
         private const val VERIFIED = "verified"

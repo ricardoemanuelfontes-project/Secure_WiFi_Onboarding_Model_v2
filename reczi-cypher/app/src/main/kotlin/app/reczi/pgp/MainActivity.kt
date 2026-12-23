@@ -53,6 +53,8 @@ import app.reczi.pgp.core.CodeWords
 import app.reczi.pgp.core.Contact
 import app.reczi.pgp.core.DecryptResult
 import app.reczi.pgp.core.Disguise
+import app.reczi.pgp.core.CertPt
+import app.reczi.pgp.core.ChavesDeFora
 import app.reczi.pgp.core.KeyInfo
 import app.reczi.pgp.core.Lock
 import app.reczi.pgp.core.Pgp
@@ -220,6 +222,8 @@ class MainActivity : Activity(), Ui {
                     runCatching { QuickPass(this).moveIntoVault() }
                     // 1.9, ponto 12: as chaves de mensagens saltadas com 7 dias ou mais saem do cofre.
                     runCatching { vault.purgeChats() }
+                    // 1.10, ponto 14: o CERT.PT entra nos contactos uma vez; cada versão nova junta-lhe a cópia que traz.
+                    runCatching { certPtNestaVersao() }
                     Result.success(vault.snapshot())
                 }
             } catch (e: Exception) {
@@ -452,7 +456,9 @@ class MainActivity : Activity(), Ui {
     private fun warnExpiring(s: Snapshot) {
         val lines = s.myKeys.map { "A tua chave" to it.info }
             .plus(s.contacts.filter { it.verified }.map { "Contacto" to it.info })
-            .mapNotNull { (who, info) -> daysLeft(info)?.takeIf { it in 0..EXPIRY_WARN_DAYS }?.let { "$who ${info.userId}: faltam $it dia(s)" } }
+            .mapNotNull { (who, info) ->
+                ChavesDeFora.validade(info).takeIf { it.estado == ChavesDeFora.Estado.A_ACABAR }?.let { "$who ${info.userId}: faltam ${it.dias} dia(s)" }
+            }
         if (lines.isEmpty()) return
         alert(
             "Chaves quase a expirar",
@@ -461,16 +467,28 @@ class MainActivity : Activity(), Ui {
         )
     }
 
-    /** Dias até a chave expirar (negativo se já expirou); null se não tem data ou foi revogada. */
-    private fun daysLeft(info: KeyInfo): Long? {
-        val expires = info.expires ?: return null
-        if (info.revoked) return null
-        return Math.floorDiv(expires.time - System.currentTimeMillis(), 24 * 3600_000L)
+    /**
+     * Ponto 14 (1.10): o CERT.PT nesta versão da app (ver [Vault.certPtNestaVersao]). Num cofre sem
+     * chaves tuas não faz nada; a marca fica no cofre, não nas preferências do Android.
+     */
+    private fun certPtNestaVersao() {
+        vault.certPtNestaVersao(versionCode().toString())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun versionCode(): Long {
+        val i = packageManager.getPackageInfo(packageName, 0)
+        return if (Build.VERSION.SDK_INT >= 28) i.longVersionCode else i.versionCode.toLong()
     }
 
     /** Altera o cofre em segundo plano e volta a mostrar o separador com os dados novos. */
     internal fun <T> change(label: String, task: () -> T, done: (T) -> Unit = {}) {
-        work(label, { task() to vault.snapshot() }) { (r, s) ->
+        work(label, {
+            val r = task()
+            // 1.10, ponto 14: com a primeira chave tua (criada, importada ou restaurada), entra o CERT.PT.
+            runCatching { certPtNestaVersao() }
+            r to vault.snapshot()
+        }) { (r, s) ->
             snap = s
             screens[current].refresh()
             done(r)
@@ -994,6 +1012,20 @@ class MainActivity : Activity(), Ui {
                 "Confirma-a com o dono da chave por outro meio (em pessoa, chamada de voz...): as letras e números ou as palavras, " +
                 "tanto faz, mas todas. Ele vê as dele em Chaves > Mostrar QR. Só carrega em \"Coincide\" se for exatamente igual."
         })
+        // 1.10, ponto 14: o CERT.PT confirma-se por outro caminho; uma chave que diz ser dele sem o ser fica a vermelho.
+        val contact = snap.contacts.firstOrNull { it.info.fingerprint == info.fingerprint }
+        when {
+            info.fingerprint == CertPt.FINGERPRINT -> box.addView(TextView(this).apply {
+                text = "\nEsta é a chave do CERT.PT que vem com a app (a impressão digital está fixa no código). " +
+                    "Confirma-a por outro caminho: está publicada no diretório Trusted Introducer (no cartão do CERT.PT, " +
+                    "\"Ver no Trusted Introducer…\")."
+            })
+            contact != null && CertPt.impostora(contact.cert) -> box.addView(TextView(this).apply {
+                text = "\nATENÇÃO: esta chave diz ser do CERT.PT, mas NÃO é a chave do CERT.PT que vem com a app. " +
+                    "Não carregues em \"Coincide\" sem confirmares a impressão digital com o CERT.PT."
+                setTextColor(red)
+            })
+        }
         val d = AlertDialog.Builder(this).setTitle("Verificar destinatário").setView(scroll(box))
             .setPositiveButton("Coincide") { _, _ ->
                 change("A guardar…", { vault.setVerified(info.fingerprint, true) })
@@ -1114,6 +1146,7 @@ class MainActivity : Activity(), Ui {
                         KIND_PRIVATE -> keys.importPrivate(bytes)
                         KIND_PUBLIC -> contacts.importPublic(bytes)
                         KIND_MESSAGE -> dec.loadFile(bytes)
+                        else -> if (kind != null && kind.startsWith(KIND_UPDATE)) contacts.importUpdate(kind.removePrefix(KIND_UPDATE), bytes)
                     }
                 }
             }
@@ -1419,16 +1452,32 @@ class MainActivity : Activity(), Ui {
      * Abre a app de email com o texto no corpo, em texto simples. Mantém as linhas tal e qual,
      * o que importa nas assinaturas: um email em HTML ou com linhas reformatadas deixa de verificar.
      */
-    internal fun email(text: String, subject: String = "") {
+    internal fun email(text: String, subject: String = "", to: List<String> = emptyList()) {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_TEXT, text)
             .apply { if (subject.isNotEmpty()) putExtra(Intent.EXTRA_SUBJECT, subject) }
+            // 1.10, ponto 14: o destinatário já escrito (só o do CERT.PT, que está fixo no código).
+            .apply { if (to.isNotEmpty()) putExtra(Intent.EXTRA_EMAIL, to.toTypedArray()) }
         // Só apps de email (as que tratam "mailto:").
         send.selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
         try {
             startActivity(Intent.createChooser(send, "Enviar por email"))
         } catch (e: android.content.ActivityNotFoundException) {
             alert("Email", "Não encontrei nenhuma app de email. Usa Copiar e cola no teu email (em texto simples, não em HTML).")
+        }
+    }
+
+    /**
+     * Pontos 13 e 15 (1.10): abre um endereço no navegador, mas só depois de dizer o que o site fica
+     * a saber. A app continua sem Internet: quem faz a ligação é o navegador.
+     */
+    internal fun openInBrowser(title: String, whatTheSiteLearns: String, url: String) {
+        confirm(title, "$whatTheSiteLearns\n\nQuem faz a ligação é o navegador: a app continua sem Internet.\n\n$url", "Abrir") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (e: android.content.ActivityNotFoundException) {
+                alert(title, "Não encontrei nenhum navegador. O endereço é:\n$url")
+            }
         }
     }
 
@@ -1608,14 +1657,18 @@ class MainActivity : Activity(), Ui {
 
     internal fun validity(info: KeyInfo): Pair<String, Int?> {
         val fmt = DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.forLanguageTag("pt-PT"))
-        val expires = info.expires
-        return when {
-            info.revoked -> "REVOGADA - não uses esta chave" to red
-            expires != null && expires.before(Date()) -> "EXPIRADA em ${fmt.format(expires)}" to red
-            expires != null && (daysLeft(info) ?: Long.MAX_VALUE) <= EXPIRY_WARN_DAYS ->
-                "Expira em ${daysLeft(info)} dia(s), a ${fmt.format(expires)}" to orange
-            expires != null -> "Válida até ${fmt.format(expires)}" to null
-            else -> "Sem data de validade" to null
+        // 1.10, ponto 15: a regra está no núcleo e conta com a subchave de encriptação.
+        val v = ChavesDeFora.validade(info)
+        val date = v.data?.let { fmt.format(it) }
+        return when (v.estado) {
+            ChavesDeFora.Estado.REVOGADA -> "REVOGADA - não uses esta chave" to red
+            ChavesDeFora.Estado.EXPIRADA -> "EXPIRADA em $date" to red
+            ChavesDeFora.Estado.NAO_ENCRIPTA ->
+                (if (date != null) "Já não serve para encriptar: a subchave de encriptação acabou a $date"
+                else "Já não serve para encriptar: a subchave de encriptação foi revogada (ou não existe)") to red
+            ChavesDeFora.Estado.A_ACABAR -> "Expira em ${v.dias} dia(s), a $date" to orange
+            ChavesDeFora.Estado.VALIDA -> "Válida até $date" to null
+            ChavesDeFora.Estado.SEM_PRAZO -> "Sem data de validade" to null
         }
     }
 
@@ -1702,6 +1755,8 @@ class MainActivity : Activity(), Ui {
         const val STATE_BACKUP = "pendingBackup"
         const val KIND_PRIVATE = "private"
         const val KIND_PUBLIC = "public"
+        /** "update-" e a impressão digital do contacto a atualizar (como o KIND_QR_CODE). */
+        const val KIND_UPDATE = "update-"
         const val KIND_MESSAGE = "message"
         // Ids guardados nas preferências: nunca mudar os números (o 2 era "palavras", que já não se oferece).
         const val FORMAT_PGP = 0
@@ -1749,7 +1804,6 @@ class MainActivity : Activity(), Ui {
             FORMATS.firstOrNull { it.id == (if (id in RETIRED) FORMAT_VERSE else id) } ?: FORMATS[0]
 
         fun formatPosition(id: Int): Int = FORMATS.indexOf(formatById(id))
-        const val EXPIRY_WARN_DAYS = 30L
         /** Cores da marca Reczi: o preto e o vermelho do ícone. */
         const val BRAND_BLACK = 0xFF121212.toInt()
         const val BRAND_RED = 0xFFE53935.toInt()

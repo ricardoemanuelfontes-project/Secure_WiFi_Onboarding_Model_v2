@@ -8,6 +8,9 @@ import android.widget.ArrayAdapter
 import android.widget.CheckBox
 import android.widget.ScrollView
 import android.widget.Spinner
+import app.reczi.pgp.core.CertPt
+import app.reczi.pgp.core.ChavesDeFora
+import app.reczi.pgp.core.KeyInfo
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.MainActivity.Companion.FORMATS
 import app.reczi.pgp.MainActivity.Companion.FORMAT_PGP
@@ -155,7 +158,10 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             button("Partilhar") { a.share(output.text.toString()) },
             button("Limpar") { clearSensitive() },
         ))
-        outBox.addView(button("Enviar por email…") { a.email(output.text.toString()) })
+        // 1.10, ponto 14: se a mensagem é para o CERT.PT, o email dele já vai escrito (está fixo no código).
+        outBox.addView(button("Enviar por email…") {
+            a.email(output.text.toString(), to = if (CertPt.FINGERPRINT in outputTo) listOf(CertPt.EMAIL) else emptyList())
+        })
         outBox.visibility = View.GONE
         col.addView(outBox)
     }
@@ -257,7 +263,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         val mine = a.snap.myKeys.map { it.info }.filter { it.canEncrypt }
         mine.forEach { add("Eu: ${it.userId}", it.fingerprint, true, "") }
         val verified = a.snap.contacts.filter { it.verified }.sortedBy { it.info.userId.lowercase() }
-        verified.forEach { c -> add(c.info.userId, c.info.fingerprint, c.info.canEncrypt, if (c.info.revoked) "revogada" else "expirada") }
+        verified.forEach { c -> add(c.info.userId, c.info.fingerprint, c.info.canEncrypt, whyNot(c.info)) }
         if (a.snap.myKeys.isEmpty()) {
             // Sem chave tua não há "Eu" nem se pode encriptar: diz porquê e leva lá.
             recipients.addView(label("Ainda não tens a tua chave nesta app, por isso não há destinatários (nem \"Eu\"). Cria-a ou importa-a em ☰ > As minhas chaves."))
@@ -300,6 +306,11 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             me == null && a.snap.myKeys.isNotEmpty() -> return a.alert("Encriptar", "A tua chave expirou ou foi revogada. Usa Mais opções > \"Prolongar validade\" em ☰ > As minhas chaves.")
             me == null -> return a.alert("Encriptar", "Cria primeiro a tua chave em ☰ > As minhas chaves.")
             to.isEmpty() -> return a.alert("Encriptar", "Escolhe pelo menos um destinatário (podes escolher-te a ti).")
+            // 1.10, ponto 14: o CERT.PT não tem esta app; um poema ou um código chegavam-lhe ilegíveis.
+            CertPt.FINGERPRINT in to && fmt.style != null -> return a.alert(
+                "Encriptar",
+                "O CERT.PT lê PGP normal, não esta app: um poema ou um código chegavam-lhe ilegíveis. Escolhe o formato \"PGP normal\".",
+            )
         }
         // Com um só contacto (além de ti), lembra o formato para a próxima conversa com ele (o código
         // fica lembrado quando se carrega na opção).
@@ -315,7 +326,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                 val hide = fmt.style != null
                 try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, reply) } finally { chars?.fill('\u0000') }
             }) { out ->
-                showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out)
+                showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out, to)
                 outNote.text = sizeNote(out, fmt, small) + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
                 outNote.visibility = if (outNote.text.isEmpty()) View.GONE else View.VISIBLE
             }
@@ -369,12 +380,23 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         }
     }
 
-    private fun showOutput(title: String, text: String) {
+    /** Para quem é a mensagem que está no ecrã (para o "Enviar por email…"). */
+    private var outputTo: List<String> = emptyList()
+
+    private fun showOutput(title: String, text: String, to: List<String> = emptyList()) {
+        outputTo = to
         outNote.visibility = View.GONE
         outTitle.text = title
         output.setText(text)
         outBox.visibility = View.VISIBLE
         output.post { (view as ScrollView).smoothScrollTo(0, outBox.top) }
+    }
+
+    /** Porque não se pode encriptar para um contacto (1.10: também quando só a subchave de encriptação acabou). */
+    private fun whyNot(info: KeyInfo): String = when (ChavesDeFora.validade(info).estado) {
+        ChavesDeFora.Estado.REVOGADA -> "revogada"
+        ChavesDeFora.Estado.NAO_ENCRIPTA -> "já não serve para encriptar"
+        else -> "expirada"
     }
 
     private fun myKey(): String? {

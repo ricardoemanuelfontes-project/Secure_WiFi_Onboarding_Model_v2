@@ -9,6 +9,8 @@ import android.widget.Spinner
 import android.widget.TextView
 import app.reczi.pgp.core.Backup
 import app.reczi.pgp.core.BrokenEntry
+import app.reczi.pgp.core.CertPt
+import app.reczi.pgp.core.ChavesDeFora
 import app.reczi.pgp.core.KeyInfo
 import app.reczi.pgp.core.MyKey
 import app.reczi.pgp.core.Pgp
@@ -59,6 +61,9 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
             "de RSA; é maior e mais lento, e o QR e o backup em papel passam a ser vários códigos, lidos um a um. " +
             "Chaves RSA criadas no computador importam-se aqui e funcionam da mesma maneira.\n" +
             "• Os campos de palavra-passe têm uma caixa \"Mostrar\" para veres o que escreves.\n" +
+            "• Criar (1.10): se o email já estiver numa chave tua ou de um contacto, a app avisa antes de criar. " +
+            "\"Procurar este email no keys.openpgp.org…\" abre a pesquisa no navegador, só depois de confirmares: a app não liga " +
+            "à Internet, e o diretório fica a saber o email que procuras.\n" +
             "• A conversa privada (em Escrever) pede a palavra-passe da chave só no começo de cada conversa (e a quem recebe, para abrir " +
             "o começo e a primeira resposta): desde a 1.9, o começo fica ligado às chaves Curve25519 dos dois. Depois, as mensagens " +
             "abrem só com o código. Com uma chave RSA, a conversa é como na 1.8 (só com o código, sem palavra-passe).\n\n" +
@@ -71,7 +76,10 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
         col.addView(list)
         col.addView(heading("Criar uma chave nova"))
         col.addView(label("Usa uma frase longa como palavra-passe (5 ou mais palavras ao acaso). Sem ela ninguém consegue usar a tua chave, nem tu."))
-        listOf(name, email, pass1, pass2).forEach { col.addView(it) }
+        listOf(name, email).forEach { col.addView(it) }
+        // 1.10, ponto 13: ver se o email já tem uma chave publicada. Só pelo navegador, depois de confirmar.
+        col.addView(button("Procurar este email no keys.openpgp.org…") { searchEmail() })
+        listOf(pass1, pass2).forEach { col.addView(it) }
         col.addView(showToggle(pass1, pass2))
         col.addView(keyType)
         col.addView(guard(primaryButton("Criar chave") { create() }))
@@ -105,11 +113,13 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
         steps.removeAllViews()
         if (a.prefs.getBoolean(PREF_STEPS_HIDDEN, false)) return
         val backed = a.backedUp()
+        // 1.10: o CERT.PT vem com a app; trocar chaves com alguém é com outra pessoa.
+        val people = a.snap.contacts.filter { it.info.fingerprint != CertPt.FINGERPRINT }
         val done = listOf(
             a.snap.myKeys.isNotEmpty(),
             a.snap.myKeys.isNotEmpty() && a.snap.myKeys.all { it.info.fingerprint in backed },
-            a.snap.contacts.isNotEmpty(),
-            a.snap.contacts.any { it.verified },
+            people.isNotEmpty(),
+            people.any { it.verified },
         )
         if (done.all { it }) return
         val texts = listOf(
@@ -307,6 +317,36 @@ internal class KeysScreen(a: MainActivity) : Screen(a, "Chaves") {
             pass2.error = "As palavras-passe não coincidem."
             return
         }
+        // 1.10, ponto 13: o email já está numa chave tua ou num contacto?
+        val same = ChavesDeFora.ondeEsta(email.text.toString(), a.snap.myKeys, a.snap.contacts)
+        if (same.isEmpty()) return createNow()
+        val list = same.joinToString("\n\n") { (if (it.minha) "Chave tua: " else "Contacto: ") + it.nome + "\n" + Pgp.prettyFingerprint(it.fingerprint) }
+        val why = if (same.any { it.minha }) {
+            "Duas chaves tuas com o mesmo email confundem quem te escreve (não sabe qual usar). Se a antiga vai expirar, " +
+                "prolonga-a (Mais opções > Prolongar validade) em vez de criares outra."
+        } else {
+            "Este email é de um contacto teu: uma chave tua com o email de outra pessoa faz-te passar por ela."
+        }
+        a.confirm("Este email já está numa chave", "$list\n\n$why", "Criar na mesma") { createNow() }
+    }
+
+    /** 1.10, ponto 13: abre no navegador a pesquisa do email no keys.openpgp.org, depois de dizer o que o site fica a saber. */
+    private fun searchEmail() {
+        val url = try {
+            ChavesDeFora.pesquisa(email.text.toString())
+        } catch (e: PgpError) {
+            return a.alert("Procurar", e.message ?: "")
+        }
+        a.openInBrowser(
+            "Procurar no keys.openpgp.org",
+            "Abre no navegador a pesquisa deste email no diretório público de chaves keys.openpgp.org. O diretório fica a saber " +
+                "o email que procuras e o endereço IP do teu telemóvel, e o endereço fica no histórico do navegador. Só aparecem " +
+                "chaves cujo dono confirmou o email ao diretório.",
+            url,
+        )
+    }
+
+    private fun createNow() {
         val n = name.text.toString()
         val e = email.text.toString()
         val chars = pass1.takeChars()
