@@ -778,7 +778,10 @@ o teste a falhar primeiro e uma leitura em tempo linear, medida com um user ID d
 releitura, antes da corrida final das mutações, encontrou mais formas de escapar (carateres
 invisíveis que não são de formatação, um emoji, um sinal raro colado) e um defeito de tempo na
 normalização do Unicode, que também estava na leitura do poema e da prosa desde a 1.2. Fecharam-se
-da mesma maneira, com os testes a falhar primeiro. «MUTAÇÕES» Resultados em
+da mesma maneira, com os testes a falhar primeiro. Estragou-se de propósito cada defesa nova (41
+mutações, 27 no núcleo e 14 na app), e os testes apanharam as 41, cada uma por um dos testes que lhe
+estavam destinados. Na primeira corrida tinha sobrevivido uma (a validade sem a data em que a
+subchave acabou), e os testes foram reforçados. Resultados em
 [AUDITORIA.md](AUDITORIA.md).
 
 **`AuditoriaCorrecoesTest`** (núcleo): um teste por cada correção da auditoria de dezembro, e cada um

@@ -425,7 +425,8 @@ def escrever(saida, linhas, base, corrida=None):
         mostrar = [f"`{x}`" for x in esperadas] + [f"`{x}`" for x in outras[:3]]
         resto = len(outras) - 3
         txt = ", ".join(mostrar) + (f" e mais {resto}" if resto > 0 else "")
-        out.append(f"| {l['id']} | {l['oque']} | {l['estado']} | {txt or '—'} |")
+        # Um | numa descrição partia a tabela (a da M127 tem um): escapa-se.
+        out.append(f"| {l['id']} | {l['oque'].replace('|', chr(92) + '|')} | {l['estado']} | {txt or '—'} |")
     eq = [l for l in linhas if l["estado"] == "sobreviveu (equivalente)"]
     if eq:
         out += ["", "Equivalentes (juízo escrito em EQUIVALENTES, no script):", ""]

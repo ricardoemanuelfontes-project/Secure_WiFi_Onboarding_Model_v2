@@ -31,6 +31,15 @@ código novo antes de sair, e três defesas sem teste; foram todos corrigidos, c
 corrida final das mutações (gerada por script, em "1.9"), 26 de 27 foram apanhadas, cada uma pelo
 teste que lhe estava destinado; a que sobrou é equivalente.
 
+**Estado na 1.10.0:** chegaram as chaves de fora (pontos 13, 14 e 15), e a app continua sem
+Internet. Os testes encontraram um defeito que vinha de trás (a validade só contava a chave
+principal) e dois conflitos do desenho novo com defesas antigas. Duas releituras do código novo como
+um atacante encontraram, de cada vez, formas de uma chave falsa escapar ao aviso, e a segunda
+encontrou também um defeito de tempo na normalização do Unicode, que estava na leitura do poema e da
+prosa desde a 1.2 (a auditoria de dezembro não o apanhou: foi um erro meu). Foram todos corrigidos
+antes de sair, cada um com um teste que falhou primeiro. Na corrida final das mutações (gerada por
+script, em "1.10"), as 41 foram apanhadas, cada uma por um dos testes que lhe estavam destinados.
+
 ## Achados
 
 | # | Gravidade | Onde | O quê | Prova | Estado |
@@ -102,8 +111,8 @@ As correções 3 e 6 são da app e têm testes na `AttackTest` (Robolectric, no 
 a suíte da app passou toda (48 testes), e a do núcleo também (140 testes; 6 são estudos que só correm
 quando pedidos). Na 1.7.0 passaram as duas: 56 testes na app e 151 no núcleo, com os mesmos 6 estudos
 de fora. Na 1.9.0 também passaram as duas: 64 funções de teste na app e 230 no núcleo, das quais 7
-são estudos que só correm quando pedidos. As contagens foram tiradas por script dos resultados do
-JUnit, numa corrida feita do zero.
+são estudos que só correm quando pedidos. Na 1.10.0 também: 74 na app e 255 no núcleo, com os mesmos
+7 estudos. As contagens foram tiradas por script dos resultados do JUnit, numa corrida feita do zero.
 
 Efeito secundário da correção 7: uma mensagem normal (assinada, destinatários escondidos) abre em
 391 ms em vez de 1109 ms (medianas de 5, neste portátil). Antes, a chave abria até três vezes (uma para confirmar a palavra-passe e uma por cada cópia experimentada); agora abre uma.
@@ -608,8 +617,8 @@ Esta é a parte mais importante desta secção.
 
 Pediu o dono do projeto a 2026-12-22, e decidiu que a app continua sem Internet: a parte da rede vai
 pelo navegador. Escreveu Claude (Anthropic), numa sessão do Claude Code. Os testes estão em
-`ChavesDeForaTest` (núcleo) e `ChavesDeForaAppTest` (app); as contas de funções de teste estão no
-fim desta secção, tiradas dos resultados do JUnit.
+`ChavesDeForaTest` e `NormalizacaoTest` (núcleo) e em `ChavesDeForaAppTest` (app); as contas de
+funções de teste estão no fim desta secção, tiradas dos resultados do JUnit.
 
 ### O defeito antes da correção
 
@@ -760,7 +769,77 @@ Como na 1.9: cada defesa nova foi estragada de propósito, uma de cada vez, com 
 desta parte a correr por cima (no núcleo `ChavesDeForaTest` e `NormalizacaoTest`; na app `ChavesDeForaAppTest` e
 `PrivacyFlowTest`). O script é `tools/mutacoes_1_10.py`, com o mesmo mecanismo do da 1.9.
 
+**Primeira corrida** (commit b8be54a,
+[pesquisa/chaves_de_fora/mutacoes-1.10-corrida1.md](pesquisa/chaves_de_fora/mutacoes-1.10-corrida1.md)):
+25 de 26 apanhadas. A M96 sobreviveu: sem o ramo "a subchave de encriptação já acabou", o ramo
+seguinte dá o mesmo estado ("já não encripta"), mas sem a data em que acabou, e o cartão diria "foi
+revogada (ou não existe)". Os testes só conferiam o estado; passaram a conferir também a data
+(`aValidadeContaComASubchaveDeEncriptacao` e `aValidadePelaOrdemCerta`). Durante esta corrida
+apareceu o defeito 5, e as M117 a M122 entraram com a correção.
+
+**Uma primeira tentativa da corrida final** (commit 6c29453) foi parada de propósito, logo depois das
+corridas sem mutação, quando a segunda releitura encontrou o defeito 6. Não gravou resultados, e as
+fontes ficaram iguais ao commit (`git status` limpo). Com a correção, as M118 a M121 foram reescritas
+para o código novo (os textos que estragavam já não existiam) e entraram as M123 a M131.
+
+**Corrida final** (a tabela), com tudo no mesmo commit: 41 de 41 apanhadas. Além do que o script
+conta, um segundo script conferiu no JSON que cada uma compilou e falhou num dos testes que lhe
+estavam destinados, e que essas listas são as do script. O texto da tabela foi refeito a partir do
+JSON (`--reescrever`, no mesmo commit) depois de o script passar a escapar o `|` das descrições: o da
+M127 partia a tabela.
+
 <!-- início: gerado por tools/mutacoes_1_10.py; não editar à mão -->
+Código: 9838208. Gerado a 2026-12-23 14:23 UTC (a corrida); texto refeito a 2026-12-23 14:27 UTC a partir do JSON.
+
+Sem mutação passou tudo: app: 16 funções de teste; core: 25 funções de teste.
+
+41 mutações (27 no núcleo, 14 na app): 41 apanhadas. Depois de cada uma, o ficheiro voltou ao original (SHA-256 conferido).
+
+| Mutação | O que tira | Resultado | Funções de teste que falharam |
+|---|---|---|---|
+| M91 | a atualização aceita outra chave (sem conferir a impressão digital) | apanhada | `ChavesDeForaTest.aAtualizacaoProlongaMasSoComAMesmaChave` |
+| M92 | a cópia do CERT.PT na app aceita qualquer chave (sem a impressão digital fixa) | apanhada | `ChavesDeForaTest.umaCopiaTrocadaNaoPassaPorSerDoCertPt` |
+| M93 | o CERT.PT volta depois de apagado (sem olhar para o juntar) | apanhada | `ChavesDeForaTest.oCertPtEntraUmaVezEDepoisSoSeAtualiza`, `ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta` |
+| M94 | o CERT.PT entra num cofre vazio (sem esperar pela primeira chave tua) | apanhada | `ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta` |
+| M95 | a validade não lê a data da subchave de encriptação | apanhada | `ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao` |
+| M96 | a validade sem o ramo "a subchave de encriptação já acabou" | apanhada | `ChavesDeForaTest.aValidadePelaOrdemCerta`, `ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao` |
+| M97 | a validade ignora uma chave que já não encripta (subchave revogada) | apanhada | `ChavesDeForaTest.aValidadePelaOrdemCerta`, `ChavesDeForaTest.umaSubchaveDeEncriptacaoRevogadaNaoPassaPorValida` |
+| M98 | a pesquisa leva o email sem codificar | apanhada | `ChavesDeForaTest.aPesquisaSoLevaOEmailCodificado` |
+| M99 | o endereço da chave aceita qualquer texto como impressão digital | apanhada | `ChavesDeForaTest.oEnderecoDaChaveSoComUmaImpressaoDigitalV4` |
+| M100 | uma chave com o email do CERT.PT, sem ser a dele, não fica marcada | apanhada | `ChavesDeForaTest.umaChaveQueDizSerDoCertPtSemOSerFicaMarcada`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` |
+| M101 | o email escrito compara-se sem normalizar (maiúsculas e espaços contam) | apanhada | `ChavesDeForaTest.avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto` |
+| M102 | a atualização recusa uma revogação (pede uma chave que ainda sirva) | apanhada | `ChavesDeForaTest.aAtualizacaoTrazARevogacao` |
+| M103 | abre o navegador sem confirmar | apanhada | `ChavesDeForaAppTest.procurarAChaveSoDepoisDeConfirmar`, `ChavesDeForaAppTest.aPesquisaSoAbreONavegadorDepoisDeConfirmar` |
+| M104 | cria a chave sem ver se o email já está noutra | apanhada | `ChavesDeForaAppTest.criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro` |
+| M105 | o cartão volta à regra antiga (só a data da chave principal) | apanhada | `ChavesDeForaAppTest.umaChaveQueJaNaoEncriptaNaoApareceComoValida` |
+| M106 | em Escrever, a razão volta a ser "expirada" | apanhada | `ChavesDeForaAppTest.naEscritaODestinatarioDizPorQueNaoServe` |
+| M107 | o email para o CERT.PT vai sem o endereço escrito | apanhada | `ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe` |
+| M108 | um poema para o CERT.PT passa (sem o aviso do formato) | apanhada | `ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe` |
+| M109 | o ficheiro da atualização vai pela importação geral (aceita outra chave) | apanhada | `ChavesDeForaAppTest.aAtualizacaoPeloEcraSoAceitaAMesmaChave` |
+| M110 | o CERT.PT não entra depois de criar a primeira chave (só ao reabrir a app) | apanhada | `ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado`, `ChavesDeForaAppTest.procurarAChaveSoDepoisDeConfirmar`, `ChavesDeForaAppTest.criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro`, `ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe` e mais 1 |
+| M111 | ao abrir a app, o CERT.PT não entra (só depois de uma mudança) | apanhada | `ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado` |
+| M112 | os primeiros passos contam o CERT.PT como alguém com quem trocaste chaves | apanhada | `ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado` |
+| M113 | importar sem os avisos (email repetido, CERT.PT falso) | apanhada | `ChavesDeForaAppTest.importarUmaChaveComOEmailDeOutroContactoAvisa`, `ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` |
+| M114 | o cartão de uma chave falsa do CERT.PT sem o aviso | apanhada | `ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` |
+| M115 | verificar uma chave falsa do CERT.PT sem o aviso | apanhada | `ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho` |
+| M116 | a M94 vista da app: o PIN de pânico deixa o CERT.PT no armazenamento | apanhada | `PrivacyFlowTest.panicPinLeavesNothingBehind`, `ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado` |
+| M117 | os emails de uma chave voltam à regra antiga (só o último par de < >) | apanhada | `ChavesDeForaTest.oEmailRepetidoTambemSeVeSemSinais`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados` |
+| M118 | a leitura não tira os carateres que não se veem | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados`, `ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` |
+| M119 | os emails lidos com uma expressão regular e findAll (quadrática num user ID comprido) | apanhada | `ChavesDeForaTest.umUserIdEnormeLeSeDepressa`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados`, `ChavesDeForaTest.emailDosUserIds`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` e mais 1 |
+| M120 | a leitura em NFC em vez de NFKC (as letras de largura total passam) | apanhada | `ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` |
+| M121 | sem a forma sem os sinais do princípio (-cert@… deixa de dar cert@…) | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados` |
+| M122 | o email pronto a comparar fica com o ponto do fim | apanhada | `ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` |
+| M123 | sem a tabela dos carateres que o Unicode manda não desenhar (ficam só os de controlo) | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados`, `ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos`, `ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira` |
+| M124 | sem os carateres de controlo | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados` |
+| M125 | sem a segunda leitura (um invisível no lugar de um espaço passa) | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados` |
+| M126 | um emoji colado ao fim conta como parte do email | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados` |
+| M127 | sem a parte depois do último sinal raro (CERT.PT\|cert@… deixa de dar cert@…) | apanhada | `ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados`, `ChavesDeForaTest.emailDosUserIds` |
+| M128 | a normalização sem o CGJ depois de 30 não iniciais (volta a ser quadrática) | apanhada | `ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa`, `NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp` |
+| M129 | a normalização conta só as marcas, sem os modificadores (o U+FF9E passa) | apanhada | `ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa`, `NormalizacaoTest.aNormalizacaoSoTemDeContarMarcasEModificadores` |
+| M130 | o poema volta à normalização do Java (quadrática com marcas alternadas) | apanhada | `NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp` |
+| M131 | a prosa volta à normalização do Java (quadrática com marcas alternadas) | apanhada | `NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp` |
+
+Isto deteta defesas sem teste; não prova que as defesas chegam nem que não há outras faltas.
 <!-- fim: gerado por tools/mutacoes_1_10.py -->
 
 ### O que NÃO foi auditado na 1.10
@@ -803,3 +882,10 @@ desta parte a correr por cima (no núcleo `ChavesDeForaTest` e `NormalizacaoTest
   do backup e do código secreto (escritos pela própria pessoa), e as expressões regulares são
   lineares (sem repetições que se sobreponham). O resto do código que lê texto de fora não voltou a
   ser revisto à procura de tempo quadrático.
+
+### As suites na 1.10.0
+
+No commit 9838208 (o da corrida final das mutações), as duas suites correram do zero, uma a seguir à
+outra, e passaram todas: no núcleo, 255 funções de teste em 33 classes (7 são estudos que só correm
+quando pedidos); na app, 74 funções de teste em 10 classes. As contas saíram dos XML do JUnit, com
+`tools/falhas_junit.py` (os estudos, do atributo `skipped`).
