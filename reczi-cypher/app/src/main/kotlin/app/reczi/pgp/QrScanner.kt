@@ -66,6 +66,7 @@ class QrScanner(
             .create().also {
                 protectWindow(it.window)
                 it.show()
+                Cortina.mostrado(it.window)
             }
         preview.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) = open(st)

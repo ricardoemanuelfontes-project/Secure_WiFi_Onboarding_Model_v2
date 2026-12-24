@@ -14,6 +14,7 @@ import app.reczi.pgp.core.KeyInfo
 import app.reczi.pgp.core.Disguise
 import app.reczi.pgp.MainActivity.Companion.FORMATS
 import app.reczi.pgp.MainActivity.Companion.FORMAT_PGP
+import app.reczi.pgp.MainActivity.Companion.FORMAT_TALK
 import app.reczi.pgp.MainActivity.Companion.KIND_FILE_ENC
 import app.reczi.pgp.MainActivity.Companion.MAX_INPUT_TEXT
 import app.reczi.pgp.MainActivity.Companion.PREF_COMPACT
@@ -30,7 +31,10 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     private val boxes = mutableListOf<Pair<CheckBox, String>>()
     /** Destinatários a deixar escolhidos na próxima vez que o ecrã for mostrado (botão "Responder"). */
     private var preselect: Set<String>? = null
-    /** Ao responder a um poema da 1.8: a quem se responde e o desafio do poema dele (resposta em desgarrada). */
+    /**
+     * Ao responder a um poema da 1.8: a quem se responde e o desafio do poema dele (resposta em desgarrada).
+     * Ao responder a uma conversa da 1.12: a quem se responde e o tema dela (a resposta continua o assunto).
+     */
     private var answering: Pair<String, String>? = null
     private val myKeySpinner = Spinner(a)
     private var myFprs = listOf<String>()
@@ -82,9 +86,11 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "• Para: só aparecem contactos verificados. \"Eu\" serve para guardares algo só para ti.\n" +
             "• Assinar: prova que foste tu a escrever; pede a tua palavra-passe.\n" +
             "• Formato: \"PGP normal\" abre em qualquer programa mas vê-se que é PGP; os \"Disfarçados\" não parecem PGP e só abrem no Reczi cypher. " +
-            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token) ou poema (1.8: título, " +
-            "estrofes, rima e métrica, e o tamanho exato da mensagem fica escondido). Depois de encriptar vês quantos versos ficou. " +
+            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token), poema (1.8: título, " +
+            "estrofes, rima e métrica, e o tamanho exato da mensagem fica escondido) ou conversa (1.12: parece uma troca de mensagens " +
+            "sobre a vida, com o tema sorteado; é o mais comprido). Depois de encriptar vês quantos versos ou balões ficou. " +
             "Ao responder a um poema, a resposta em poema começa em desgarrada: aceita o desafio e rima com o último verso dele. " +
+            "Ao responder a uma conversa, a resposta em conversa continua o assunto dela. " +
             "Quem recebe não escolhe nada: a app reconhece o formato, também os das versões anteriores (o poema antigo, crónica, " +
             "conversa, viagem, futebol, rap), que continuam a abrir.\n" +
             "• Modo compacto: a mensagem fica com cerca de metade do tamanho, o que encurta muito o poema. Em troca não leva a tua assinatura " +
@@ -233,6 +239,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         chatShownFor = null
         restoreChoices()
         a.vaultPrefs()[VP_CONTACT_FORMAT + fingerprint]?.toIntOrNull()?.let { format.setSelection(formatPosition(it)) }
+        // A uma conversa responde-se em conversa (o assunto continua).
+        if (Disguise.answersTalk(answering)) format.setSelection(formatPosition(FORMAT_TALK))
         // O código fica como estava guardado para este contacto (ligado, se nunca o desligaste): ver updateCode.
         codeShownFor = null
         preselect = setOf(fingerprint)
@@ -317,17 +325,18 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         val mine = a.snap.myKeys.map { it.info.fingerprint }.toSet()
         to.filterNot { it in mine }.singleOrNull()?.let { other -> a.setVaultPrefs(listOf(VP_CONTACT_FORMAT + other to fmt.id.toString())) }
         chatFpr?.takeIf { chatOn() }?.let { return chatSend(it, me!!, text, fmt) }
-        // A desgarrada só faz sentido no poema e só para a pessoa a quem se responde.
-        val reply = answering?.takeIf { (fpr, _) -> fmt.style == Disguise.Style.Cancioneiro && to.filterNot { it in mine } == listOf(fpr) }?.second
+        // A desgarrada só faz sentido no poema (e o fio, na conversa) e só para a pessoa a quem se responde.
+        val reply = answering?.takeIf { (fpr, ans) -> fits(fmt, ans) && to.filterNot { it in mine } == listOf(fpr) }?.second
+        val other = to.filterNot { it in mine }.singleOrNull()
         val run = { chars: CharArray? ->
             a.work("A encriptar…", {
                 // Nos disfarces a mensagem não diz para que chaves é: quem tirar a camada de fora não
                 // fica a saber quem fala com quem.
                 val hide = fmt.style != null
-                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, reply) } finally { chars?.fill('\u0000') }
+                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, reply, other) } finally { chars?.fill('\u0000') }
             }) { out ->
                 showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out, to)
-                outNote.text = sizeNote(out, fmt, small) + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
+                outNote.text = sizeNote(out, fmt, small) + replyNote(fmt, reply)
                 outNote.visibility = if (outNote.text.isEmpty()) View.GONE else View.VISIBLE
             }
         }
@@ -340,10 +349,16 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
      */
     private fun chatSend(contact: String, me: String, text: String, fmt: Format) {
         val poem = fmt.style == Disguise.Style.Cancioneiro
-        val reply = answering?.takeIf { (fpr, _) -> poem && fpr == contact }?.second
+        val talk = fmt.style == Disguise.Style.Cavaqueira
+        val reply = answering?.takeIf { (fpr, ans) -> fits(fmt, ans) && fpr == contact }?.second
         val name = a.snap.contacts.firstOrNull { it.info.fingerprint == contact }?.info?.userId ?: ""
         a.workChat("A escrever na conversa privada…", { pp ->
-            a.vault.chatSend(contact, me, text, if (poem) Disguise.Style.Cancioneiro else Disguise.Style.Code, reply, pp) to
+            val style = when {
+                poem -> Disguise.Style.Cancioneiro
+                talk -> Disguise.Style.Cavaqueira
+                else -> Disguise.Style.Code
+            }
+            a.vault.chatSend(contact, me, text, style, reply, pp) to
                 a.vault.chatInfo(contact, me)
         }) { (out, info) ->
             showOutput("Mensagem da conversa privada", out)
@@ -354,8 +369,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                     "ligada às vossas chaves quando ele escrever com a 1.9."
                 else -> "Conversa só com o código: uma das vossas chaves não é Curve25519 (ou expirou), por isso não pode ficar ligada às chaves PGP."
             }
-            outNote.text = (if (poem) sizeNote(out, fmt, false) + "\n" else "") +
-                "Só $name a abre, e uma só vez.\n$versao" + if (reply != null) "\nResponde em desgarrada ao poema que recebeste." else ""
+            outNote.text = (if (poem || talk) sizeNote(out, fmt, false) + "\n" else "") +
+                "Só $name a abre, e uma só vez.\n$versao" + replyNote(fmt, reply)
             outNote.visibility = View.VISIBLE
         }
     }
@@ -363,6 +378,19 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     private fun selectedFormat(): Format = FORMATS[format.selectedItemPosition.coerceIn(0, FORMATS.size - 1)]
 
     /** Quanto ficou o texto disfarçado, para veres antes de enviar se ficou comprido de mais. */
+    /** Se o que veio da mensagem recebida serve para a resposta neste formato: o desafio no poema, o tema na conversa. */
+    private fun fits(fmt: Format, answering: String): Boolean = when (fmt.style) {
+        Disguise.Style.Cancioneiro -> !Disguise.answersTalk(answering)
+        Disguise.Style.Cavaqueira -> Disguise.answersTalk(answering)
+        else -> false
+    }
+
+    private fun replyNote(fmt: Format, reply: String?): String = when {
+        reply == null -> ""
+        fmt.style == Disguise.Style.Cavaqueira -> "\nContinua o assunto da conversa que recebeste."
+        else -> "\nResponde em desgarrada ao poema que recebeste."
+    }
+
     private fun sizeNote(text: String, fmt: Format, small: Boolean): String {
         val style = fmt.style ?: return ""
         val units = Disguise.units(text, style) ?: return ""

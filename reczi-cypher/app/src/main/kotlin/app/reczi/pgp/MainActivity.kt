@@ -128,6 +128,8 @@ class MainActivity : Activity(), Ui {
     /** Leitura de QR à espera da permissão da câmara. */
     private var pendingScan: String? = null
     private var stoppedAt = 0L
+    /** 1.12: tapa a janela quando a app deixa de estar à frente. */
+    private lateinit var cortinaView: View
 
     // Bloqueio da app (PIN próprio e/ou impressão digital / bloqueio do telemóvel).
     private var locked = false
@@ -174,6 +176,7 @@ class MainActivity : Activity(), Ui {
         val root = FrameLayout(this).apply { fitsSystemWindows = true }
         root.addView(page)
         root.addView(drawer)
+        root.addView(cortina())
         setContentView(root)
 
         val fromHistory = (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
@@ -198,8 +201,34 @@ class MainActivity : Activity(), Ui {
     override fun onPause() {
         // O NFC só fica ligado com a app à frente: ao sair, fecham-se já a partilha e o modo de leitor.
         fecharNfc()
+        tapar(true)
         super.onPause()
     }
+
+    override fun onResume() {
+        super.onResume()
+        tapar(false)
+    }
+
+    /** 1.12: com a app fora da frente, o ecrã fica tapado e os diálogos escondidos ([Cortina]). */
+    private fun tapar(sim: Boolean) {
+        if (::cortinaView.isInitialized) cortinaView.visibility = if (sim) View.VISIBLE else View.GONE
+        if (sim) Cortina.fechar() else Cortina.abrir()
+    }
+
+    /** O que se vê (e o que fica desenhado) quando a app não está à frente: só o nome. */
+    private fun cortina(): View = FrameLayout(this).apply {
+        setBackgroundColor(BRAND_BLACK)
+        visibility = View.GONE
+        isClickable = true
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        addView(TextView(this@MainActivity).apply {
+            text = "Reczi cypher"
+            setTextColor(Color.WHITE)
+            textSize = 22f
+            setTypeface(null, Typeface.BOLD)
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    }.also { cortinaView = it }
 
     override fun onStop() {
         super.onStop()
@@ -1633,10 +1662,15 @@ class MainActivity : Activity(), Ui {
         )
     }
 
-    /** Pergunta em que formato partilhar um texto PGP: normal ou disfarçado (ver Disguise no núcleo). */
+    /**
+     * Pergunta em que formato partilhar um texto PGP: normal ou disfarçado (ver Disguise no núcleo). Serve para
+     * as chaves públicas, por isso sem a conversa: uma chave dava milhares de palavras, e aqui escreve-se no fio
+     * da interface.
+     */
     internal fun pickFormat(armored: String, then: (String) -> Unit) {
+        val formats = FORMATS.filter { it.style != Disguise.Style.Cavaqueira }
         AlertDialog.Builder(this).setTitle("Formato")
-            .setItems(FORMATS.map { it.label }.toTypedArray()) { _, i -> then(formatted(armored, FORMATS[i].id, null)) }
+            .setItems(formats.map { it.label }.toTypedArray()) { _, i -> then(formatted(armored, formats[i].id, null)) }
             .setNegativeButton("Cancelar", null)
             .showSecure()
     }
@@ -1645,9 +1679,13 @@ class MainActivity : Activity(), Ui {
      * [format]: o id do formato ([Format.id]). [codeFpr]: contacto cujo código secreto fecha a camada
      * de fora (só nos formatos disfarçados); [myFpr]: a tua chave que envia (o código é do par).
      */
-    /** [answering]: no poema, o desafio do poema a que se responde (resposta em desgarrada). */
-    internal fun formatted(armored: String, format: Int, codeFpr: String?, myFpr: String? = null, answering: String? = null): String =
-        formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering) } ?: armored
+    /**
+     * [answering]: no poema, o desafio do poema a que se responde (resposta em desgarrada); na conversa, o
+     * tema da conversa recebida. [contactFpr]: a quem vai, se for só uma pessoa (na conversa, dá o contexto do par).
+     */
+    internal fun formatted(
+        armored: String, format: Int, codeFpr: String?, myFpr: String? = null, answering: String? = null, contactFpr: String? = null,
+    ): String = formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering, contactFpr) } ?: armored
 
     /**
      * Combinar (ou mudar) o código secreto com um contacto. Desde a 1.7 a app pode sortear a frase
@@ -1845,8 +1883,11 @@ class MainActivity : Activity(), Ui {
                 "Para falares com alguém: trocam as chaves públicas, confirmam que são as certas (verificar) e, a partir daí, " +
                 "encriptas com a chave dele e ele com a tua. O texto encriptado pode ir por qualquer app de mensagens.\n\n" +
                 "DISFARCE: em vez do bloco \"BEGIN PGP MESSAGE\", que se reconhece logo, a mensagem pode sair como um código ao acaso " +
-                "(parece um token) ou como um poema em português, com título, estrofes, rima e métrica. Quem recebe não escolhe nada: " +
-                "a app reconhece. Ao responder a um poema, a resposta começa em desgarrada: aceita o desafio e rima com o último verso.\n\n" +
+                "(parece um token), como um poema em português, com título, estrofes, rima e métrica, ou (1.12) como uma conversa por " +
+                "mensagens sobre a vida: horta, cozinha, séries, animais, casa, passeios, saúde, futebol, política, trabalho, com o tema " +
+                "sorteado. Quem recebe não escolhe nada: a app reconhece. Ao responder a um poema, a resposta começa em desgarrada: aceita " +
+                "o desafio e rima com o último verso. Ao responder a uma conversa, a resposta continua o assunto. A conversa é o mais " +
+                "comprido (no modo compacto, uma mensagem curta dá mais de mil palavras); a conversa privada fica bem mais curta.\n\n" +
                 "CÓDIGO SECRETO: com cada contacto podem combinar uma frase (a app sorteia-a e passa-a por QR). Fecha os disfarces com uma " +
                 "segunda camada: sem a frase, nem com a app se vê que por baixo há uma mensagem.\n\n" +
                 "CONVERSA PRIVADA: com quem tens código, podes escrever sem PGP, com uma chave nova em cada mensagem (como o Signal). " +
@@ -1862,6 +1903,9 @@ class MainActivity : Activity(), Ui {
                 "As minhas chaves); no outro, \"Ler por NFC\" (em Contactos). É um toque para cada sentido. A chave só passa " +
                 "enquanto o ecrã de partilha estiver aberto, e o NFC não prova de quem ela é: confirmem a impressão digital, " +
                 "como com o QR.\n\n" +
+                "ECRÃ TAPADO (1.12): quando a app deixa de estar à frente (outra app por cima, partilhar, escolher um ficheiro), o " +
+                "ecrã fica tapado e só mostra o nome; volta quando a app volta à frente. Assim nenhuma outra app consegue ler o que " +
+                "lá estava, nem pelos píxeis. As capturas e as gravações de ecrã estão sempre bloqueadas.\n\n" +
                 "A app não usa a Internet: és tu que copias ou partilhas o que ela produz. Três botões abrem o navegador, só " +
                 "depois de confirmares: procurar um email ou uma chave no keys.openpgp.org, e ver a impressão digital do " +
                 "CERT.PT no diretório Trusted Introducer."
@@ -1918,11 +1962,15 @@ class MainActivity : Activity(), Ui {
         const val FORMAT_CHAT = 9
         /** O poema da 1.8 ([app.reczi.pgp.core.Cancioneiro]); o 3 era o poema antigo, que continua a abrir. */
         const val FORMAT_VERSE = 10
+        /** A conversa da 1.12 ([app.reczi.pgp.core.Cavaqueira]); o 9 era a conversa da 1.6, que continua a abrir. */
+        const val FORMAT_TALK = 11
         const val PREF_COMPACT = "compact"
         /** Desde a 1.6 todos os disfarces saem no formato v4 (com a Moldura), que as versões antigas não leem. */
         private const val ONLY_16 = "Quem recebe precisa do Reczi cypher 1.6 ou mais recente."
         /** O poema da 1.8 usa o selo v5, que as versões antigas não leem. */
         private const val ONLY_18 = "Quem recebe precisa do Reczi cypher 1.8 ou mais recente."
+        /** A conversa da 1.12 usa o selo v6. */
+        private const val ONLY_112 = "Quem recebe precisa do Reczi cypher 1.12 ou mais recente."
         /**
          * Os formatos que se escrevem, pela ordem do menu. Desde a 1.7 são só estes três (IDEIAS.md,
          * "Disfarce: um formato só"). Os outros (crónica, conversa, viagem, futebol, rap e rap 2)
@@ -1938,6 +1986,11 @@ class MainActivity : Activity(), Ui {
                 "Parece um poema em português, com título, estrofes, rima e métrica. Uma mensagem curta dá à volta de " +
                     "120 versos (perto de 60 com o modo compacto); com chaves RSA, bastante mais. " +
                     "Ao responder a um poema, a resposta começa em desgarrada: aceita o desafio e rima com o último verso. $ONLY_18"),
+            Format(FORMAT_TALK, "Disfarçado: conversa", Disguise.Style.Cavaqueira, "balões",
+                "Parece uma conversa por mensagens entre duas pessoas, sobre a vida: horta, cozinha, séries, animais, casa, passeios, " +
+                    "saúde, futebol, política, trabalho. O tema é sorteado. Ao responder a uma conversa, a resposta continua o assunto " +
+                    "(e, se ela acabava numa pergunta, começa por lhe responder). É o mais comprido de todos: cada frase leva só um " +
+                    "bocadinho da mensagem. Cola o texto todo de uma vez; pode ir em várias mensagens seguidas. $ONLY_112"),
         )
 
         /**

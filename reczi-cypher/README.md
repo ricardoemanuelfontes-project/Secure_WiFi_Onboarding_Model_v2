@@ -243,6 +243,27 @@ app escreve mudou: quem ainda tem a 1.10 abre tudo o que a 1.11 escreve. É o po
 - **Não foi experimentado entre dois telemóveis verdadeiros.** Foi testado no computador: o protocolo
   e a ligação ao Android (com o Robolectric). Ver [AUDITORIA.md](AUDITORIA.md), secção 1.11.
 
+## Da 1.11 para a 1.12
+
+A 1.12 instala-se por cima da 1.11 (é a mesma chave de assinatura) e não perde nada. Os formatos que
+já existiam não mudaram. O formato novo, a conversa, só abre na 1.12 ou mais recente.
+
+- **Disfarce novo: conversa.** Em "Formato", "Disfarçado: conversa". A mensagem sai como uma troca
+  de mensagens entre duas pessoas, em balões curtos, sobre a vida: horta, cozinha, séries e livros,
+  animais, casa, passeios e tempo, saúde, futebol, política e trabalho. O tema de cada mensagem é
+  sorteado, e o assunto vai mudando como numa conversa a sério. Ver [Modo disfarçado](#modo-disfarçado).
+- **Responder a uma conversa continua o assunto.** Ao "Responder", a resposta sai em conversa e
+  começa pelo tema da mensagem recebida. Se a recebida acabava numa pergunta, a resposta começa por
+  lhe responder.
+- **Os mesmos amigos, família e animal nos dois lados.** Com um código secreto (ou, sem ele, a partir
+  das vossas duas chaves), as duas apps sorteiam as mesmas personagens. Assim as mensagens de um e
+  do outro falam das mesmas pessoas.
+- **Também na conversa privada.** Ali a mensagem fica bem mais curta.
+- **Ecrã tapado fora da app.** Quando a app deixa de estar à frente (outra app por cima, partilhar,
+  escolher um ficheiro), o ecrã fica tapado com o nome da app e os diálogos abertos ficam escondidos;
+  voltam quando a app volta à frente. É contra o Pixnapping (CVE-2025-48561), que lê os píxeis de
+  outra app mesmo com as capturas de ecrã bloqueadas.
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -298,7 +319,7 @@ Uma mensagem PGP normal vê-se logo que é PGP (`-----BEGIN PGP MESSAGE-----`). 
 escolher a aparência. Por baixo são todos iguais (a mesma mensagem OpenPGP, com a mesma camada de
 disfarce); só muda a forma de a escrever, e quem recebe não escolhe nada: a app reconhece o formato.
 
-Desde a 1.7 escrevem-se três:
+Desde a 1.7 escrevem-se três, e desde a 1.12 quatro:
 
 - **PGP normal**: abre em qualquer programa OpenPGP.
 - **Disfarçado: código**: uma linha de letras e números ao acaso, sem cabeçalhos. O mais curto.
@@ -856,7 +877,9 @@ mesmo APK assinado
 (`a28f0b266b3f3a90bc1d9b7c1426bf9a6bacdcb31316ae10fcf0ed88cafd48de`). Na 1.11.0 também: o commit
 `552134f`, compilado do zero noutra pasta, deu o mesmo APK assinado
 (`b1f896394ba1e7a9df3ed5cfb63f47d9b7db71352b99e9c55d472dc5319e16e5`) e o mesmo desfazedor
-(`81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`). Assim, qualquer
+(`81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`). O APK assinado da 1.12.0 que
+foi entregue tem o SHA-256 `7a82f52bd23f23f6797b43195f06d067843aa66163bb1db53aa35bce17f87cb6`; a
+compilação do zero noutra pasta ainda não foi repetida nesta versão. Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).

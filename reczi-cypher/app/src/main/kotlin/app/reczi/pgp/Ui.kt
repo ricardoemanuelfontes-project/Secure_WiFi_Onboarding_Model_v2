@@ -24,6 +24,46 @@ import android.widget.Toast
 import app.reczi.pgp.core.Pgp
 
 /**
+ * 1.12 (ponto 18, proposta 2): quando a app deixa de estar à frente, nada do que ela mostra fica
+ * desenhado. Contra o Pixnapping (CVE-2025-48561): uma app sem permissões abre a nossa, põe por cima
+ * atividades meio transparentes e lê os píxeis por um canal lateral da placa gráfica; o FLAG_SECURE não
+ * o trava, porque o ecrã continua a ser desenhado. A janela principal fica tapada pela cortina da
+ * [MainActivity]; os diálogos abertos ficam escondidos e voltam quando a app volta à frente.
+ * Só no fio da interface.
+ */
+internal object Cortina {
+    private val dialogos = java.util.WeakHashMap<android.view.Window, Boolean>()
+    private val escondidos = mutableListOf<java.lang.ref.WeakReference<View>>()
+    private var fechada = false
+
+    /** Um diálogo acabado de mostrar. Se a app já não estiver à frente, esconde-se logo. */
+    fun mostrado(w: android.view.Window?) {
+        w ?: return
+        dialogos[w] = true
+        if (fechada) esconder(w)
+    }
+
+    fun fechar() {
+        fechada = true
+        for (w in dialogos.keys.toList()) esconder(w)
+    }
+
+    fun abrir() {
+        fechada = false
+        for (r in escondidos) r.get()?.visibility = View.VISIBLE
+        escondidos.clear()
+    }
+
+    /** Só os que estão à vista: um diálogo escondido de propósito não reaparece. */
+    private fun esconder(w: android.view.Window) {
+        val d = w.peekDecorView() ?: return
+        if (d.visibility != View.VISIBLE || !d.isAttachedToWindow) return
+        d.visibility = View.INVISIBLE
+        escondidos += java.lang.ref.WeakReference(d)
+    }
+}
+
+/**
  * Ajudas de interface comuns à atividade e aos separadores (a interface é toda feita em código).
  * Tudo é criado sobre [ctx].
  */
@@ -34,6 +74,7 @@ interface Ui {
         val d = create()
         protectWindow(d.window)
         d.show()
+        Cortina.mostrado(d.window)
         // Contra toques por cima também no Android 8 a 11, onde as sobreposições não se escondem
         // (auditoria, achado 6): nas escolhas (lista ou "sim/não") ignora toques com outra app por
         // cima. Os avisos só com "OK" ficam livres, para nunca prenderem ninguém.

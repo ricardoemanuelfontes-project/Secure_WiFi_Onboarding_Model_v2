@@ -65,6 +65,12 @@ import javax.crypto.spec.SecretKeySpec
  * SELO DA CONVERSA PRIVADA (1.8, [ConversaPrivada]): o mesmo que o v5, só com código secreto e com chaves
  * próprias ("conversa v1"); por dentro vai a mensagem da conversa (já cifrada com a chave dessa
  * mensagem, com a Quinas), sem [Moldura], e o corpo começa em 64 bytes (64, 72, 80... 128, 144...).
+ *
+ * SELO V6 (1.12), o da conversa ([Cavaqueira]): nonce(12) || etiqueta(4) || ChaCha20(tamanho em 2 bytes ||
+ * mensagem), sem enchimento (cada byte custa umas dez palavras). Por dentro vai o mesmo que na v5 ([Moldura]
+ * e, com código, a [Quinas]); na conversa privada, a mensagem dela. Os bytes vão nos bits das frases (o
+ * HMAC de cada frase, com uma chave própria): quem lê procura onde a mensagem começa, decifra o tamanho e
+ * confirma a etiqueta. As chaves têm nomes próprios ("v6").
  */
 object Disguise {
     private const val NONCE = 16
@@ -117,6 +123,44 @@ object Disguise {
         hmac(secret, "enc v5 chacha20".toByteArray()), hmac(secret, "mac v5 quinas cancioneiro".toByteArray()),
         chacha = true, quinas = hmac(secret, "enc v5 quinas".toByteArray()), frame = true,
     )
+
+    /** Chave fixa da app para o selo v6 da conversa ([Cavaqueira], 1.12), e a das frases. */
+    private val fixedV6 = Keys(derive("enc v6 chacha20"), derive("mac v6 cavaqueira"), chacha = true, frame = true)
+    private val fraseV6 = derive("frase v6 cavaqueira")
+
+    /** As chaves do selo v6 a partir de um código secreto: Quinas por dentro e ChaCha20 por fora, como na v5. */
+    private fun v6KeysOf(secret: ByteArray) = Keys(
+        hmac(secret, "enc v6 chacha20".toByteArray()), hmac(secret, "mac v6 quinas cavaqueira".toByteArray()),
+        chacha = true, quinas = hmac(secret, "enc v6 quinas".toByteArray()), frame = true,
+    )
+
+    private fun fraseV6Of(secret: ByteArray) = hmac(secret, "frase v6 cavaqueira".toByteArray())
+
+    /** A conversa privada escrita em conversa (1.12): chaves próprias, sem Quinas por fora (já vai por dentro). */
+    private fun chatV6KeysOf(secret: ByteArray) = Keys(
+        hmac(secret, "enc conversa v1 cavaqueira chacha20".toByteArray()), hmac(secret, "mac conversa v1 cavaqueira".toByteArray()),
+        chacha = true, frame = true,
+    )
+
+    private fun chatFraseOf(secret: ByteArray) = hmac(secret, "frase conversa v1 cavaqueira".toByteArray())
+
+    /**
+     * As impressões digitais de quem escreve ([eu]) e de quem recebe ([outro]), na conversa: dão o contexto
+     * (amigos, família, animal, o jeito de escrever de cada um), igual nos dois telemóveis.
+     */
+    class Par(val eu: String, val outro: String)
+
+    /** A semente do contexto da conversa: do código secreto, se houver; senão das duas impressões digitais; senão ao acaso. */
+    private fun sementeDe(secret: ByteArray?, par: Par?): ByteArray = when {
+        secret != null -> hmac(secret, "contexto v6 cavaqueira".toByteArray())
+        par != null -> listOf(limpa(par.eu), limpa(par.outro)).sorted().let { (lo, hi) -> derive("contexto v6 cavaqueira / $lo / $hi") }
+        else -> ByteArray(32).also { random.nextBytes(it) }
+    }
+
+    /** Na conversa, quem tem a impressão digital mais pequena é o "A" do contexto. */
+    private fun ladoDe(par: Par?): Char = if (par != null && limpa(par.eu) > limpa(par.outro)) 'B' else 'A'
+
+    private fun limpa(fpr: String) = fpr.filterNot { it.isWhitespace() }.uppercase()
 
     /**
      * As chaves do selo da conversa privada ([ConversaPrivada], 1.8): só com código secreto, com nomes
@@ -181,9 +225,9 @@ object Disguise {
     /**
      * Como o texto disfarçado é escrito. Words já não se oferece (parece uma lista ao acaso) mas
      * continua a abrir. Não mudar a ordem: a app guarda a escolha pelo nome. Os novos vão no fim:
-     * [Style.Cancioneiro] é o poema da 1.8, com o selo v5.
+     * [Style.Cancioneiro] é o poema da 1.8, com o selo v5; [Style.Cavaqueira] é a conversa da 1.12, com o selo v6.
      */
-    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat, Cancioneiro }
+    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat, Cancioneiro, Cavaqueira }
 
     private fun book(style: Style): Prose? = when (style) {
         Style.Chronicle -> Books.chronicle
@@ -201,6 +245,9 @@ object Disguise {
      */
     fun lastAct(text: String): String? = runCatching { Books.conversa.lastAct(text) }.getOrNull()
 
+    /** Se o que veio de uma mensagem recebida ([Opened.answering]) é de uma conversa da 1.12 (e não de um poema). */
+    fun answersTalk(answering: String?): Boolean = answering?.startsWith(Cavaqueira.PREFIXO_RESPOSTA) == true
+
     /** Disfarça bytes PGP binários (mensagem ou chave pública). */
     fun hide(pgp: ByteArray, words: Boolean = false, secret: ByteArray? = null): String =
         hide(pgp, if (words) Style.Words else Style.Code, secret)
@@ -209,10 +256,78 @@ object Disguise {
      * [answering]: na conversa, o tipo da mensagem a que se responde (ver [lastAct]); no poema da 1.8,
      * o desafio do poema recebido (ver [Opened.answering]), para responder em desgarrada.
      */
-    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null, answering: String? = null): String {
+    fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null, answering: String? = null, par: Par? = null): String {
         val nonce = ByteArray(NONCE_V4).also { random.nextBytes(it) }
         if (style == Style.Cancioneiro) return Cancioneiro.write(seal5(pgp, secret?.let(::v5KeysOf) ?: fixedV5, nonce), desafioOf(answering))
+        if (style == Style.Cavaqueira) return writeCavaqueira(pgp, secret, answering, par)
         return write(seal(pgp, secret?.let(::keysOf) ?: fixed, nonce), style, answering)
+    }
+
+    /**
+     * A conversa (selo v6): [answering] é o que [Opened.answering] trouxe da conversa recebida (o tema e se
+     * acabava numa pergunta), para a resposta seguir o fio. Antes de a entregar, confirma que abre.
+     */
+    private fun writeCavaqueira(pgp: ByteArray, secret: ByteArray?, answering: String?, par: Par?): String {
+        val keys = secret?.let(::v6KeysOf) ?: fixedV6
+        val frase = secret?.let(::fraseV6Of) ?: fraseV6
+        val framed = Moldura.pack(pgp)
+        val inner0 = keys.quinas?.let { framed.size + Quinas.TAG } ?: framed.size
+        if (inner0 > MAX_V6) throw PgpError(TOO_BIG_V6)
+        val text = Cavaqueira.escrever({ seal6(framed, keys) }, frase, sementeDe(secret, par), ladoDe(par), Cavaqueira.resposta(answering))
+        val back = Cavaqueira.ler(text, listOf(frase)) { _, tirar -> runCatching { open6(tirar, keys) }.getOrNull() }
+        check(back != null && back.contentEquals(pgp)) { "A conversa escrita não abre." }
+        return text
+    }
+
+    /** O máximo de bytes numa conversa: perto de 13 000 palavras. Mais do que isso, só em código ou poema. */
+    private const val MAX_V6 = 2048
+    private const val TOO_BIG_V6 = "A mensagem é grande de mais para uma conversa (passava de 13 000 palavras). Escolhe o código ou o poema."
+
+    private fun seal6(framed: ByteArray, keys: Keys): ByteArray {
+        val nonce = ByteArray(NONCE_V4).also { random.nextBytes(it) }
+        val inner = keys.quinas?.let { Quinas.seal(it, quinasNonce(nonce), framed) } ?: framed
+        return sealExact(inner, keys, nonce)
+    }
+
+    /** nonce || etiqueta || ChaCha20(tamanho em 2 bytes || [inner]), sem enchimento. */
+    private fun sealExact(inner: ByteArray, keys: Keys, nonce: ByteArray): ByteArray {
+        require(nonce.size == NONCE_V4 && inner.size <= MAX_V5)
+        val plain = ByteArray(2 + inner.size)
+        plain[0] = (inner.size ushr 8).toByte()
+        plain[1] = inner.size.toByte()
+        inner.copyInto(plain, 2)
+        val body = cipher(keys, nonce, plain)
+        return nonce + tag(keys, nonce, body) + body
+    }
+
+    /** O inverso de [sealExact], tirando os bytes aos poucos ([tirar] dá null se não houver que cheguem): o nonce e a mensagem. */
+    private fun openExact(tirar: (Int) -> ByteArray?, keys: Keys): Pair<ByteArray, ByteArray>? {
+        val head = NONCE_V4 + TAG
+        val h = tirar(head + 2) ?: return null
+        val nonce = h.copyOfRange(0, NONCE_V4)
+        val first = cipher(keys, nonce, h.copyOfRange(head, head + 2))
+        val len = ((first[0].toInt() and 0xff) shl 8) or (first[1].toInt() and 0xff)
+        val raw = tirar(head + 2 + len) ?: return null
+        val body = raw.copyOfRange(head, raw.size)
+        if (!MessageDigest.isEqual(raw.copyOfRange(NONCE_V4, head), tag(keys, nonce, body))) return null
+        return nonce to cipher(keys, nonce, body).copyOfRange(2, 2 + len)
+    }
+
+    /** O inverso de [seal6]: os bytes PGP. */
+    private fun open6(tirar: (Int) -> ByteArray?, keys: Keys): ByteArray? {
+        val (nonce, inner) = openExact(tirar, keys) ?: return null
+        val opened = keys.quinas?.let { Quinas.open(it, quinasNonce(nonce), inner) ?: return null } ?: inner
+        return Moldura.unpack(opened)
+    }
+
+    /** Uma conversa recebida, com a chave fixa ou com um dos códigos. */
+    private fun unsealCavaqueira(text: String, secrets: List<ByteArray>): Opened? {
+        val keys = listOf(-1 to fixedV6) + secrets.withIndex().map { (i, s) -> i to v6KeysOf(s) }
+        val frases = listOf(fraseV6) + secrets.map(::fraseV6Of)
+        return Cavaqueira.ler(text, frases) { j, tirar ->
+            val (i, k) = keys[j]
+            runCatching { open6(tirar, k) }.getOrNull()?.let { Opened(it, i, Cavaqueira.respostaA(text).codificar()) }
+        }
     }
 
     /** Os bytes do disfarce com um nonce dado (os testes fixam assim o formato). */
@@ -295,13 +410,25 @@ object Disguise {
      * selo do v5 com as chaves da conversa e corpos desde 64 bytes, escrito em poema
      * ([Style.Cancioneiro], com [answering] para a desgarrada) ou em código ([Style.Code]).
      */
-    internal fun hideChat(msg: ByteArray, secret: ByteArray, style: Style, answering: String? = null): String {
+    internal fun hideChat(msg: ByteArray, secret: ByteArray, style: Style, answering: String? = null, par: Par? = null): String {
+        if (style == Style.Cavaqueira) {
+            val keys = chatV6KeysOf(secret)
+            val frase = chatFraseOf(secret)
+            if (msg.size > MAX_V6) throw PgpError(TOO_BIG_V6)
+            val text = Cavaqueira.escrever(
+                { sealExact(msg, keys, ByteArray(NONCE_V4).also { random.nextBytes(it) }) }, frase, sementeDe(secret, par), ladoDe(par),
+                Cavaqueira.resposta(answering),
+            )
+            val back = Cavaqueira.ler(text, listOf(frase)) { _, tirar -> openExact(tirar, keys)?.second }
+            check(back != null && back.contentEquals(msg)) { "A conversa escrita não abre." }
+            return text
+        }
         val nonce = ByteArray(NONCE_V4).also { random.nextBytes(it) }
         val raw = sealSized(msg, chatKeysOf(secret), nonce, CHAT_START, zeroPad = false)
         return when (style) {
             Style.Cancioneiro -> Cancioneiro.write(raw, desafioOf(answering))
             Style.Code -> Base64.getUrlEncoder().withoutPadding().encodeToString(raw)
-            else -> throw PgpError("A conversa privada escreve-se em poema ou em código.")
+            else -> throw PgpError("A conversa privada escreve-se em poema, em conversa ou em código.")
         }
     }
 
@@ -322,7 +449,12 @@ object Disguise {
                 return ChatOpened(msg, i, d?.let { it.tema + "/" + (it.classe ?: "") })
             }
         }
-        return null
+        // 1.12: escrita em conversa ([Cavaqueira]).
+        return runCatching {
+            Cavaqueira.ler(text, secrets.map(::chatFraseOf)) { i, tirar ->
+                openExact(tirar, chatV6KeysOf(secrets[i]))?.let { (_, msg) -> ChatOpened(msg, i, Cavaqueira.respostaA(text).codificar()) }
+            }
+        }.getOrNull()
     }
 
     private const val CHAT_START = 64
@@ -362,6 +494,7 @@ object Disguise {
         Style.Words -> text.split(Regex("\\s+")).count { it.isNotEmpty() }
         Style.Poem -> text.lines().count { it.isNotBlank() }
         Style.Cancioneiro -> text.lines().count { it.isNotBlank() } - 1 // sem o título
+        Style.Cavaqueira -> text.lines().count { it.isNotBlank() } // balões
         else -> book(style)!!.units(text)
     }
 
@@ -398,11 +531,13 @@ object Disguise {
         val books = runCatching { Books.all }.getOrDefault(emptyList())
         val candidates = (listOfNotNull(fromCode(text), fromWords(text), Poem.read(text)) +
             books.flatMap { b -> runCatching { b.read(text) }.getOrNull().orEmpty() }).filter { it.size > NONCE_V4 + TAG }
-        if (candidates.isEmpty()) return null
-        val all = listOf(-1 to fixed, -1 to fixedV1) +
-            secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v3KeysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
-        for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return Opened(it, i, null) }
-        return null
+        if (candidates.isNotEmpty()) {
+            val all = listOf(-1 to fixed, -1 to fixedV1) +
+                secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v3KeysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
+            for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return Opened(it, i, null) }
+        }
+        // 1.12: a conversa. Por último, porque faz o HMAC de cada frase do texto.
+        return runCatching { unsealCavaqueira(text, secrets) }.getOrNull()
     }
 
     private fun open(raw: ByteArray, keys: Keys): ByteArray? {

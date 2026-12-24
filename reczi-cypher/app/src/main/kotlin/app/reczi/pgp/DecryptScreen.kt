@@ -25,7 +25,7 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     // Não selecionável: copiar só pelo botão, que marca o texto como sensível e o limpa depois.
     private val output = TextView(a).apply { setTextIsSelectable(false); textSize = 16f }
     private var replyFpr: String? = null
-    /** Se veio num poema da 1.8: o desafio dele, para a resposta em poema lhe responder em desgarrada. */
+    /** Se veio num poema da 1.8: o desafio dele, para a resposta em poema lhe responder em desgarrada; numa conversa da 1.12, o tema. */
     private var replyAnswering: String? = null
     /** Veio na conversa privada (1.8): a resposta segue nela. */
     private var replyChat = false
@@ -48,7 +48,8 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             "na da 1.8, basta o código, e só quem o tem a podia escrever.\n\n" +
             "Copiar apaga o texto da área de transferência ao fim de ~45 s. A mensagem desaparece do ecrã depois de 5 minutos fora da app.\n\n" +
             "Responder: abre Escrever já com essa pessoa. Se recebeste um poema, a resposta em poema começa em desgarrada " +
-            "(aceita o desafio e rima com o último verso); se veio na conversa privada, a resposta segue nela.\n\n" +
+            "(aceita o desafio e rima com o último verso); se recebeste uma conversa, a resposta sai em conversa e continua o " +
+            "assunto (e, se a recebida acabava numa pergunta, começa por lhe responder); se veio na conversa privada, a resposta segue nela.\n\n" +
             "Se disser que não reconhece a mensagem, pode ter vindo com código secreto: confirma os algarismos com o remetente, em Contactos."
 
     init {

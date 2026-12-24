@@ -430,11 +430,20 @@ class Vault(private val store: Store) {
     fun disguise(armored: String, words: Boolean, codeFpr: String? = null): String =
         disguise(armored, if (words) Disguise.Style.Words else Disguise.Style.Code, codeFpr)
 
-    /** [myFpr]: a tua chave que envia (com várias chaves, escolhe o código combinado com ela). */
+    /**
+     * [myFpr]: a tua chave que envia (com várias chaves, escolhe o código combinado com ela). [contactFpr]: a
+     * quem vai (se for só uma pessoa); na conversa (1.12), o par dá os amigos, a família e o animal, iguais
+     * nos dois telemóveis.
+     */
     @Synchronized
-    fun disguise(armored: String, style: Disguise.Style, codeFpr: String? = null, myFpr: String? = null, answering: String? = null): String {
+    fun disguise(
+        armored: String, style: Disguise.Style, codeFpr: String? = null, myFpr: String? = null, answering: String? = null,
+        contactFpr: String? = null,
+    ): String {
         val secret = codeFpr?.let { sendSecret(it, myFpr) }
-        return Disguise.hide(Pgp.dearmor(armored), style, secret, answering)
+        val outro = codeFpr ?: contactFpr
+        val par = if (myFpr != null && outro != null) Disguise.Par(myFpr, outro) else null
+        return Disguise.hide(Pgp.dearmor(armored), style, secret, answering, par)
     }
 
     /**
@@ -567,7 +576,7 @@ class Vault(private val store: Store) {
                 ConversaPrivada.start(secret, contact)
             }
         val msg = ConversaPrivada.encrypt(estado, text)
-        val out = Disguise.hideChat(msg, secret, style, answering)
+        val out = Disguise.hideChat(msg, secret, style, answering, Disguise.Par(me, contact))
         save(CHAT + contact, estado.encode())
         return out
     }

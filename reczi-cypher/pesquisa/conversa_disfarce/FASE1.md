@@ -5,6 +5,11 @@ nem nos formatos.** A cifra compacta (ideia A) continua a não existir: aqui esc
 bytes ao acaso com uma etiqueta de ensaio de 8 bytes, só para medir. Nada disto entra na app sem o
 teu OK (as seis decisões da secção 7 do [PESQUISA.md](PESQUISA.md) continuam em aberto).
 
+> **Depois (24-12-2026):** a conversa entrou na app na 1.12, a teu pedido. A gramática da app está em
+> [gramatica_app.py](gramatica_app.py) (a desta fase, com futebol, política e trabalho, e a primeira
+> pessoa sem género). O que mudou em relação a este ensaio está no [IDEIAS.md](../../IDEIAS.md),
+> secção 17.
+
 ## Em poucas linhas
 
 - **A leitura por hash (ideia B) funciona.**

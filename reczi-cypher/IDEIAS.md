@@ -77,10 +77,10 @@ novo (ponto 3).
 15. Feito na 1.10: "Ainda é válida?" em cada contacto, com atualização da mesma chave.
 16. Feito na 1.11: passar a chave pública de um telemóvel para outro por NFC (um toque para cada
     sentido).
-17. Proposta: um disfarce de conversa com quem recebe. A pesquisa e a fase 1 (medida em Python) estão
-    feitas, e precisa do teu OK (`pesquisa/conversa_disfarce/PESQUISA.md` e `FASE1.md`).
-18. Propostas da pesquisa de 24-12-2026 (apps parecidas e segurança): sete, por ordem, todas com o teu
-    OK (`pesquisa/APPS_E_SEGURANCA.md`).
+17. Feito na 1.12: o disfarce de conversa com quem recebe, com os temas da vida, futebol e política,
+    o tema sorteado e a resposta no mesmo assunto (pedido teu de 24-12-2026).
+18. Propostas da pesquisa de 24-12-2026 (apps parecidas e segurança): sete, por ordem
+    (`pesquisa/APPS_E_SEGURANCA.md`). A 2 está feita na 1.12; as outras esperam pelo teu OK.
 
 A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
@@ -621,7 +621,29 @@ Pergunta de 22-12-2026: dá para passar a chave pública de um telemóvel para o
   (developer.android.com/develop/connectivity/nfc/hce); um exemplo de HCE com leitor
   (github.com/grundid/host-card-emulation-sample).
 
-### 17. Um disfarce de conversa com quem recebe (proposta; precisa do teu OK)
+### 17. Um disfarce de conversa com quem recebe (feito na 1.12)
+
+**Na app (1.12.0), a teu pedido de 24-12-2026:** "Disfarçado: conversa" (`Cavaqueira.kt`, selo v6 no
+`Disguise.kt`).
+- **A gramática** vem de `pesquisa/conversa_disfarce/gramatica_app.py`. É a do protótipo da fase 1,
+  com três temas novos (futebol, política, trabalho) e a primeira pessoa sem género; exporta-se para
+  `CavaqueiraGramatica.kt` com `--exportar`. A gramática não é o formato: pode mudar entre versões
+  sem estragar as conversas já enviadas, porque a leitura vai pelo hash de cada frase.
+- **O formato (selo v6) não muda mais:** nonce(12) || etiqueta(4) || ChaCha20(tamanho(2) || Moldura),
+  dentro da Quinas quando há código, com 10 bits por frase (8 de reserva).
+- **A resposta** traz o tema e a pergunta da mensagem recebida (`cavaqueira/<tema>/<p>`), e começa
+  por eles.
+- **As personagens** saem do código secreto, ou das duas chaves quando não há código: as mesmas nos
+  dois telemóveis.
+- **Na escrita, frases curtas primeiro** (até 9 palavras): a conversa ficou cerca de 20% mais curta.
+- **Medido no computador** ("Chego às 8.", assinada): cerca de 2600 palavras e 3 s. Compacta: cerca de
+  1100 palavras. Na conversa privada: cerca de 800 palavras.
+- **Partilhar uma chave pública não oferece a conversa:** dava milhares de palavras, escritas no fio
+  da interface.
+- **Testes:** só a ida e volta (`CavaqueiraTest`); a bateria de ataques e as mutações ficam para
+  quando disseres.
+
+**A proposta, tal como estava antes:**
 
 Pergunta de 23-12-2026: o poema não devia ser o único disfarce. Devia haver um de conversa com a
 pessoa de destino? A pesquisa está em `pesquisa/conversa_disfarce/PESQUISA.md`, e as contas saem de
@@ -685,7 +707,9 @@ continua o `ESTADO_DA_ARTE.md` sem o repetir.
 - **As propostas, por ordem:**
   1. os casos do gpg.fail como testes do "Verificar", e a verificação de que o texto verificado é o
      texto visível. É robustez, mas é código do PGP;
-  2. esconder o texto em claro quando a app deixa de estar à frente (o ataque Pixnapping);
+  2. esconder o texto em claro quando a app deixa de estar à frente (o ataque Pixnapping). **Feito na
+     1.12:** a janela fica tapada por uma cortina com o nome da app, e os diálogos abertos ficam
+     escondidos até a app voltar à frente (`Cortina`, no `Ui.kt`);
   3. backup v2 com Argon2id, ou com scrypt e N = 2^17 (hoje é N = 2^15, abaixo do mínimo da OWASP).
      É um formato novo de backup, e os antigos continuam a abrir;
   4. uma nota honesta de quão detetável é o disfarce, no ecrã onde se escreve;
@@ -828,6 +852,9 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
     prova a data nem que o conteúdo está certo).
 
 ## Feito
+
+- **Ponto 17 e ponto 18, proposta 2 (1.12.0):** o disfarce de conversa e o ecrã tapado fora da app.
+  Ver as secções 17 e 18. Testes só de ida e volta; os outros ficam para depois.
 
 - **Ponto 16 (1.11.0): a chave pública por NFC.** Ver a secção 16, e a secção da 1.11 no
   `AUDITORIA.md`.
