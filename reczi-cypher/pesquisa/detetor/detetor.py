@@ -7,6 +7,11 @@ verdadeira, e a partir de quantos versos.
 <poemas.txt>: poemas separados por linhas "### ..." (o que AmostrasPoemaTest escreve; um protótipo
 de poema novo só tem de escrever o mesmo formato).
 
+Também serve para a conversa (ponto 17, ../conversa_disfarce): o corpus são frases de legendas e os
+"versos" são frases. Com --listas-ficheiro, quem tem a app usa o vocabulário escrito nesse ficheiro
+(o do gerador) em vez das listas do poema; com --ks escolhem-se os tamanhos das janelas. Sem estas
+opções, o detetor faz o mesmo que fazia.
+
 Os adversários dão cada um uma nota a um texto (quanto mais alta, mais desconfiam):
 
 - Sem conhecer a app (só sabem como é a poesia portuguesa):
@@ -554,15 +559,29 @@ def main():
     ap.add_argument("--neural", action="append", help="medições do neural.py (corpus e disfarces)")
     ap.add_argument("--listas", choices=["poem", "cancioneiro"], default="poem",
                     help="as listas de quem tem a app: as do Poem.kt (até à 1.7) ou as do Cancioneiro (1.8)")
+    ap.add_argument("--listas-ficheiro",
+                    help="vocabulário de quem tem a app, um texto qualquer (conta cada palavra que lá aparece); "
+                         "substitui --listas")
+    ap.add_argument("--ks", help="tamanhos das janelas, separados por vírgulas (por omissão: 1,2,4,8,16,32,inteiro)")
     ap.add_argument("--fortes", action="store_true",
                     help="1.9: junta o modelo de palavras com custo das raras e adversários para os dois lados "
                          "(os números dos outros adversários não mudam; o 'juntos' e o 'treinado' sim)")
     a = ap.parse_args()
     rng = random.Random(a.semente)
+    if a.ks:
+        KS[:] = [x if x == "inteiro" else int(x) for x in a.ks.split(",")]
+        if 8 not in KS or 16 not in KS:
+            sys.exit("--ks tem de incluir 8 e 16 (a descrição do fim usa essas janelas)")
 
-    if a.listas == "cancioneiro":
+    if a.listas_ficheiro:
+        NOMES["listas"] = f"Quem tem a app (vocabulário de {os.path.basename(a.listas_ficheiro)})"
+        listas = {sem_acentos(w) for w in palavras(open(a.listas_ficheiro, encoding="utf-8").read())}
+    elif a.listas == "cancioneiro":
         NOMES["listas"] = "Quem tem a app (listas do Cancioneiro)"
-    V = Versos(listas_do_cancioneiro() if a.listas == "cancioneiro" else listas_da_app())
+        listas = listas_do_cancioneiro()
+    else:
+        listas = listas_da_app()
+    V = Versos(listas)
     neu = ler_neural(a.neural)
     if neu:
         V.gen.append("neural")
