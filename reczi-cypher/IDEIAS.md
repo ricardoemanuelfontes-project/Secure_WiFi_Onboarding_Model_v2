@@ -77,8 +77,10 @@ novo (ponto 3).
 15. Feito na 1.10: "Ainda é válida?" em cada contacto, com atualização da mesma chave.
 16. Feito na 1.11: passar a chave pública de um telemóvel para outro por NFC (um toque para cada
     sentido).
-17. Proposta: um disfarce de conversa com quem recebe. A pesquisa está feita, e precisa do teu OK
-    (`pesquisa/conversa_disfarce/PESQUISA.md`).
+17. Proposta: um disfarce de conversa com quem recebe. A pesquisa e a fase 1 (medida em Python) estão
+    feitas, e precisa do teu OK (`pesquisa/conversa_disfarce/PESQUISA.md` e `FASE1.md`).
+18. Propostas da pesquisa de 24-12-2026 (apps parecidas e segurança): sete, por ordem, todas com o teu
+    OK (`pesquisa/APPS_E_SEGURANCA.md`).
 
 A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
@@ -650,6 +652,46 @@ um script (`contas.py`, na mesma pasta).
   - o contexto do par: nomes verdadeiros, ou só sorteados;
   - o corpus para medir;
   - as senhas combinadas.
+- **Fase 1, feita a 24-12-2026, em Python** (`pesquisa/conversa_disfarce/FASE1.md`):
+  - **a leitura por hash (B) funciona:** todas as mensagens fazem a ida e volta, mesmo com os prefixos
+    do WhatsApp e do Telegram, as respostas do outro pelo meio, tudo em maiúsculas ou sem acentos;
+  - **o fio (C) funciona quase sempre:** 88% das respostas começam pelo tema que veio (as falhas vêm
+    de quem responde ler mal o tema), e todas as perguntas têm resposta primeiro;
+  - **contra quem não tem a app,** o protótipo é bem mais difícil de apanhar do que a conversa da 1.6.
+    O modelo de letras passa de 41% para 0% das mensagens inteiras, e o detetor de pares fica em 0%
+    (a meta era ficar abaixo de 10%);
+  - **mas quem tem a app apanha-o sempre,** como o poema, e "Chego às 8." precisa de 213 palavras em
+    média (a meta era de 60 a 90);
+  - **k = 10 é o ponto certo.** A saúde, a rua e os animais são pequenos demais;
+  - **o corpus foi um remedeio:** legendas em português europeu. A decisão 5 continua tua.
+- **Como são as conversas verdadeiras, e os temas** (pedido de 24-12-2026,
+  `pesquisa/conversa_disfarce/CONVERSAS_REAIS.md`):
+  - uma conversa longa é feita de muitas voltas curtas (5 a 14 palavras por mensagem), e não de um
+    texto comprido;
+  - há três saídas para o tamanho: assumir mensagens compridas, repartir por várias voltas, ou um
+    gerador neural;
+  - o futebol entra, com cuidado (sem resultados, sem "marcar", sem nomes de jogadores). A política
+    não a aconselho.
+
+### 18. Pesquisa de 24-12-2026: apps parecidas e segurança (propostas; precisam do teu OK)
+
+Pedido teu: pesquisar se há uma app parecida, e PGP, funcionalidades, segurança, cifras e encriptação,
+"para tornarmos esta app segura o máximo que for possível". Está em `pesquisa/APPS_E_SEGURANCA.md`, e
+continua o `ESTADO_DA_ARTE.md` sem o repetir.
+
+- **Há uma app parecida com o disfarce:** a StegPony (F-Droid, 23-12-2026). Esconde em fotos ou em
+  texto, sem rede, com uma mensagem isco e uma nota de detetabilidade. É do autor da PGPony. Nenhuma
+  das duas tem auditoria, e nenhuma junta o que esta junta.
+- **As propostas, por ordem:**
+  1. os casos do gpg.fail como testes do "Verificar", e a verificação de que o texto verificado é o
+     texto visível. É robustez, mas é código do PGP;
+  2. esconder o texto em claro quando a app deixa de estar à frente (o ataque Pixnapping);
+  3. backup v2 com Argon2id, ou com scrypt e N = 2^17 (hoje é N = 2^15, abaixo do mínimo da OWASP).
+     É um formato novo de backup, e os antigos continuam a abrir;
+  4. uma nota honesta de quão detetável é o disfarce, no ecrã onde se escreve;
+  5. uma mensagem isco no disfarce, a discutir primeiro;
+  6. chaves de hardware (YubiKey ou Nitrokey por NFC). Mexe no PGP;
+  7. PGP pós-quântico: esperar.
 
 Porquê esta ordem:
 - O 6 fechava o maior limite do que é novo (feito na 1.9, negável).
@@ -662,6 +704,8 @@ Porquê esta ordem:
   1.11.
 - O 17 (conversa) precisa de uma cifra nova e de medida, por isso vem depois de decidires. Pode
   andar junto com o 7, porque os dois mexem no gerador.
+- O 18 são propostas novas. As duas primeiras são pequenas e podem ir em qualquer altura. As outras
+  mexem em formatos ou no PGP, e esperam pela tua decisão.
 
 ## O que a pesquisa de dezembro mudou
 

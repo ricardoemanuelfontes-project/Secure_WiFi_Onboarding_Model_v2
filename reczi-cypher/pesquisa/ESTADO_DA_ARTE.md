@@ -4,6 +4,9 @@ Pesquisa feita depois da 1.8.0, para repensar o caminho. Para cada tema: o que o
 que isso diz do Reczi cypher, e o que muda no plano (`IDEIAS.md`). As fontes estão em cada secção.
 Onde só se leu um resumo ou uma fonte secundária, diz-se.
 
+> **Continua em [APPS_E_SEGURANCA.md](APPS_E_SEGURANCA.md)** (24-12-2026): apps parecidas (StegPony,
+> PGPony), o gpg.fail, o Pixnapping e a derivação de chaves, com sete propostas por decidir.
+
 ## Em poucas linhas
 
 - **O que o mundo confirma:**

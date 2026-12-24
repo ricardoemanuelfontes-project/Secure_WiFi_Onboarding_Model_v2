@@ -406,6 +406,11 @@ Sem isto, o resto não serve: uma conversa de 250 palavras por mensagem não eng
 
 ## 6. Como se mediria, antes de entrar na app
 
+> **Feita a 24-12-2026:** os resultados da fase 1 estão no [FASE1.md](FASE1.md). O que se sabe das
+> conversas verdadeiras, e os temas (futebol sim, política não), está no
+> [CONVERSAS_REAIS.md](CONVERSAS_REAIS.md). O corpus foram legendas em português europeu, como
+> remedeio: a decisão do corpus continua tua.
+
 - **Fase 1, em Python:** o gerador (C) e a leitura por hash (B), com a compacta (A) só como tamanho.
   Mede-se:
   - palavras e balões por mensagem, para 22, 56 e 96 bytes;

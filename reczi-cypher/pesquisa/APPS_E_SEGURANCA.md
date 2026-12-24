@@ -23,9 +23,11 @@ lá e não se repetem.
   própria, troca de chaves por NFC e nada de Internet.
 - **PGP:** as falhas do gpg.fail (39C3, dezembro de 2025) atacam sobretudo as assinaturas em texto
   claro, que a app usa em "Assinar".
-  - Li quatro das catorze. O código já trava três delas, e a quarta depende de como a BouncyCastle lê
-    as linhas compridas, que não sei.
-  - Falta um teste para cada uma, e uma verificação a mais (proposta 1).
+  - Li quatro das catorze. O código já trava duas (notdash e nullbyte).
+  - Na terceira (notsoclear), o ecrã mostra o texto verificado e não o colado, que é a defesa que o
+    próprio GnuPG recomenda.
+  - A quarta (polyglot) depende de como a BouncyCastle lê as linhas compridas, e isso não sei.
+  - Nenhuma tem teste ainda. Falta um para cada uma, e uma verificação a mais (proposta 1).
 - **Android:** o Pixnapping (CVE-2025-48561) lê os píxeis de outra app, apesar do FLAG_SECURE.
   - Para esta app, o risco é baixo: há o PIN, o texto em claro só aparece depois de um gesto e é
     apagado ao fim de 5 minutos fora da app.
@@ -44,10 +46,10 @@ O que apareceu desde o início de dezembro, ou que faltava no ESTADO_DA_ARTE:
 |---|---|---|---|
 | **StegPony** (`com.stegpony.android`) | Esconde texto ou ficheiros em fotos (JPEG ou PNG) ou em texto: "uma sequência de palavras normais" ou caracteres invisíveis, que o próprio README diz serem fracos ("many apps strip them"). Cifra com uma palavra-passe ou com a chave pública de quem recebe. Tem uma mensagem isco sob uma segunda palavra-passe e uma nota de detetabilidade (baixa, média ou alta) antes de enviar. Usa Argon2id, X25519 e ChaCha20-Poly1305, num núcleo em Rust. Aceita chaves de hardware por NFC ou USB. Bloqueia capturas de ecrã e limpa a área de transferência | 1.4.0, de 23/12/2026. Licença Apache-2.0. Sem permissão de rede. Sem auditoria | **É a mais parecida com o disfarce.** Tem o que a app não tem: imagens, o isco e a nota de detetabilidade. Não explica como escolhe as palavras do modo de texto, por isso não dá para o comparar com o poema ou com a conversa |
 | **PGPony** (`com.pgpony.android`), do mesmo autor | OpenPGP para texto e ficheiros. Chaves v4 e v6. ML-KEM-768/1024 e ML-DSA-65/87 (pós-quântico). Chaves de hardware (YubiKey 5 NFC, Nitrokey, Token2). Procura chaves por WKD e no keys.openpgp.org. BouncyCastle 1.87, AEAD-OCB, Argon2id e Keystore | 4.8.5, de 20/12/2026. Apache-2.0. Pede acesso total à rede, aos contactos e ao arranque automático. Sem auditoria | Faz mais PGP do que esta (v6, pós-quântico, hardware), mas precisa de rede e de muitas permissões. Esta app escolheu o contrário |
-| **Qichain** (Codeberg) | Uma cópia do OpenKeychain que mantém a mesma interface, para as integrações continuarem a funcionar | Não vi a data da última versão | Confirma que o OpenKeychain está parado e que há quem o queira continuar |
-| **GPG Key Manager** (`com.gpgapp`) | OpenPGP só no telemóvel, sem contas nem servidores | Só li a página da loja | — |
-| **Silence** (SMS cifradas) | Cifrava SMS entre utilizadores da app | Parada: o F-Droid diz que o código já não está disponível | Não encontrei nenhuma app de SMS cifradas mantida. A app ocupa esse lugar pelo lado do disfarce, que segue por qualquer canal |
-| **Phasm** | Esteganografia em fotos, com um modo que resiste à recompressão | Android e iOS | Só imagens |
+| **Qichain** (Codeberg) | Uma cópia do OpenKeychain que mantém o nome do pacote da API, para as integrações com outras apps continuarem a funcionar | Não vi a data da última versão | Confirma que o OpenKeychain está parado e que há quem o queira continuar |
+| **GPG Key Manager** (`com.gpgapp`) | OpenPGP só no telemóvel, sem contas nem servidores | Só a vi no resumo de uma pesquisa | — |
+| **Silence** (SMS cifradas) | Cifrava SMS entre utilizadores da app | Parada: segundo o F-Droid, o código já não está disponível (lido no resumo de uma pesquisa) | Não encontrei nenhuma app de SMS cifradas mantida. A app ocupa esse lugar pelo lado do disfarce, que segue por qualquer canal |
+| **Phasm** | Esteganografia em fotos, com um modo que resiste à recompressão | Android e iOS (visto no resumo de uma pesquisa) | Só imagens |
 
 **De onde vem isto:** das páginas do F-Droid e das lojas, e dos README da StegPony e da PGPony. São
 afirmações dos autores. Não li o código nem testei nenhuma destas apps.

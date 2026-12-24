@@ -27,7 +27,7 @@ Isto é só pesquisa. **Não mexe na app.**
   | WhatsApp em Israel (até 2015) | 5 a 7 palavras |
 
   Para levar "Chego às 8." (22 bytes), o protótipo precisa de cerca de
-  <!-- NÚMEROS -->210 palavras. Isso são 15 a 40 mensagens normais, todas da mesma pessoa e
+  213 palavras (FASE1.md, tabela 3). Isso são 15 a 40 mensagens normais, todas da mesma pessoa e
   seguidas.
 - **Há três saídas, e nenhuma é grátis** (secção 4):
   - assumir as mensagens compridas, como quem põe a conversa em dia;
@@ -111,8 +111,9 @@ As percentagens de cada função estão numa figura que não consegui ler.
   3. as novidades de quem responde (um bloco novo, com outro tema ou outra pessoa);
   4. às vezes, uma pergunta de volta.
 
-  No ensaio rápido da fase 1, as 5 mensagens recebidas que acabavam numa pergunta tiveram todas uma
-  resposta curta primeiro. A medida completa está no FASE1.md, tabela 4.
+  Na medida da fase 1 (FASE1.md, tabela 4), as 64 mensagens recebidas que acabavam numa pergunta
+  tiveram todas uma resposta curta primeiro. A resposta começou pelo tema certo em 264 de 300 (88%). As
+  falhas vêm de quem responde ler mal o tema, e estão explicadas no FASE1.md, secção 6.
 
 ## 2. Os temas
 
@@ -183,9 +184,9 @@ léxico.
 
 ## 3. O protótipo comparado com isto
 
-<!-- NÚMEROS -->Na medida completa do FASE1.md (tabela 3), "Chego às 8." a 22 bytes e k = 10 sai com cerca
-de 210 palavras, partidas em 10 a 26 balões, conforme o estilo do par. São 0,84 bits por palavra,
-menos do que os 1,95 da conversa da 1.6.
+Na medida completa do FASE1.md (tabela 3), "Chego às 8." a 22 bytes e k = 10 sai com 213 palavras
+em média (de 186 a 242), partidas em 15 balões. São 0,83 bits por palavra, menos de metade dos 1,95
+da conversa da 1.6.
 
 O PESQUISA.md já esperava isto: "cada regra que dá nexo tira escolhas". Uma mensagem verdadeira tem
 5 a 14 palavras. **Uma mensagem disfarçada é sempre um testamento.**
