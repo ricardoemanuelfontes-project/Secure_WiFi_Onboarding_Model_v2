@@ -264,6 +264,50 @@ object Disguise {
     }
 
     /**
+     * 1.13 (ponto 18, proposta 5): a mensagem isco. Duas mensagens no mesmo texto, pela ordem que calhar: a
+     * verdadeira fecha com o código secreto e o isco com a chave da app. Quem tem o código lê a verdadeira (o
+     * leitor tenta os códigos antes da chave da app); quem não o tem, ou abre a app com o PIN de isco, só lê
+     * o isco. No código são dois blocos separados por uma linha em branco; no poema, dois poemas, cada um
+     * com o seu título; na conversa, uma conversa só, em que a segunda mensagem muda de assunto.
+     */
+    fun hideWithDecoy(pgp: ByteArray, decoy: ByteArray, style: Style, secret: ByteArray, answering: String? = null, par: Par? = null): String {
+        val verdadeiraPrimeiro = random.nextBoolean()
+        return when (style) {
+            Style.Code, Style.Cancioneiro -> {
+                val verdadeira = hide(pgp, style, secret, answering, par)
+                val isco = hide(decoy, style, null, answering, par)
+                if (verdadeiraPrimeiro) "$verdadeira\n\n$isco" else "$isco\n\n$verdadeira"
+            }
+            Style.Cavaqueira -> writeCavaqueiraWithDecoy(pgp, decoy, secret, answering, par, verdadeiraPrimeiro)
+            else -> throw PgpError("A mensagem isco só existe no poema, na conversa e no código.")
+        }
+    }
+
+    private fun writeCavaqueiraWithDecoy(
+        pgp: ByteArray, decoy: ByteArray, secret: ByteArray, answering: String?, par: Par?, verdadeiraPrimeiro: Boolean,
+    ): String {
+        val keys = v6KeysOf(secret)
+        val frase = fraseV6Of(secret)
+        val framed = Moldura.pack(pgp)
+        val framedIsco = Moldura.pack(decoy)
+        for (f in listOf(framed.size + (keys.quinas?.let { Quinas.TAG } ?: 0), framedIsco.size + (fixedV6.quinas?.let { Quinas.TAG } ?: 0))) {
+            if (f > MAX_V6) throw PgpError(TOO_BIG_V6)
+        }
+        val verdadeira: Pair<() -> ByteArray, ByteArray> = { seal6(framed, keys) } to frase
+        val isco: Pair<() -> ByteArray, ByteArray> = { seal6(framedIsco, fixedV6) } to fraseV6
+        // O contexto (amigos, família, animal, estilo) é o do código: o mesmo das outras mensagens com este contacto.
+        val text = Cavaqueira.escrever(
+            if (verdadeiraPrimeiro) listOf(verdadeira, isco) else listOf(isco, verdadeira),
+            sementeDe(secret, par), ladoDe(par), Cavaqueira.resposta(answering),
+        )
+        val back = Cavaqueira.ler(text, listOf(frase)) { _, tirar -> runCatching { open6(tirar, keys) }.getOrNull() }
+        check(back != null && back.contentEquals(pgp)) { "A conversa escrita não abre." }
+        val backIsco = Cavaqueira.ler(text, listOf(fraseV6)) { _, tirar -> runCatching { open6(tirar, fixedV6) }.getOrNull() }
+        check(backIsco != null && backIsco.contentEquals(decoy)) { "O isco escrito não abre." }
+        return text
+    }
+
+    /**
      * A conversa (selo v6): [answering] é o que [Opened.answering] trouxe da conversa recebida (o tema e se
      * acabava numa pergunta), para a resposta seguir o fio. Antes de a entregar, confirma que abre.
      */
@@ -322,8 +366,9 @@ object Disguise {
 
     /** Uma conversa recebida, com a chave fixa ou com um dos códigos. */
     private fun unsealCavaqueira(text: String, secrets: List<ByteArray>): Opened? {
-        val keys = listOf(-1 to fixedV6) + secrets.withIndex().map { (i, s) -> i to v6KeysOf(s) }
-        val frases = listOf(fraseV6) + secrets.map(::fraseV6Of)
+        // Os códigos antes da chave da app (1.13): com uma mensagem isco no mesmo texto, abre a verdadeira.
+        val keys = secrets.withIndex().map { (i, s) -> i to v6KeysOf(s) } + listOf(-1 to fixedV6)
+        val frases = secrets.map(::fraseV6Of) + listOf(fraseV6)
         return Cavaqueira.ler(text, frases) { j, tirar ->
             val (i, k) = keys[j]
             runCatching { open6(tirar, k) }.getOrNull()?.let { Opened(it, i, Cavaqueira.respostaA(text).codificar()) }
@@ -520,21 +565,26 @@ object Disguise {
     /** Como [revealWith], com o resto do que se sabe do disfarce (ver [Opened]). */
     fun unseal(text: String, secrets: List<ByteArray>): Opened? {
         // Um formato com problemas (p. ex. só num telemóvel) nunca pode impedir de ler os outros.
-        val poema = runCatching { Cancioneiro.read(text) }.getOrNull()
-        if (poema != null && poema.size >= NONCE_V4 + TAG + 2) {
-            val keys5 = listOf(-1 to fixedV5) + secrets.withIndex().map { (i, k) -> i to v5KeysOf(k) }
-            for ((i, keys) in keys5) open5(poema, keys)?.let { pgp ->
-                val d = runCatching { Cancioneiro.desafio(text) }.getOrNull()
+        // 1.13: um texto pode trazer duas mensagens (a verdadeira e o isco, ver [hideWithDecoy]). Tenta-se o
+        // texto todo e cada parte, e os códigos antes da chave da app, para a verdadeira abrir primeiro.
+        val poemas = (listOf(text) + runCatching { Cancioneiro.poemas(text) }.getOrDefault(emptyList())).mapNotNull { p ->
+            runCatching { Cancioneiro.read(p) }.getOrNull()?.takeIf { it.size >= NONCE_V4 + TAG + 2 }?.let { p to it }
+        }
+        if (poemas.isNotEmpty()) {
+            val keys5 = secrets.withIndex().map { (i, k) -> i to v5KeysOf(k) } + listOf(-1 to fixedV5)
+            for ((i, keys) in keys5) for ((p, poema) in poemas) open5(poema, keys)?.let { pgp ->
+                val d = runCatching { Cancioneiro.desafio(p) }.getOrNull()
                 return Opened(pgp, i, d?.let { it.tema + "/" + (it.classe ?: "") })
             }
         }
         val books = runCatching { Books.all }.getOrDefault(emptyList())
-        val candidates = (listOfNotNull(fromCode(text), fromWords(text), Poem.read(text)) +
+        val blocos = paragrafos(text).takeIf { it.size >= 2 }?.mapNotNull(::fromCode).orEmpty()
+        val candidates = (listOfNotNull(fromCode(text), fromWords(text), Poem.read(text)) + blocos +
             books.flatMap { b -> runCatching { b.read(text) }.getOrNull().orEmpty() }).filter { it.size > NONCE_V4 + TAG }
         if (candidates.isNotEmpty()) {
-            val all = listOf(-1 to fixed, -1 to fixedV1) +
-                secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v3KeysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) }
-            for (raw in candidates) for ((i, keys) in all) open(raw, keys)?.let { return Opened(it, i, null) }
+            val all = secrets.withIndex().flatMap { (i, k) -> listOf(i to keysOf(k), i to v3KeysOf(k), i to v2KeysOf(k), i to oldKeysOf(k)) } +
+                listOf(-1 to fixed, -1 to fixedV1)
+            for ((i, keys) in all) for (raw in candidates) open(raw, keys)?.let { return Opened(it, i, null) }
         }
         // 1.12: a conversa. Por último, porque faz o HMAC de cada frase do texto.
         return runCatching { unsealCavaqueira(text, secrets) }.getOrNull()
@@ -553,6 +603,10 @@ object Disguise {
         val opened = keys.quinas?.let { Quinas.open(it, if (keys.frame) quinasNonce(nonce) else nonce, inner) ?: return null } ?: inner
         return if (keys.frame) Moldura.unpack(opened) else opened
     }
+
+    /** Os blocos de um texto separados por linhas em branco (no máximo 8, para um texto colado com lixo não custar mais). */
+    private fun paragrafos(text: String): List<String> =
+        text.split(Regex("\\n[ \\t\\r]*\\n")).map { it.trim() }.filter { it.isNotEmpty() }.take(8)
 
     private fun fromCode(text: String): ByteArray? {
         val compact = text.filterNot { it.isWhitespace() }

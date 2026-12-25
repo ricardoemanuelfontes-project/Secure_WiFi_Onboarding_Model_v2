@@ -696,6 +696,41 @@ object Pgp {
 
     private val HASH_HEADER = Regex("Hash: ?[A-Za-z0-9-]+( ?, ?[A-Za-z0-9-]+)*")
 
+    /**
+     * O texto de um bloco assinado tal como quem o lê o vê: as linhas entre o cabeçalho e
+     * "-----BEGIN PGP SIGNATURE-----", sem os "- " do início (RFC 4880, 7.1).
+     */
+    internal fun textoVisivel(block: String): String {
+        val lines = block.split('\n')
+        var i = 1
+        while (i < lines.size && lines[i].isNotBlank()) i++
+        val fim = (i + 1 until lines.size).first { lines[it].trimEnd() == "-----BEGIN PGP SIGNATURE-----" }
+        return lines.subList(minOf(i + 1, fim), fim).joinToString("\n") { if (it.startsWith("- ")) it.substring(2) else it }
+    }
+
+    /** Para comparar textos assinados: fins de linha iguais, sem os espaços do fim de cada linha nem linhas vazias no fim. */
+    private fun semFimDeLinha(t: String): String =
+        t.replace("\r\n", "\n").split('\n').joinToString("\n") { it.trimEnd(' ', '\t') }.trimEnd('\n')
+
+    /**
+     * gpg.fail, "noverify" (1.13): uma mensagem pode trazer no próprio texto linhas a imitar o resultado
+     * da verificação ("✔ VERIFICADA - assinada por…"). true se o texto falar disso; o ecrã avisa que
+     * só conta a linha do estado.
+     */
+    fun imitaEstado(text: String): Boolean {
+        // Pela Normalizacao.segura: com marcas alternadas, a NFD direta de 100 000 carateres prendia a app.
+        val t = Normalizacao.segura(text.take(MAX_IMITA), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").lowercase()
+        return IMITA.any { it in t }
+    }
+
+    private const val MAX_IMITA = 100_000
+    private val IMITA = listOf(
+        "verificad", "assinatura valida", "assinatura correta", "assinada por", "assinado por", "sem assinatura",
+        "assinatura invalida", "remetente desconhecido", "good signature", "signature made", "valid signature",
+        "verified", "✔", "✓", "☑",
+    )
+
     /** Verifica um texto assinado (ver [sign]) e devolve o texto e o estado da assinatura. */
     fun verify(message: String, verificationCerts: List<PGPPublicKeyRing>): Decrypted {
         if (!isSignedText(message)) throw PgpError("Isto não é um texto assinado.")
@@ -712,7 +747,14 @@ object Pgp {
             val plaintext = out.toByteArray()
             val status = signatureStatus(stream.metadata, certs, plaintext)
             if (status == SignatureStatus.None) throw PgpError("Não encontrei nenhuma assinatura neste texto.")
-            return Decrypted(String(plaintext, Charsets.UTF_8), status, unsignedAfter = after)
+            val text = String(plaintext, Charsets.UTF_8)
+            // gpg.fail, "notsoclear" (1.13): uma mensagem assinada de outro tipo, vestida de texto claro,
+            // faz a biblioteca verificar o texto escondido na "assinatura" e não o que se vê. O que foi
+            // verificado tem de ser o texto visível do bloco.
+            if (semFimDeLinha(text) != semFimDeLinha(textoVisivel(block))) throw PgpError(
+                "O texto que se vê não é o texto que a assinatura cobre: alguém pode ter mexido nele. Não confies neste texto.",
+            )
+            return Decrypted(text, status, unsignedAfter = after)
         } catch (e: PgpError) {
             throw e
         } catch (e: Exception) {
@@ -822,7 +864,10 @@ object Pgp {
             }
             val meta = stream.metadata
             if (!meta.isEncrypted) throw PgpError("Esta mensagem não está encriptada.")
-            return Decrypted(meta.filename?.takeIf { it.isNotBlank() }?.let(::displayName).orEmpty(), signatureStatus(meta, certs, plaintext?.invoke()))
+            // gpg.fail, "filename" (1.13): o nome que vem na mensagem pode trazer pastas ("../../.profile",
+            // "/home/..."). Só serve para mostrar, mas fica só o nome do ficheiro.
+            val nome = meta.filename?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() && it != "." && it != ".." }
+            return Decrypted(nome?.let(::displayName).orEmpty(), signatureStatus(meta, certs, plaintext?.invoke()))
         } catch (e: PgpError) {
             throw e
         } catch (e: WrongPassphraseException) {

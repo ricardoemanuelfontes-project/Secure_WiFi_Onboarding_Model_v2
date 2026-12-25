@@ -136,7 +136,9 @@ internal object Cavaqueira {
 
     /** O mesmo que [normalizar], para textos com outros carateres (emojis, ª, letras de outras línguas). */
     private fun normalizarDevagar(frase: String): String {
-        val d = Normalizer.normalize(frase, Normalizer.Form.NFKD)
+        // 1.13: pela [Normalizacao.segura]. Com a NFKD direta, um texto colado só com marcas alternadas prendia a
+        // app (1 MiB levava 195 s; ver NormalizacaoTest). O resultado é o mesmo: as marcas saem todas.
+        val d = Normalizacao.segura(frase, Normalizer.Form.NFKD)
         val sb = StringBuilder(d.length)
         var espaco = false
         for (c in d) {
@@ -301,9 +303,9 @@ internal object Cavaqueira {
     /** Uma frase candidata, com a coisa de que fala e se diz o nome da pessoa do bloco. */
     private class Candidata(val texto: String, val coisa: Coisa?, val disse: Boolean)
 
-    private class Escritor(val valores: IntArray, val mac: Mac, val k: Int, val max: Int) {
+    /** [usadas]: as frases já escritas, partilhadas pelas mensagens da mesma conversa (1.13), para nenhuma se repetir. */
+    private class Escritor(val valores: IntArray, val mac: Mac, val k: Int, val max: Int, val usadas: HashSet<String> = HashSet()) {
         var i = 0
-        val usadas = HashSet<String>()
         fun faltam() = valores.size - i
 
         /**
@@ -334,20 +336,30 @@ internal object Cavaqueira {
      * Escreve a conversa que esconde os bytes de [selar] (chamada outra vez, com outro nonce, a cada
      * recomeço). [chaveFrase]: a chave das frases; [semente]: a do contexto do par; [quem]: 'A' ou 'B'.
      */
-    fun escrever(selar: () -> ByteArray, chaveFrase: ByteArray, semente: ByteArray, quem: Char, resposta: Resposta?): String {
+    fun escrever(selar: () -> ByteArray, chaveFrase: ByteArray, semente: ByteArray, quem: Char, resposta: Resposta?): String =
+        escrever(listOf(selar to chaveFrase), semente, quem, resposta)
+
+    /**
+     * 1.13: várias mensagens seguidas na mesma conversa (a verdadeira e a mensagem isco), cada uma com a
+     * sua chave das frases. As frases com bits de cada uma ficam todas juntas; a seguinte muda de
+     * assunto. A abertura e o fecho são da conversa toda.
+     */
+    fun escrever(blocos: List<Pair<() -> ByteArray, ByteArray>>, semente: ByteArray, quem: Char, resposta: Resposta?): String {
+        require(blocos.isNotEmpty())
         val ctx = contexto(semente)
-        val mac = mac(chaveFrase)
+        val macs = blocos.map { mac(it.second) }
         for (tentativa in 0 until 8) {
             val k = if (tentativa < 6) K else K_RESERVA
-            val raw = selar()
+            val raws = blocos.map { it.first() }
             val sorte = Sorte(ByteArray(32).also { random.nextBytes(it) })
-            val esc = Escritor(paraValores(raw, k, sorte), mac, k, 16 shl k)
+            val usadas = HashSet<String>()
+            val escs = raws.mapIndexed { j, raw -> Escritor(paraValores(raw, k, sorte), macs[j], k, 16 shl k, usadas) }
             val texto = try {
-                escreverMensagem(ctx, quem, esc, sorte, resposta)
+                escreverMensagem(ctx, quem, escs, sorte, resposta)
             } catch (e: SemFrase) {
                 continue
             }
-            check(esc.faltam() == 0)
+            check(escs.all { it.faltam() == 0 })
             return texto
         }
         throw PgpError("Não consegui escrever a conversa. Tenta outra vez, ou escolhe o poema ou o código.")
@@ -359,7 +371,7 @@ internal object Cavaqueira {
 
     private class Parte(val texto: String, val tipo: Tipo)
 
-    private fun escreverMensagem(ctx: Contexto, quem: Char, esc: Escritor, sorte: Sorte, resposta: Resposta?): String {
+    private fun escreverMensagem(ctx: Contexto, quem: Char, escs: List<Escritor>, sorte: Sorte, resposta: Resposta?): String {
         val estilo = ctx.estilo.getValue(quem)
         val est = Estado(ctx, quem)
         val pessoas = ctx.pessoas(quem)
@@ -384,52 +396,61 @@ internal object Cavaqueira {
             primeiro = null
         }
         val meus = G.temas.filter { dono || it != "animais" }
-        val ordem = (listOfNotNull(primeiro) + sorte.baralhar(meus).filter { it != primeiro }).take(3 + sorte.inteiro(3))
+        var ordem = (listOfNotNull(primeiro) + sorte.baralhar(meus).filter { it != primeiro }).take(3 + sorte.inteiro(3))
 
-        var restantes = esc.faltam()
         var b = 0
-        while (restantes > 0) {
-            val tema = ordem[b % ordem.size]
-            var n = minOf(restantes, sorte.escolha(TAMANHOS_BLOCO))
-            if (restantes - n in 1..2) n = restantes
-            val (s, q) = sorte.amostra(pessoas, 2)
-            est.S = s
-            est.Q = q
-            est.sDito = false
-            est.O = G.coisaDoTema[tema]?.let { sorte.escolha(G.lista(it)) }
-            var balao = ArrayList<Parte>()
-            val livres = HashSet<String>()
-            for (i in 0 until n) {
-                val regra = if (i == 0) "$tema.abre${if (b == 0) 1 else 2}" else "$tema.continua"
-                val c = esc.escolher({ amostra(regra, est, sorte) }, { reserva(est, sorte, tema) })
-                est.O = c.coisa
-                est.sDito = est.sDito || c.disse
-                balao += Parte(c.texto, Tipo.BITS)
-                // Continuação sem bits, sobre o mesmo, sem repetir uma que já saiu
-                if (sorte.real() < MAIS) {
-                    for (tent in 0 until 20) {
-                        val regraMais = if (sorte.real() < 0.85) "$tema.mais" else "geral.mais"
-                        est.mencionaS = false
-                        val livre = capital(proclise(G.sortear(regraMais, est, sorte)), true)
-                        if (livres.add(livre)) {
-                            est.sDito = est.sDito || est.mencionaS
-                            balao += Parte(livre, Tipo.LIVRE)
-                            break
+        for ((j, esc) in escs.withIndex()) {
+            if (j > 0) {
+                // A mensagem seguinte (1.13) muda de assunto: temas que ainda não saíram, se os houver.
+                val novos = sorte.baralhar(meus).filter { it !in ordem }
+                ordem = novos.ifEmpty { sorte.baralhar(meus) }.take(3 + sorte.inteiro(3))
+            }
+            var restantes = esc.faltam()
+            var bl = 0
+            while (restantes > 0) {
+                val tema = ordem[bl % ordem.size]
+                var n = minOf(restantes, sorte.escolha(TAMANHOS_BLOCO))
+                if (restantes - n in 1..2) n = restantes
+                val (s, q) = sorte.amostra(pessoas, 2)
+                est.S = s
+                est.Q = q
+                est.sDito = false
+                est.O = G.coisaDoTema[tema]?.let { sorte.escolha(G.lista(it)) }
+                var balao = ArrayList<Parte>()
+                val livres = HashSet<String>()
+                for (i in 0 until n) {
+                    val regra = if (i == 0) "$tema.abre${if (b == 0) 1 else 2}" else "$tema.continua"
+                    val c = esc.escolher({ amostra(regra, est, sorte) }, { reserva(est, sorte, tema) })
+                    est.O = c.coisa
+                    est.sDito = est.sDito || c.disse
+                    balao += Parte(c.texto, Tipo.BITS)
+                    // Continuação sem bits, sobre o mesmo, sem repetir uma que já saiu
+                    if (sorte.real() < MAIS) {
+                        for (tent in 0 until 20) {
+                            val regraMais = if (sorte.real() < 0.85) "$tema.mais" else "geral.mais"
+                            est.mencionaS = false
+                            val livre = capital(proclise(G.sortear(regraMais, est, sorte)), true)
+                            if (livres.add(livre)) {
+                                est.sDito = est.sDito || est.mencionaS
+                                balao += Parte(livre, Tipo.LIVRE)
+                                break
+                            }
                         }
                     }
+                    if (sorte.real() < estilo.enchimento) {
+                        baloes += balao
+                        baloes += listOf(Parte(curta(sorte.escolha(listOf("riso", "apoio", "reacao"))), Tipo.CURTA))
+                        balao = ArrayList()
+                    }
                 }
-                if (sorte.real() < estilo.enchimento) {
-                    baloes += balao
-                    baloes += listOf(Parte(curta(sorte.escolha(listOf("riso", "apoio", "reacao"))), Tipo.CURTA))
-                    balao = ArrayList()
-                }
+                // Uma pergunta sobre o tema do bloco (a coisa e a pessoa são as do bloco)
+                val lista = G.coisaDoTema[tema]
+                if (tema != "animais" && sorte.real() < 0.25 && (lista == null || est.O in G.lista(lista))) balao += pergunta("$tema.pergunta")
+                if (balao.isNotEmpty()) baloes += balao
+                restantes -= n
+                b++
+                bl++
             }
-            // Uma pergunta sobre o tema do bloco (a coisa e a pessoa são as do bloco)
-            val lista = G.coisaDoTema[tema]
-            if (tema != "animais" && sorte.real() < 0.25 && (lista == null || est.O in G.lista(lista))) balao += pergunta("$tema.pergunta")
-            if (balao.isNotEmpty()) baloes += balao
-            restantes -= n
-            b++
         }
 
         // Fecho
@@ -484,7 +505,7 @@ internal object Cavaqueira {
         if (s.isEmpty()) s else (if (maiusculas) s[0].uppercaseChar() else s[0].lowercaseChar()) + s.substring(1)
 
     private fun semAcentos(s: String): String =
-        Normalizer.normalize(s, Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+        Normalizacao.segura(s, Normalizer.Form.NFD).filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
 
     private val ATRAI = setOf("que", "não", "nunca", "também", "já", "só", "sempre", "talvez", "quem", "onde", "quando", "porque", "nem")
     private val ENCL = Regex("(?<!\\p{L})(\\p{L}+)-(me|te|se|lhe|lhes|nos|vos|o|a|os|as)(?!\\p{L})")

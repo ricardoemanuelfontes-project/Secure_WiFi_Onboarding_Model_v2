@@ -130,7 +130,8 @@ data class Snapshot(
  */
 data class Note(val id: String, val saved: java.util.Date, val label: String)
 
-enum class PinResult { Ok, Panic, Wrong }
+/** [Decoy] (1.13): o PIN de isco, que abre a app no modo isco (ver [Vault.setDecoy]). */
+enum class PinResult { Ok, Panic, Wrong, Decoy }
 
 /** O que um backup completo acrescentou ao cofre (o que já existia não conta). */
 data class RestoreResult(val keys: Int, val contacts: Int, val notes: Int, val codes: Int)
@@ -162,7 +163,7 @@ class Vault(private val store: Store) {
             broken += BrokenEntry(VERIFIED, false, "Lista de contactos verificados ilegível; todos ficam por verificar.")
             emptySet()
         }
-        val myKeys = store.names().filter { it.startsWith(SEC) }.mapNotNull { name ->
+        val myKeys = names().filter { it.startsWith(SEC) }.mapNotNull { name ->
             var ring: PGPSecretKeyRing? = null
             try {
                 ring = PGPainless.readKeyRing().secretKeyRing(load(name) ?: return@mapNotNull null)
@@ -181,7 +182,7 @@ class Vault(private val store: Store) {
         }
         val mine = myKeys.map { it.info.fingerprint }.toSet()
         val myNames = myKeys.associate { it.info.fingerprint to it.info.userId }
-        val contacts = store.names().filter { it.startsWith(PUB) }.mapNotNull { name ->
+        val contacts = names().filter { it.startsWith(PUB) }.mapNotNull { name ->
             try {
                 val cert = PGPainless.readKeyRing().publicKeyRing(load(name) ?: return@mapNotNull null)
                     ?: throw PgpError("vazio")
@@ -201,7 +202,7 @@ class Vault(private val store: Store) {
                 null
             }
         }
-        val notes = store.names().filter { it.startsWith(NOTE) }.mapNotNull { name ->
+        val notes = names().filter { it.startsWith(NOTE) }.mapNotNull { name ->
             try {
                 val (millis, label) = String(load(name) ?: return@mapNotNull null, Charsets.UTF_8).split("\n", limit = 3)
                 Note(name.removePrefix(NOTE), java.util.Date(millis.toLong()), label)
@@ -336,7 +337,7 @@ class Vault(private val store: Store) {
     @Synchronized
     fun certPtNestaVersao(versao: String): Boolean {
         val feita = prefs()[PREF_CERTPT]
-        if (feita == versao || store.names().none { it.startsWith(SEC) }) return false
+        if (feita == versao || names().none { it.startsWith(SEC) }) return false
         val juntou = certPt(juntar = feita == null)
         setPrefs(mapOf(PREF_CERTPT to versao))
         return juntou
@@ -431,6 +432,7 @@ class Vault(private val store: Store) {
         disguise(armored, if (words) Disguise.Style.Words else Disguise.Style.Code, codeFpr)
 
     /**
+     * [decoyArmored] (1.13): a mensagem isco, já encriptada para as mesmas chaves; só com código secreto.
      * [myFpr]: a tua chave que envia (com várias chaves, escolhe o código combinado com ela). [contactFpr]: a
      * quem vai (se for só uma pessoa); na conversa (1.12), o par dá os amigos, a família e o animal, iguais
      * nos dois telemóveis.
@@ -438,11 +440,16 @@ class Vault(private val store: Store) {
     @Synchronized
     fun disguise(
         armored: String, style: Disguise.Style, codeFpr: String? = null, myFpr: String? = null, answering: String? = null,
-        contactFpr: String? = null,
+        contactFpr: String? = null, decoyArmored: String? = null,
     ): String {
         val secret = codeFpr?.let { sendSecret(it, myFpr) }
         val outro = codeFpr ?: contactFpr
         val par = if (myFpr != null && outro != null) Disguise.Par(myFpr, outro) else null
+        // 1.13: com [decoyArmored], a mensagem isco vai no mesmo texto (ver Disguise.hideWithDecoy).
+        if (decoyArmored != null) {
+            secret ?: throw PgpError("A mensagem isco precisa do código secreto com esse contacto.")
+            return Disguise.hideWithDecoy(Pgp.dearmor(armored), Pgp.dearmor(decoyArmored), style, secret, answering, par)
+        }
         return Disguise.hide(Pgp.dearmor(armored), style, secret, answering, par)
     }
 
@@ -453,7 +460,7 @@ class Vault(private val store: Store) {
     @Synchronized
     fun reveal(text: String): Revealed? {
         class Code(val contact: String, val secret: ByteArray, val old: Boolean)
-        val names = store.names()
+        val names = names()
         // Primeiro os códigos da versão 2; depois os antigos, para o que veio de apps antigas.
         val codes = names.filter { it.startsWith(PAIR) }.flatMap { n ->
             val fpr = n.removePrefix(PAIR)
@@ -595,7 +602,7 @@ class Vault(private val store: Store) {
     @Synchronized
     fun chatReceive(text: String, passphrase: CharArray? = null): ChatMessage? {
         class Par(val contact: String, val mine: String, val secret: ByteArray)
-        val pares = store.names().filter { it.startsWith(PAIR) }.flatMap { n ->
+        val pares = names().filter { it.startsWith(PAIR) }.flatMap { n ->
             val fpr = n.removePrefix(PAIR)
             orNull { pairs(fpr) }.orEmpty().map { (mine, secret) -> Par(fpr, mine, secret) }
         }
@@ -654,7 +661,7 @@ class Vault(private val store: Store) {
     @Synchronized
     fun purgeChats(agora: Long = ConversaPrivada.relogio()): Int {
         var apagadas = 0
-        for (name in store.names().filter { it.startsWith(CHAT) && !it.startsWith(CHAT2) }) {
+        for (name in names().filter { it.startsWith(CHAT) && !it.startsWith(CHAT2) }) {
             val antes = orNull { load(name) }?.let { ConversaPrivada.Estado.decode(it, agora) }?.skipped?.size ?: continue
             apagadas += antes - (loadChat(name, agora)?.skipped?.size ?: antes)
         }
@@ -667,7 +674,7 @@ class Vault(private val store: Store) {
 
     /** Se há uma conversa privada guardada com [contact]. */
     @Synchronized
-    fun hasChat(contact: String): Boolean = CHAT + contact in store.names()
+    fun hasChat(contact: String): Boolean = CHAT + contact in names()
 
     /** Texto recebido → PGP normal, com uma explicação útil quando não se reconhece. */
     private fun normalize(text: String): Revealed {
@@ -696,7 +703,7 @@ class Vault(private val store: Store) {
         if (!Regex("[0-9A-F]{40}").matches(noteId)) throw PgpError("Nota desconhecida.")
         val clean = Pgp.displayName(label.ifBlank { "Nota" })
         val armored = Pgp.encrypt(text, mine, null, null)
-        save(NOTE + noteId, "${System.currentTimeMillis()}\n$clean\n$armored".toByteArray(Charsets.UTF_8))
+        synchronized(this) { save(NOTE + noteId, "${System.currentTimeMillis()}\n$clean\n$armored".toByteArray(Charsets.UTF_8)) }
         return noteId
     }
 
@@ -720,9 +727,13 @@ class Vault(private val store: Store) {
     @Synchronized
     fun hasPanicPin(): Boolean = load(PANIC) != null
 
-    /** Define o PIN que abre a app. Não pode ser igual ao PIN de pânico. */
+    @Synchronized
+    fun hasDecoyPin(): Boolean = load(ISCO) != null
+
+    /** Define o PIN que abre a app. Não pode ser igual ao PIN de pânico nem ao de isco. */
     fun setPin(pin: CharArray) {
         if (matches(PANIC, pin)) throw PgpError("O PIN da app tem de ser diferente do PIN de pânico.")
+        if (matches(ISCO, pin)) throw PgpError("O PIN da app tem de ser diferente do PIN de isco.")
         val hash = Lock.hash(pin)
         synchronized(this) { save(PIN, hash) }
     }
@@ -731,37 +742,95 @@ class Vault(private val store: Store) {
     fun setPanicPin(pin: CharArray) {
         if (!hasPin()) throw PgpError("Define primeiro o PIN da app.")
         if (matches(PIN, pin)) throw PgpError("O PIN de pânico tem de ser diferente do PIN da app.")
+        if (matches(ISCO, pin)) throw PgpError("O PIN de pânico tem de ser diferente do PIN de isco.")
         val hash = Lock.hash(pin)
         synchronized(this) { save(PANIC, hash) }
     }
 
-    /** Tira o PIN da app (e, com ele, o de pânico). */
+    /** Define o PIN de isco (ver [setDecoy]). Só com PIN da app definido, e diferente dele e do de pânico. */
+    fun setDecoyPin(pin: CharArray) {
+        if (!hasPin()) throw PgpError("Define primeiro o PIN da app.")
+        if (matches(PIN, pin)) throw PgpError("O PIN de isco tem de ser diferente do PIN da app.")
+        if (matches(PANIC, pin)) throw PgpError("O PIN de isco tem de ser diferente do PIN de pânico.")
+        val hash = Lock.hash(pin)
+        synchronized(this) { save(ISCO, hash) }
+    }
+
+    /** Tira o PIN da app (e, com ele, o de pânico e o de isco). */
     @Synchronized
-    fun clearPin() { remove(PIN); remove(PANIC) }
+    fun clearPin() { remove(PIN); remove(PANIC); remove(ISCO) }
 
     @Synchronized
     fun clearPanicPin() = remove(PANIC)
+
+    @Synchronized
+    fun clearDecoyPin() = remove(ISCO)
 
     /**
      * Confere um PIN escrito no ecrã de bloqueio. [PinResult.Panic] quer dizer que foi escrito o
      * PIN de pânico: quem chama deve apagar tudo ([wipe] e a chave do armazenamento).
      */
     fun checkPin(pin: CharArray): PinResult {
-        // Confere sempre os dois, para o tempo de resposta não denunciar qual foi.
-        val ok = matches(PIN, pin)
-        val panic = matches(PANIC, pin)
-        return when { panic -> PinResult.Panic; ok -> PinResult.Ok; else -> PinResult.Wrong }
+        // Confere sempre os três, para o tempo de resposta não denunciar qual foi. Com os PINs que estão
+        // guardados, também no modo isco: o PIN da app verdadeiro tem de o conseguir fechar.
+        val ok = matchesReal(PIN, pin)
+        val panic = matchesReal(PANIC, pin)
+        // No modo isco, o PIN que se definiu nesse modo (só em memória) também entra, e fica-se no modo isco.
+        val isco = matchesReal(ISCO, pin) || (decoy && matches(PIN, pin))
+        return when { panic -> PinResult.Panic; ok -> PinResult.Ok; isco -> PinResult.Decoy; else -> PinResult.Wrong }
     }
+
+    /** O PIN atual, antes de mudar ou tirar o bloqueio. No modo isco, o PIN de isco faz de PIN da app. */
+    fun confirmPin(pin: CharArray): Boolean = matches(PIN, pin)
 
     private fun matches(name: String, pin: CharArray): Boolean {
         val stored = synchronized(this) { load(name) }
         return Lock.matches(stored, pin)
     }
 
+    private fun matchesReal(name: String, pin: CharArray): Boolean {
+        val stored = synchronized(this) { loadReal(name) }
+        return Lock.matches(stored, pin)
+    }
+
+    // ------------------------------------------------------------------ modo isco (1.13)
+
+    /**
+     * Modo isco (1.13, ponto 18, proposta 5): a app abriu com o PIN de isco. Enquanto durar, os códigos
+     * secretos, as conversas privadas, as notas e os PINs passam para uma camada só em memória, que começa
+     * vazia, com o PIN de isco no lugar do PIN da app. Os disfarces só abrem com a chave da app (é a da
+     * mensagem isco), e nada do que se mudar nesse modo toca no que está guardado. As chaves e os
+     * contactos são os mesmos.
+     */
+    @Volatile
+    var decoy: Boolean = false
+        private set
+
+    private val overlay = HashMap<String, ByteArray>()
+
+    /** Liga ou desliga o modo isco. A camada de memória começa sempre vazia; sem PIN de isco guardado, não liga. */
+    @Synchronized
+    fun setDecoy(on: Boolean) {
+        overlay.clear()
+        decoy = false
+        if (!on) return
+        val isco = loadReal(ISCO) ?: return
+        overlay[PIN] = isco
+        decoy = true
+    }
+
+    private fun hidden(name: String): Boolean =
+        decoy && (name == PIN || name == PANIC || name == ISCO || ESCONDIDOS.any { name.startsWith(it) })
+
+    /** Os nomes do cofre, como se veem agora: no modo isco, sem os escondidos e com os da camada de memória. */
+    private fun names(): List<String> = if (!decoy) store.names() else store.names().filterNot(::hidden) + overlay.keys
+
     /** Apaga TUDO o que está no cofre: chaves, contactos, códigos, notas, PINs e preferências. Não há volta. */
     @Synchronized
     fun wipe() {
         cache.clear()
+        overlay.clear()
+        decoy = false
         synchronized(prefsLock) {
             store.names().forEach { store.delete(it) }
             prefs = null
@@ -822,7 +891,7 @@ class Vault(private val store: Store) {
      */
     fun exportBackup(passphrase: CharArray): ByteArray {
         val entries = synchronized(this) {
-            store.names().filter { name -> KINDS.any { name.startsWith(it) } || name == VERIFIED }
+            names().filter { name -> KINDS.any { name.startsWith(it) } || name == VERIFIED }
                 .mapNotNull { name -> orNull { load(name) }?.let { name to it } }.toMap()
         }
         if (entries.keys.none { it.startsWith(SEC) }) throw PgpError("Ainda não tens nenhuma chave para pôr no backup.")
@@ -836,7 +905,7 @@ class Vault(private val store: Store) {
      * contactos que o backup acrescenta. Cada entrada é validada antes de entrar.
      */
     fun importBackup(data: ByteArray, passphrase: CharArray): RestoreResult {
-        val entries = Backup.open(data, passphrase) // lento (scrypt): fora do bloqueio do cofre
+        val entries = Backup.open(data, passphrase) // lento (Argon2id, ou scrypt nos antigos): fora do bloqueio do cofre
         synchronized(this) {
             var keys = 0
             var notes = 0
@@ -1067,6 +1136,12 @@ class Vault(private val store: Store) {
     }
 
     private fun load(name: String): ByteArray? {
+        if (hidden(name)) return overlay[name]
+        return loadReal(name)
+    }
+
+    /** O que está mesmo guardado, também no modo isco (o ecrã de bloqueio confere sempre os PINs verdadeiros). */
+    private fun loadReal(name: String): ByteArray? {
         cache[name]?.let { return it }
         val data = store.read(name) ?: return null
         cache[name] = data
@@ -1074,11 +1149,19 @@ class Vault(private val store: Store) {
     }
 
     private fun save(name: String, data: ByteArray) {
+        if (hidden(name)) {
+            overlay[name] = data
+            return
+        }
         store.write(name, data)
         cache[name] = data
     }
 
     private fun remove(name: String) {
+        if (hidden(name)) {
+            overlay.remove(name)
+            return
+        }
         cache.remove(name)
         store.delete(name)
     }
@@ -1115,6 +1198,8 @@ class Vault(private val store: Store) {
         private const val CHAT2 = "chatfixa-"
         private const val PIN = "pin"
         private const val PANIC = "panic"
+        /** 1.13: o PIN de isco. */
+        private const val ISCO = "isco"
         private const val PREFS = "prefs"
         private val PREF_NAME = Regex("^[a-z][A-Za-z]*(-[0-9A-F]{40,64})?$")
 
@@ -1122,6 +1207,8 @@ class Vault(private val store: Store) {
         fun isPrefName(name: String) = PREF_NAME.matches(name)
         /** O que entra num backup completo (além da lista de verificados). */
         private val KINDS = listOf(SEC, PUB, CODE, PAIR, NOTE)
+        /** O que o modo isco esconde (além dos três PINs): códigos, conversas privadas e notas. */
+        private val ESCONDIDOS = listOf(CODE, PAIR, CHAT, CHAT2, NOTE)
 
         /**
          * Abre um backup completo com a palavra-passe e diz o que se restauraria, sem tocar em

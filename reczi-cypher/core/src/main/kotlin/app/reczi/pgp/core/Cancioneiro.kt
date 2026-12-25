@@ -345,6 +345,24 @@ internal object Cancioneiro {
     }
 
     /**
+     * 1.13: os poemas de um texto que traz mais do que um (a mensagem e o isco), cortado em cada linha que é
+     * um título da app. Com menos de dois títulos, devolve uma lista vazia (o texto é um poema só).
+     */
+    fun poemas(text: String): List<String> {
+        val linhas = text.lines()
+        // Só uma linha curta pode ser um título: um texto colado enorme não passa outra vez pela normalização toda.
+        val titulos = linhas.indices.filter { i ->
+            linhas[i].length <= TITULO_MAX && Prose.words(linhas[i]).let { it.isNotEmpty() && it in TITULOS }
+        }
+        if (titulos.size < 2) return emptyList()
+        val cortes = (listOf(0) + titulos + linhas.size).distinct().sorted()
+        return cortes.zipWithNext { a, b -> linhas.subList(a, b).joinToString("\n") }.filter { it.isNotBlank() }.take(8)
+    }
+
+    private val TITULOS: Set<List<String>> by lazy { TEMAS.values.flatMap { t -> t.titulos.map { Prose.words(it) } }.toSet() }
+    private val TITULO_MAX: Int by lazy { 2 * TEMAS.values.flatMap { it.titulos }.maxOf { it.length } + 8 }
+
+    /**
      * O tema e a rima do último verso de um poema recebido, para a resposta em desgarrada. O tema é
      * o do título (cada título é de um só tema) ou, sem título, o que tem mais palavras no texto; a
      * classe de rima só conta se for uma das listas de rimas.

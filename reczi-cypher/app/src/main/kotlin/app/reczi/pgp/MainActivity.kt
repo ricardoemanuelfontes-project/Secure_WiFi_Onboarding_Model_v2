@@ -135,6 +135,8 @@ class MainActivity : Activity(), Ui {
     private var locked = false
     internal var hasPin = false
     internal var hasPanic = false
+    /** 1.13: há PIN de isco (no modo isco, como o cofre o mostra: ver Vault.setDecoy). */
+    internal var hasDecoy = false
     private var everLoaded = false
     /** O cofre não abriu por o telemóvel estar bloqueado: tenta-se de novo ao voltar à app. */
     private var waitingForUnlock: (() -> Unit)? = null
@@ -207,21 +209,54 @@ class MainActivity : Activity(), Ui {
 
     override fun onResume() {
         super.onResume()
-        tapar(false)
+        // No Android 15 ou mais recente, o onPause pode não chegar quando outra app abre esta e se põe
+        // por cima (Guardsquare, correção de 28-10-2025): só o onResume chega. Por isso, aí, só se
+        // destapa quando a app fica mesmo à frente (onTopResumedActivityChanged).
+        tapar(Build.VERSION.SDK_INT >= 35)
     }
 
-    /** 1.12: com a app fora da frente, o ecrã fica tapado e os diálogos escondidos ([Cortina]). */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        tapar(!isTopResumedActivity)
+    }
+
+    private var tapado = false
+    /** A visibilidade de cada parte do ecrã antes de a cortina a esconder. */
+    private val antesDaCortina = HashMap<View, Int>()
+
+    /**
+     * 1.12: com a app fora da frente, o ecrã fica tapado, o que está por baixo deixa de ser desenhado e
+     * os diálogos ficam escondidos ([Cortina]).
+     */
     private fun tapar(sim: Boolean) {
-        if (::cortinaView.isInitialized) cortinaView.visibility = if (sim) View.VISIBLE else View.GONE
-        if (sim) Cortina.fechar() else Cortina.abrir()
+        if (!::cortinaView.isInitialized || sim == tapado) return
+        tapado = sim
+        val root = cortinaView.parent as? ViewGroup ?: return
+        if (sim) {
+            for (i in 0 until root.childCount) root.getChildAt(i).takeIf { it !== cortinaView }?.let { v ->
+                antesDaCortina[v] = v.visibility
+                v.visibility = View.INVISIBLE
+            }
+            cortinaView.visibility = View.VISIBLE
+            Cortina.fechar()
+        } else {
+            for ((v, vis) in antesDaCortina) v.visibility = vis
+            antesDaCortina.clear()
+            cortinaView.visibility = View.GONE
+            Cortina.abrir()
+        }
     }
 
-    /** O que se vê (e o que fica desenhado) quando a app não está à frente: só o nome. */
+    /**
+     * O que se vê (e o que fica desenhado) quando a app não está à frente: só o nome. Um toque destapa:
+     * se outra app estiver por cima, o toque vai para ela e não chega aqui.
+     */
     private fun cortina(): View = FrameLayout(this).apply {
         setBackgroundColor(BRAND_BLACK)
         visibility = View.GONE
         isClickable = true
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        setOnClickListener { tapar(false) }
         addView(TextView(this@MainActivity).apply {
             text = "Reczi cypher"
             setTextColor(Color.WHITE)
@@ -300,9 +335,16 @@ class MainActivity : Activity(), Ui {
      */
     private fun startup(share: Intent?) {
         pendingShare = share
+        // 1.13: abrir de novo começa sempre fora do modo isco, e o PIN decide outra vez. Sem isto, tirar o PIN
+        // (a fingir) no modo isco e reabrir a app abria-a no modo normal sem PIN.
+        if (vault.decoy) {
+            everLoaded = false
+            screens.forEach { it.clearSensitive() }
+        }
         work("A abrir…", {
+            vault.setDecoy(false)
             // null: a chave do cofre desapareceu (vai para o ecrã de recuperação, que não abre nada).
-            runCatching { if (store.isKeyLost()) null else vault.hasPin() to vault.hasPanicPin() }
+            runCatching { if (store.isKeyLost()) null else Triple(vault.hasPin(), vault.hasPanicPin(), vault.hasDecoyPin()) }
         }) { r ->
             val pins = r.getOrElse { e ->
                 return@work if (e is StoreLockedException) showDeviceLocked { startup(pendingShare) }
@@ -310,6 +352,7 @@ class MainActivity : Activity(), Ui {
             } ?: return@work showOpenFailed(VaultKeyLostException()) { startup(pendingShare) }
             hasPin = pins.first
             hasPanic = pins.second
+            hasDecoy = pins.third
             if (lockEnabled()) showLock() else unlocked()
         }
     }
@@ -330,10 +373,23 @@ class MainActivity : Activity(), Ui {
         content.addView(scroll(col))
     }
 
-    private fun unlocked() {
+    private fun unlocked(decoy: Boolean = false) {
         locked = false
         val share = pendingShare
         pendingShare = null
+        // 1.13: o PIN de isco liga o modo isco; qualquer outra forma de entrar desliga-o. Ao mudar de modo,
+        // o que estava nos ecrãs sai e o cofre lê-se outra vez.
+        if (vault.decoy != decoy) {
+            screens.forEach { it.clearSensitive() }
+            enc.forgetChoices()
+            work("A abrir…", { vault.setDecoy(decoy); Triple(vault.hasPin(), vault.hasPanicPin(), vault.hasDecoyPin()) }) { (pin, panic, isco) ->
+                hasPin = pin
+                hasPanic = panic
+                hasDecoy = isco
+                load(firstTime = true) { handleShare(share) }
+            }
+            return
+        }
         if (everLoaded) {
             loaded = true
             show(current)
@@ -401,6 +457,11 @@ class MainActivity : Activity(), Ui {
                     unlocked()
                 }
                 PinResult.Panic -> panic()
+                // 1.13: o PIN de isco abre a app sem códigos, conversas privadas nem notas (ver Vault.setDecoy).
+                PinResult.Decoy -> {
+                    prefs.edit().remove(PREF_PIN_FAILS).remove(PREF_PIN_UNTIL).remove(PREF_PIN_WAIT).remove(PREF_PIN_DEADLINE).remove(PREF_PIN_BOOT).apply()
+                    unlocked(decoy = true)
+                }
                 PinResult.Wrong -> {
                     // A partir da 5.ª tentativa errada, cada erro obriga a esperar o dobro (30 s, 1 min, ... até 1 h).
                     val fails = prefs.getInt(PREF_PIN_FAILS, 0) + 1
@@ -434,6 +495,7 @@ class MainActivity : Activity(), Ui {
         }) {
             hasPin = false
             hasPanic = false
+            hasDecoy = false
             everLoaded = false
             loaded = false
             snap = Snapshot(emptyList(), emptyList(), emptyList())
@@ -480,17 +542,18 @@ class MainActivity : Activity(), Ui {
     internal fun withCurrentPin(then: () -> Unit) {
         if (!hasPin) return then()
         askPassphrase("PIN atual", "", fieldHint = "PIN", numeric = true) { chars ->
-            work("A verificar…", { try { vault.checkPin(chars) } finally { chars.fill('\u0000') } }) { r ->
-                if (r == PinResult.Ok) then() else alert("PIN", "PIN errado.")
+            work("A verificar…", { try { vault.confirmPin(chars) } finally { chars.fill('\u0000') } }) { ok ->
+                if (ok) then() else alert("PIN", "PIN errado.")
             }
         }
     }
 
     /** Guarda uma alteração aos PINs e atualiza o que o ecrã mostra. */
     internal fun changePins(task: () -> Unit, done: () -> Unit = {}) {
-        work("A guardar…", { task(); vault.hasPin() to vault.hasPanicPin() }) { (pin, panic) ->
+        work("A guardar…", { task(); Triple(vault.hasPin(), vault.hasPanicPin(), vault.hasDecoyPin()) }) { (pin, panic, isco) ->
             hasPin = pin
             hasPanic = panic
+            hasDecoy = isco
             screens[current].refresh()
             done()
         }
@@ -1551,6 +1614,13 @@ class MainActivity : Activity(), Ui {
 
     /** Texto e cor para mostrar o estado da assinatura de uma mensagem, texto assinado ou ficheiro. */
     internal fun signatureText(r: DecryptResult): Pair<String, Int> {
+        val (text, color) = signatureLine(r)
+        // gpg.fail, "noverify" (1.13): o texto da mensagem pode imitar esta linha.
+        val imita = r.signature !is SignatureStatus.Valid || !r.signerVerified
+        return if (imita && Pgp.imitaEstado(r.text)) "$text\n$IMITA_ESTADO" to color else text to color
+    }
+
+    private fun signatureLine(r: DecryptResult): Pair<String, Int> {
         val who = r.signerName ?: "chave desconhecida"
         return when (val s = r.signature) {
             SignatureStatus.Invalid ->
@@ -1685,7 +1755,8 @@ class MainActivity : Activity(), Ui {
      */
     internal fun formatted(
         armored: String, format: Int, codeFpr: String?, myFpr: String? = null, answering: String? = null, contactFpr: String? = null,
-    ): String = formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering, contactFpr) } ?: armored
+        decoyArmored: String? = null,
+    ): String = formatById(format).style?.let { vault.disguise(armored, it, codeFpr, myFpr, answering, contactFpr, decoyArmored) } ?: armored
 
     /**
      * Combinar (ou mudar) o código secreto com um contacto. Desde a 1.7 a app pode sortear a frase
@@ -1906,6 +1977,21 @@ class MainActivity : Activity(), Ui {
                 "ECRÃ TAPADO (1.12): quando a app deixa de estar à frente (outra app por cima, partilhar, escolher um ficheiro), o " +
                 "ecrã fica tapado e só mostra o nome; volta quando a app volta à frente. Assim nenhuma outra app consegue ler o que " +
                 "lá estava, nem pelos píxeis. As capturas e as gravações de ecrã estão sempre bloqueadas.\n\n" +
+                "MENSAGEM ISCO E PIN DE ISCO (1.13): num disfarce fechado com o código secreto, podes escrever também uma mensagem " +
+                "isco, que vai no mesmo texto fechada com a chave da app. Quem tem o vosso código lê a verdadeira; quem abrir sem " +
+                "ele só lê o isco. O PIN de isco (em Definições, ao lado do PIN de pânico) abre a app sem códigos secretos, conversas " +
+                "privadas nem notas: uma mensagem com isco mostra só o isco, e as que só têm código não abrem. O que se mudar nesse " +
+                "modo fica só em memória. As chaves e os contactos são os mesmos, por isso o PGP normal abre na mesma. Limites: quem " +
+                "tiver a app e olhar com atenção vê que o texto tem mais do que o isco precisa (não o consegue ler); e com a " +
+                "impressão digital ligada, a app pode ser aberta com o teu dedo sem passar pelo isco.\n\n" +
+                "QUÃO DETETÁVEL (1.13): depois de encriptar num disfarce, a app diz com números medidos quem o apanha: um programa " +
+                "que não tem a app, um programa treinado com textos da app, e quem tem a app. Ninguém mediu ainda o olho de uma " +
+                "pessoa.\n\n" +
+                "VERIFICAR (1.13): a app recusa uma mensagem assinada em que o texto que se vê não é o que a assinatura cobre (os " +
+                "truques do gpg.fail, de 2025), e avisa quando o próprio texto fala de assinaturas: o que conta é só a linha da app. " +
+                "Os ficheiros recebidos ficam só com o nome, sem pastas.\n\n" +
+                "BACKUP (1.13): os backups novos usam Argon2id (64 MiB, 3 passagens), mais difícil de atacar com placas gráficas do " +
+                "que o scrypt dos antigos, que continuam a abrir.\n\n" +
                 "A app não usa a Internet: és tu que copias ou partilhas o que ela produz. Três botões abrem o navegador, só " +
                 "depois de confirmares: procurar um email ou uma chave no keys.openpgp.org, e ver a impressão digital do " +
                 "CERT.PT no diretório Trusted Introducer."
@@ -1969,6 +2055,9 @@ class MainActivity : Activity(), Ui {
         private const val ONLY_16 = "Quem recebe precisa do Reczi cypher 1.6 ou mais recente."
         /** O poema da 1.8 usa o selo v5, que as versões antigas não leem. */
         private const val ONLY_18 = "Quem recebe precisa do Reczi cypher 1.8 ou mais recente."
+        /** gpg.fail, "noverify": aviso quando o texto da mensagem fala de assinatura e a mensagem não está verificada. */
+        const val IMITA_ESTADO = "⚠ O texto da mensagem fala de assinatura ou de verificação, mas esse texto foi escrito por quem a " +
+            "enviou: o que conta é só esta linha."
         /** A conversa da 1.12 usa o selo v6. */
         private const val ONLY_112 = "Quem recebe precisa do Reczi cypher 1.12 ou mais recente."
         /**

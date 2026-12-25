@@ -11,7 +11,9 @@ import kotlin.test.assertTrue
  * emails da 1.10: a Poem e a Prose tiram os acentos com a NFD do texto inteiro recebido, e a NFD do
  * Java põe as marcas combinantes por ordem com uma ordenação por inserção. Com marcas alternadas
  * (U+0301 U+0316 …), o tempo quadruplica quando o texto duplica: medido antes da correção, o
- * Disguise.reveal levava 0,76 s com 10 000 pares e 3,0 s com 20 000.
+ * Disguise.reveal levava 0,76 s com 10 000 pares e 3,0 s com 20 000. Na 1.12 voltou pela conversa (a
+ * Cavaqueira normalizava com a NFKD direta): o Disguise.reveal do texto daqui levava 195 s. Corrigido
+ * na 1.13.
  */
 class NormalizacaoTest {
     private fun <T> emMenosDe(ms: Long, bloco: () -> T): T {
@@ -37,6 +39,8 @@ class NormalizacaoTest {
         emMenosDe(3_000) { Poem.read(texto) }
         emMenosDe(3_000) { Prose.words(texto) }
         emMenosDe(3_000) { Disguise.reveal(texto) }
+        // 1.13: o aviso de texto que fala de assinaturas também passa pela normalização.
+        emMenosDe(3_000) { Pgp.imitaEstado(texto) }
     }
 
     /**

@@ -50,6 +50,16 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     /** Contacto cujo código secreto pode fechar a camada de fora (um só destinatário, com código). */
     private var codeFpr: String? = null
     private val useCode = CheckBox(a)
+    /**
+     * 1.13 (ponto 18, proposta 5): a mensagem isco, no mesmo texto. Só num disfarce fechado com o código
+     * secreto (um só contacto), e fora da conversa privada.
+     */
+    private val decoyHint = label(
+        "Mensagem isco (opcional): vai no mesmo texto, fechada com a chave da app em vez do vosso código. Quem tem o código " +
+            "lê a mensagem de cima; quem abrir sem ele, ou com a app aberta com o PIN de isco, só lê esta. Escreve algo que " +
+            "não faça mal ser lido. O texto fica com cerca do dobro do tamanho.",
+    ).apply { visibility = View.GONE }
+    private val decoyBox = textArea("Mensagem isco (vazia: não leva)", 2).apply { visibility = View.GONE }
     /** O contacto para quem a opção do código já foi posta como estava guardada (ver [updateCode]). */
     private var codeShownFor: String? = null
     /** O que se escolheu para o código com cada contacto, enquanto a escrita no cofre (em segundo plano) não acaba. */
@@ -91,6 +101,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "sobre a vida, com o tema sorteado; é o mais comprido). Depois de encriptar vês quantos versos ou balões ficou. " +
             "Ao responder a um poema, a resposta em poema começa em desgarrada: aceita o desafio e rima com o último verso dele. " +
             "Ao responder a uma conversa, a resposta em conversa continua o assunto dela. " +
+            "Depois de encriptar, a app diz também quão detetável ficou, com os números medidos: quem o apanha a olho, " +
+            "um programa sem a app, um programa treinado com textos da app, e quem tem a app. " +
             "Quem recebe não escolhe nada: a app reconhece o formato, também os das versões anteriores (o poema antigo, crónica, " +
             "conversa, viagem, futebol, rap), que continuam a abrir.\n" +
             "• Modo compacto: a mensagem fica com cerca de metade do tamanho, o que encurta muito o poema. Em troca não leva a tua assinatura " +
@@ -141,8 +153,11 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                 codeChoices[it] = useCode.isChecked
                 a.setVaultPrefs(listOf(VP_CONTACT_CODE + it to if (useCode.isChecked) "1" else "0"))
             }
+            updateCode()
         }
         col.addView(useCode)
+        col.addView(decoyHint)
+        col.addView(decoyBox)
         // A escolha fica para este contacto: "1" ligada; sem nada guardado, vem desligada.
         chat.setOnClickListener {
             chatFpr?.let {
@@ -202,7 +217,14 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         sign.isEnabled = !on && !compact.isChecked
         compact.isEnabled = !on
         if (on) useCode.visibility = View.GONE
+        val isco = codeFpr != null && useCode.isChecked && !on && levaIsco(selectedFormat().style)
+        decoyHint.visibility = if (isco) View.VISIBLE else View.GONE
+        decoyBox.visibility = decoyHint.visibility
     }
+
+    /** Os disfarces que levam mensagem isco (1.13). */
+    private fun levaIsco(style: Disguise.Style?) =
+        style == Disguise.Style.Code || style == Disguise.Style.Cancioneiro || style == Disguise.Style.Cavaqueira
 
     private fun chatOn() = chatFpr != null && chat.isChecked
 
@@ -297,6 +319,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     override fun clearSensitive() {
         answering = null
         draft.setText("")
+        decoyBox.setText("")
         output.setText("")
         outBox.visibility = View.GONE
     }
@@ -309,6 +332,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         updateCode()
         val code = codeFpr?.takeIf { useCode.isChecked }
         val small = compact.isChecked
+        val decoyText = decoyBox.text.toString().takeIf { it.isNotBlank() && decoyBox.visibility == View.VISIBLE && code != null }
         when {
             text.isEmpty() -> return a.alert("Encriptar", "Escreve primeiro a mensagem.")
             me == null && a.snap.myKeys.isNotEmpty() -> return a.alert("Encriptar", "A tua chave expirou ou foi revogada. Usa Mais opções > \"Prolongar validade\" em ☰ > As minhas chaves.")
@@ -333,10 +357,16 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                 // Nos disfarces a mensagem não diz para que chaves é: quem tirar a camada de fora não
                 // fica a saber quem fala com quem.
                 val hide = fmt.style != null
-                try { a.formatted(a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide), fmt.id, code, me, reply, other) } finally { chars?.fill('\u0000') }
+                try {
+                    val armored = a.vault.encrypt(text, to, me!!, chars != null, chars, toSelf = !small, hideRecipients = hide)
+                    // 1.13: a mensagem isco, encriptada para as mesmas chaves e com as mesmas opções.
+                    val isco = decoyText?.let { a.vault.encrypt(it, to, me, chars != null, chars, toSelf = !small, hideRecipients = hide) }
+                    a.formatted(armored, fmt.id, code, me, reply, other, isco)
+                } finally { chars?.fill('\u0000') }
             }) { out ->
                 showOutput(if (small) "Mensagem encriptada (compacta: não a consegues reler)" else "Mensagem encriptada", out, to)
-                outNote.text = sizeNote(out, fmt, small) + replyNote(fmt, reply)
+                outNote.text = (sizeNote(out, fmt, small) + replyNote(fmt, reply) + detectNote(fmt.style, code != null) +
+                    (if (decoyText != null) DECOY_NOTE else "")).trim()
                 outNote.visibility = if (outNote.text.isEmpty()) View.GONE else View.VISIBLE
             }
         }
@@ -352,12 +382,12 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         val talk = fmt.style == Disguise.Style.Cavaqueira
         val reply = answering?.takeIf { (fpr, ans) -> fits(fmt, ans) && fpr == contact }?.second
         val name = a.snap.contacts.firstOrNull { it.info.fingerprint == contact }?.info?.userId ?: ""
+        val style = when {
+            poem -> Disguise.Style.Cancioneiro
+            talk -> Disguise.Style.Cavaqueira
+            else -> Disguise.Style.Code
+        }
         a.workChat("A escrever na conversa privada…", { pp ->
-            val style = when {
-                poem -> Disguise.Style.Cancioneiro
-                talk -> Disguise.Style.Cavaqueira
-                else -> Disguise.Style.Code
-            }
             a.vault.chatSend(contact, me, text, style, reply, pp) to
                 a.vault.chatInfo(contact, me)
         }) { (out, info) ->
@@ -370,7 +400,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                 else -> "Conversa só com o código: uma das vossas chaves não é Curve25519 (ou expirou), por isso não pode ficar ligada às chaves PGP."
             }
             outNote.text = (if (poem || talk) sizeNote(out, fmt, false) + "\n" else "") +
-                "Só $name a abre, e uma só vez.\n$versao" + replyNote(fmt, reply)
+                "Só $name a abre, e uma só vez.\n$versao" + replyNote(fmt, reply) + detectNote(style, true)
             outNote.visibility = View.VISIBLE
         }
     }
@@ -390,6 +420,32 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         fmt.style == Disguise.Style.Cavaqueira -> "\nContinua o assunto da conversa que recebeste."
         else -> "\nResponde em desgarrada ao poema que recebeste."
     }
+
+    /**
+     * 1.13 (ponto 18, proposta 4): quão detetável fica o que saiu, com os números medidos
+     * (`pesquisa/detetor/RELATORIO.md` e `pesquisa/conversa_disfarce/FASE1.md`, secção 5).
+     */
+    private fun detectNote(style: Disguise.Style?, withCode: Boolean): String {
+        style ?: return "\nQuão detetável: vê-se logo que é PGP."
+        val app = if (withCode) "quem tiver a app reconhece que o texto saiu dela, mas sem o vosso código não o abre nem vê " +
+            "que há uma mensagem lá dentro"
+        else "quem tiver a app abre o disfarce e vê que lá dentro há uma mensagem PGP (não a consegue ler); com o código " +
+            "secreto, nem isso"
+        return "\nQuão detetável (medido): " + when (style) {
+            Disguise.Style.Code -> "a olho, vê-se que não foi escrito por uma pessoa (parece um código ao acaso), mas não diz " +
+                "que é PGP; $app."
+            Disguise.Style.Cancioneiro -> "um programa que só conhece poesia portuguesa apanha cerca de 4 em cada 10 trechos de " +
+                "16 versos e 96% dos poemas inteiros; treinado com poemas da app, apanha 68% com 4 versos e todos a partir de 16; " +
+                "$app. A olho, ninguém mediu."
+            Disguise.Style.Cavaqueira -> "sem a app, os testes juntos apanham cerca de 5% das conversas inteiras (um deles, o " +
+                "das palavras pequenas, chega a 34%); treinado com conversas da app, apanha 76% com 4 frases e todas a partir " +
+                "de 16; $app. A olho, ninguém mediu. São os números do protótipo da conversa."
+            else -> ""
+        }
+    }
+
+    private val DECOY_NOTE = "\nLeva também a mensagem isco: sem o vosso código, só se lê o isco. Quem tiver a app e olhar com " +
+        "atenção vê que há mais texto do que o isco precisa, mas não o consegue ler."
 
     private fun sizeNote(text: String, fmt: Format, small: Boolean): String {
         val style = fmt.style ?: return ""

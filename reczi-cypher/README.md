@@ -66,7 +66,8 @@ Em ☰ > Definições, "Guardar backup…" cria um só ficheiro (`.rczbak`) com 
 contactos e as verificações, os códigos secretos e as notas; "Restaurar…" junta-o ao cofre de
 outro telemóvel, sem apagar nem substituir o que lá estiver. Os PINs da app não vão.
 
-O ficheiro é cifrado com AES-256-GCM, com a chave derivada da palavra-passe do backup por scrypt.
+O ficheiro é cifrado com AES-256-GCM, com a chave derivada da palavra-passe do backup por Argon2id
+(64 MiB, 3 passagens; desde a 1.13). Os backups feitos antes, com scrypt, continuam a abrir.
 As chaves privadas lá dentro continuam protegidas pela sua própria palavra-passe.
 
 **Testar um backup (1.7)**: "Testar um backup…" abre o ficheiro com a palavra-passe e diz o que tem
@@ -263,6 +264,37 @@ já existiam não mudaram. O formato novo, a conversa, só abre na 1.12 ou mais 
   escolher um ficheiro), o ecrã fica tapado com o nome da app e os diálogos abertos ficam escondidos;
   voltam quando a app volta à frente. É contra o Pixnapping (CVE-2025-48561), que lê os píxeis de
   outra app mesmo com as capturas de ecrã bloqueadas.
+
+## Da 1.12 para a 1.13
+
+A 1.13 instala-se por cima da 1.12 (é a mesma chave de assinatura) e não perde nada. Os formatos que
+já existiam não mudaram. Uma mensagem com isco precisa da 1.13 do lado de quem recebe: numa app mais
+antiga, a conversa abre só o isco, o poema abre o primeiro dos dois e o código não abre.
+
+- **Mensagem isco.** Num disfarce fechado com o código secreto (poema, conversa ou código), há um campo
+  "Mensagem isco". O isco vai no mesmo texto, fechado com a chave da app. Quem tem o vosso código lê a
+  verdadeira; quem abrir sem ele só lê o isco. O texto fica com cerca do dobro do tamanho. Quem tiver a
+  app e olhar com atenção vê que há mais texto do que o isco precisa, mas não o consegue ler.
+- **PIN de isco.** Em Definições, ao lado do PIN de pânico. Escrito no ecrã de bloqueio, abre a app
+  sem códigos secretos, conversas privadas nem notas. Uma mensagem com isco mostra só o isco, e as que
+  só têm código não abrem. O que se mudar nesse modo fica só em memória e não toca no que está
+  guardado. As chaves e os contactos são os mesmos. Com a impressão digital ligada, a app pode ser
+  aberta com o teu dedo sem passar pelo isco.
+- **Quão detetável.** Depois de encriptar num disfarce, a app diz com os números medidos quem o
+  apanha: um programa sem a app, um programa treinado com textos da app, e quem tem a app.
+- **"Verificar" mais desconfiado.** Recusa uma mensagem assinada em que o texto que se vê não é o que
+  a assinatura cobre (os casos do gpg.fail, apresentado no 39C3 em dezembro de 2025). Avisa quando o
+  próprio texto fala de assinaturas ou de verificação. Os nomes dos ficheiros recebidos ficam sem
+  pastas.
+- **Backups com Argon2id.** Os backups novos derivam a chave com Argon2id (64 MiB, 3 passagens), em vez
+  de scrypt. Os backups antigos continuam a abrir.
+- **Ecrã tapado mais firme.** No Android 15 ou mais recente, o ecrã só destapa quando a app volta a ser
+  a de cima (correção da Guardsquare de 28-10-2025 ao Pixnapping). Tocar no ecrã tapado também
+  destapa.
+- **Corrigido: um texto hostil prendia a app na leitura da conversa.** Desde a 1.12, colar ou partilhar
+  um texto de 1 MiB só com acentos soltos alternados prendia a app cerca de 3 minutos: a leitura da
+  conversa normalizava o texto sem o limite que o poema já tinha desde a 1.10. Agora esse texto lê-se
+  em menos de meio segundo (`NormalizacaoTest`).
 
 ## Ajuda dentro da app
 
@@ -878,8 +910,9 @@ mesmo APK assinado
 `552134f`, compilado do zero noutra pasta, deu o mesmo APK assinado
 (`b1f896394ba1e7a9df3ed5cfb63f47d9b7db71352b99e9c55d472dc5319e16e5`) e o mesmo desfazedor
 (`81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`). O APK assinado da 1.12.0 que
-foi entregue tem o SHA-256 `7a82f52bd23f23f6797b43195f06d067843aa66163bb1db53aa35bce17f87cb6`; a
-compilação do zero noutra pasta ainda não foi repetida nesta versão. Assim, qualquer
+foi entregue tem o SHA-256 `7a82f52bd23f23f6797b43195f06d067843aa66163bb1db53aa35bce17f87cb6`, e o
+da 1.13.0 tem `7cf168b3c17a131401195b88fe777fab44b80c10e6d62ae017fec4312f94c6f2`; a compilação do
+zero noutra pasta ainda não foi repetida nestas duas versões. Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).

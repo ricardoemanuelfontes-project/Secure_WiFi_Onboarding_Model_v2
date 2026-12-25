@@ -706,16 +706,29 @@ continua o `ESTADO_DA_ARTE.md` sem o repetir.
   das duas tem auditoria, e nenhuma junta o que esta junta.
 - **As propostas, por ordem:**
   1. os casos do gpg.fail como testes do "Verificar", e a verificação de que o texto verificado é o
-     texto visível. É robustez, mas é código do PGP;
+     texto visível. É robustez, mas é código do PGP. **Feito na 1.13:** 11 casos em `GpgFailTest`; o
+     "Verificar" recusa quando o texto que se vê não é o que a assinatura cobre, avisa quando o texto
+     fala de assinaturas, e os nomes de ficheiro ficam sem pastas;
   2. esconder o texto em claro quando a app deixa de estar à frente (o ataque Pixnapping). **Feito na
      1.12:** a janela fica tapada por uma cortina com o nome da app, e os diálogos abertos ficam
-     escondidos até a app voltar à frente (`Cortina`, no `Ui.kt`);
+     escondidos até a app voltar à frente (`Cortina`, no `Ui.kt`). Na 1.13, no Android 15 ou mais
+     recente, só destapa quando a app volta a ser a de cima (a correção da Guardsquare de 28-10-2025);
   3. backup v2 com Argon2id, ou com scrypt e N = 2^17 (hoje é N = 2^15, abaixo do mínimo da OWASP).
-     É um formato novo de backup, e os antigos continuam a abrir;
-  4. uma nota honesta de quão detetável é o disfarce, no ecrã onde se escreve;
-  5. uma mensagem isco no disfarce, a discutir primeiro;
-  6. chaves de hardware (YubiKey ou Nitrokey por NFC). Mexe no PGP;
-  7. PGP pós-quântico: esperar.
+     É um formato novo de backup, e os antigos continuam a abrir. **Feito na 1.13:** Argon2id com
+     64 MiB, 3 passagens e 1 via, e os parâmetros autenticados no cabeçalho (`BackupV2Test`);
+  4. uma nota honesta de quão detetável é o disfarce, no ecrã onde se escreve. **Feito na 1.13:**
+     depois de encriptar, com os números do `pesquisa/detetor/RELATORIO.md` e da secção 5 do
+     `pesquisa/conversa_disfarce/FASE1.md`;
+  5. uma mensagem isco no disfarce, a discutir primeiro. **Feito na 1.13:** a verdadeira fecha com o
+     código secreto e o isco com a chave da app, no mesmo texto (dois blocos no código, dois poemas,
+     ou uma conversa em que a segunda mensagem muda de assunto); o leitor tenta os códigos primeiro.
+     Junta-se o PIN de isco: abre a app numa camada só em memória, sem códigos, conversas privadas,
+     notas nem os outros PINs (`DecoyTest`). Limite: quem tiver a app e olhar com atenção vê que o
+     texto tem mais do que o isco precisa;
+  6. chaves de hardware (YubiKey ou Nitrokey por NFC). Mexe no PGP. **Não feito:** pediste para não
+     mexer no PGP, e precisa de uma chave física para testar. Fica à espera da tua decisão;
+  7. PGP pós-quântico: esperar. **Não feito:** mexe no PGP, e a especificação e as bibliotecas ainda
+     não estão prontas (secção 3.2 da pesquisa).
 
 Porquê esta ordem:
 - O 6 fechava o maior limite do que é novo (feito na 1.9, negável).

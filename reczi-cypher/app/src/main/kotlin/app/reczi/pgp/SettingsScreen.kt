@@ -138,5 +138,24 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
             },
             if (a.hasPanic) button("Tirar PIN de pânico") { a.withCurrentPin { a.changePins({ a.vault.clearPanicPin() }) } } else null,
         ).toTypedArray()))
+        // 1.13 (ponto 18, proposta 5): o PIN de isco.
+        lockBox.addView(label(
+            (if (a.hasDecoy) "✔ PIN de isco definido. " else "") +
+                "PIN de isco: se o escreveres no ecrã de bloqueio, a app abre como se não houvesse códigos secretos, conversas " +
+                "privadas nem notas. Uma mensagem com isco mostra só o isco, e as que só têm código não abrem. O que se mudar " +
+                "nesse modo (códigos, notas, PINs) fica só em memória e não toca no que está guardado. As chaves e os " +
+                "contactos são os mesmos, por isso o que vier só em PGP abre na mesma. Com a impressão digital ligada acima, " +
+                "quem te obrigar pode abrir a app com o teu dedo, sem passar pelo isco."
+        ))
+        lockBox.addView(buttonRow(*listOfNotNull(
+            button(if (a.hasDecoy) "Mudar PIN de isco…" else "Definir PIN de isco…") {
+                a.withCurrentPin {
+                    a.askNewPin("PIN de isco", "Tem de ser diferente do PIN da app e do PIN de pânico.") { chars ->
+                        a.changePins({ try { a.vault.setDecoyPin(chars) } finally { chars.fill('\u0000') } })
+                    }
+                }
+            },
+            if (a.hasDecoy) button("Tirar PIN de isco") { a.withCurrentPin { a.changePins({ a.vault.clearDecoyPin() }) } } else null,
+        ).toTypedArray()))
     }
 }
