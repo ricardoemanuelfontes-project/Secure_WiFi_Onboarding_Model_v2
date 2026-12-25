@@ -1179,3 +1179,72 @@ O APK assinado deste commit passou o `tools/auditar-apk.sh` (com o `auditar_nfc.
 `auditar_nfc.py --provas`. Compilado outra vez num worktree à parte, no mesmo commit, saiu igual
 byte a byte: APK `b1f896394ba1e7a9df3ed5cfb63f47d9b7db71352b99e9c55d472dc5319e16e5`,
 desfazedor `81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`.
+
+## 1.14: o poema v6 (ponto 7, fase 2)
+
+Um formato novo de poema, que escreve no lugar do da 1.8 (regra 10 do `IDEIAS.md`). O estudo está na
+fase 2 do `pesquisa/poema_contexto/RELATORIO.md`.
+
+### O que muda e o que fica
+
+- **Fica o selo.** O poema v6 usa o selo v5 da 1.8, sem mudanças: tamanho aos degraus, comprimento
+  cifrado, e a etiqueta que decide se a mensagem é dali.
+- **Muda só a maneira de pôr os bytes em palavras.** `Disguise.Style.Cancioneiro2` fica no fim do
+  enum, e os ids de formato guardados nas definições não mudam. A leitura experimenta o v6 e depois o
+  v5. Um poema lido com o leitor errado dá bytes ao acaso, e a etiqueta recusa-os.
+- **O PGP, o email, o código e a conversa privada** não mudaram. A conversa privada em poema passa a
+  escrever v6.
+
+### Entradas hostis
+
+- **O leitor nunca falha:** qualquer texto dá bytes, e é o selo que os recusa.
+- **A memória dos códigos tem limite.** Guarda os códigos já feitos, mas só para os contextos da
+  tabela (1304), e os que não estão na tabela usam um código por lista.
+- **Tempos medidos no `Cancioneiro2Test`** (JVM deste contentor, não um telemóvel):
+  - um texto com todos os contextos da tabela, de 592 mil carateres, lê-se em 0,5 s;
+  - 1,2 milhões de carateres, em 1,2 s.
+- **As tabelas estão presas** por SHA-256: o resumo do léxico e a tabela de pares. Os 10 poemas
+  escritos pelo protótipo em Python têm de se ler no Kotlin.
+
+### O que NÃO foi auditado na 1.14
+
+- **Mutações:** não correram nesta versão.
+- **Revisão às cegas** do poema v6: é o ponto 8 e precisa do teu OK.
+- **Num telemóvel:** os tempos são todos da JVM deste contentor.
+- **Apps de mensagens que juntam linhas:** o poema v6 lê-se linha a linha e, assim, não abre. Só está
+  escrito na ajuda; não se viu que apps o fazem.
+
+### As suites na 1.14.0
+
+- **Núcleo:** 39 classes, 297 funções de teste, 0 falharam (7 são os estudos que só correm quando
+  pedidos). Correu na pasta de trabalho, antes do commit, em 19,1 minutos. Depois disso só mudou uma
+  expressão regular do `Cavaqueira.kt` (em baixo), e as três classes que testam o `Cavaqueira`
+  correram outra vez: `CavaqueiraTest`, `DecoyTest` e `NormalizacaoTest`, 10 funções, 0 falharam. O
+  `TamanhoTest` também o usa, mas é um estudo que só mede tamanhos e nunca falha; não voltou a
+  correr.
+- **App (Robolectric):** 11 classes, 86 funções de teste, 0 falharam.
+
+Contadas a partir dos XML do JUnit, por script.
+
+**Duas falhas que vinham da 1.12.** Na 1.12 e na 1.13 só correram os testes de ida e volta da app, e
+não a suite inteira. Foi isso que as deixou passar. A suite inteira desta versão apanhou-as:
+
+- **`AndroidRegexTest`:** a expressão que parte as frases da conversa disfarçada (`PARTE`, no
+  `Cavaqueira.kt`) tinha chavetas sem barra dentro de `[...]`. Agora levam barra, e a expressão diz o
+  mesmo. Compilei a antiga com o ICU 74 (a biblioteca de expressões do Android), por `ctypes`, e o
+  ICU aceita-a; a expressão que partiu a 1.4 (`\{[^}]*}`) é recusada, como devia. Por isso, a 1.12 e
+  a 1.13 não deviam ter falhado nos telemóveis com esse ICU: a regra do teste é mais apertada do que
+  o ICU. Não vi o ICU das versões mais antigas do Android.
+- **`PrivacyFlowTest`:** o teste ainda esperava três formatos de escrita, e a 1.12 juntou a conversa
+  (ponto 17, pedida por ti). Agora espera quatro e chama-se `onlyFourFormatsAreWritten`.
+
+**O Maven Central recusou um ficheiro.** O Robolectric precisa do
+`nativeruntime-dist-compat-1.0.16.jar`, e o Maven Central respondeu 429 (pedidos de mais). O ficheiro
+estava na cache do Gradle, com o SHA-256 que o `gradle/verification-metadata.xml` fixa, e foi
+servido de uma pasta local por um script de arranque do Gradle que não está no repositório. O
+Gradle verificou o SHA-256 na mesma.
+
+O APK assinado da 1.14.0 tem o SHA-256
+`b6436cc9541a4a607e01df3c351493eb916a0d44c29faadeff93f21e00e664be` (4 253 508 bytes):
+versionCode 22, o certificado de sempre (`2330f313…a724c3`) e sem a permissão INTERNET. A
+compilação do zero noutra pasta não foi repetida.

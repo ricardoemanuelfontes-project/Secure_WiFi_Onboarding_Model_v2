@@ -475,14 +475,14 @@ class ConversaPrivadaTest {
         val p = Par()
         val m = p.anaSends("Chego às 8.")
         val other = MessageDigest.getInstance("SHA-256").digest("outro código".toByteArray())
-        for (style in listOf(Disguise.Style.Cancioneiro, Disguise.Style.Code)) {
+        for (style in listOf(Disguise.Style.Cancioneiro2, Disguise.Style.Cancioneiro, Disguise.Style.Code)) {
             val text = Disguise.hideChat(m, secret, style)
             val o = assertNotNull(Disguise.unsealChat(text, listOf(other, secret)), style.name)
             assertContentEquals(m, o.msg)
             assertEquals(1, o.secret)
             assertNull(Disguise.unsealChat(text, listOf(other)))
             assertNull(Disguise.unseal(text, listOf(secret, other)), "não é um disfarce de PGP")
-            if (style == Disguise.Style.Cancioneiro) {
+            if (style != Disguise.Style.Code) {
                 assertNotNull(o.answering)
                 println("conversa em poema, \"Chego às 8.\": ${text.lines().count { it.isNotBlank() } - 1} versos")
             } else println("conversa em código: ${text.length} caracteres")
@@ -490,7 +490,9 @@ class ConversaPrivadaTest {
         assertFailsWith<PgpError> { Disguise.hideChat(m, secret, Disguise.Style.Poem) }
         // Um disfarce de PGP com o mesmo código não abre como conversa.
         val pgp = Pgp.dearmor(Pgp.encrypt("x", listOf(Pgp.certificateOf(Pgp.generate("Ana", "ana@exemplo.pt", "cavalo bateria agrafo correto".toCharArray()))), null, null))
-        for (st in listOf(Disguise.Style.Cancioneiro, Disguise.Style.Code)) assertNull(Disguise.unsealChat(Disguise.hide(pgp, st, secret), listOf(secret)))
+        for (st in listOf(Disguise.Style.Cancioneiro2, Disguise.Style.Cancioneiro, Disguise.Style.Code)) {
+            assertNull(Disguise.unsealChat(Disguise.hide(pgp, st, secret), listOf(secret)))
+        }
     }
 
     /**

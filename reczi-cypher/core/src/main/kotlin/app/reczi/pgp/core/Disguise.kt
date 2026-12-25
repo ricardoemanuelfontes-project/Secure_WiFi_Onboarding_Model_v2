@@ -225,9 +225,11 @@ object Disguise {
     /**
      * Como o texto disfarçado é escrito. Words já não se oferece (parece uma lista ao acaso) mas
      * continua a abrir. Não mudar a ordem: a app guarda a escolha pelo nome. Os novos vão no fim:
-     * [Style.Cancioneiro] é o poema da 1.8, com o selo v5; [Style.Cavaqueira] é a conversa da 1.12, com o selo v6.
+     * [Style.Cancioneiro] é o poema da 1.8, com o selo v5; [Style.Cavaqueira] é a conversa da 1.12, com o selo v6;
+     * [Style.Cancioneiro2] é o poema da 1.14 (poema v6, [Cancioneiro2]), também com o selo v5. Desde a 1.14 o
+     * menu "Poema" escreve o [Style.Cancioneiro2]; o [Style.Cancioneiro] continua a abrir.
      */
-    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat, Cancioneiro, Cavaqueira }
+    enum class Style { Code, Words, Poem, Chronicle, Trip, Football, Lyrics, Lyrics2, Chat, Cancioneiro, Cavaqueira, Cancioneiro2 }
 
     private fun book(style: Style): Prose? = when (style) {
         Style.Chronicle -> Books.chronicle
@@ -259,6 +261,8 @@ object Disguise {
     fun hide(pgp: ByteArray, style: Style, secret: ByteArray? = null, answering: String? = null, par: Par? = null): String {
         val nonce = ByteArray(NONCE_V4).also { random.nextBytes(it) }
         if (style == Style.Cancioneiro) return Cancioneiro.write(seal5(pgp, secret?.let(::v5KeysOf) ?: fixedV5, nonce), desafioOf(answering))
+        // 1.14: o poema v6 usa o mesmo selo v5 (o leitor tenta os dois poemas e a etiqueta diz qual era).
+        if (style == Style.Cancioneiro2) return Cancioneiro2.write(seal5(pgp, secret?.let(::v5KeysOf) ?: fixedV5, nonce), desafioOf(answering))
         if (style == Style.Cavaqueira) return writeCavaqueira(pgp, secret, answering, par)
         return write(seal(pgp, secret?.let(::keysOf) ?: fixed, nonce), style, answering)
     }
@@ -273,7 +277,7 @@ object Disguise {
     fun hideWithDecoy(pgp: ByteArray, decoy: ByteArray, style: Style, secret: ByteArray, answering: String? = null, par: Par? = null): String {
         val verdadeiraPrimeiro = random.nextBoolean()
         return when (style) {
-            Style.Code, Style.Cancioneiro -> {
+            Style.Code, Style.Cancioneiro, Style.Cancioneiro2 -> {
                 val verdadeira = hide(pgp, style, secret, answering, par)
                 val isco = hide(decoy, style, null, answering, par)
                 if (verdadeiraPrimeiro) "$verdadeira\n\n$isco" else "$isco\n\n$verdadeira"
@@ -472,6 +476,7 @@ object Disguise {
         val raw = sealSized(msg, chatKeysOf(secret), nonce, CHAT_START, zeroPad = false)
         return when (style) {
             Style.Cancioneiro -> Cancioneiro.write(raw, desafioOf(answering))
+            Style.Cancioneiro2 -> Cancioneiro2.write(raw, desafioOf(answering))
             Style.Code -> Base64.getUrlEncoder().withoutPadding().encodeToString(raw)
             else -> throw PgpError("A conversa privada escreve-se em poema, em conversa ou em código.")
         }
@@ -487,10 +492,11 @@ object Disguise {
     /** O inverso de [hideChat], com cada um dos códigos dados; null se nenhum abrir. */
     internal fun unsealChat(text: String, secrets: List<ByteArray>): ChatOpened? {
         if (secrets.isEmpty()) return null
-        val poema = runCatching { Cancioneiro.read(text) }.getOrNull()
-        for (raw in listOfNotNull(fromCode(text), poema)) {
+        // O poema v6 (1.14) e o poema da 1.8: a etiqueta do selo diz qual era.
+        val poemas = listOfNotNull(runCatching { Cancioneiro2.read(text) }.getOrNull(), runCatching { Cancioneiro.read(text) }.getOrNull())
+        for (raw in listOfNotNull(fromCode(text)) + poemas) {
             for ((i, s) in secrets.withIndex()) openSized(raw, chatKeysOf(s), CHAT_START)?.let { msg ->
-                val d = if (raw === poema) runCatching { Cancioneiro.desafio(text) }.getOrNull() else null
+                val d = if (poemas.any { it === raw }) runCatching { Cancioneiro.desafio(text) }.getOrNull() else null
                 return ChatOpened(msg, i, d?.let { it.tema + "/" + (it.classe ?: "") })
             }
         }
@@ -538,7 +544,7 @@ object Disguise {
         Style.Code -> null
         Style.Words -> text.split(Regex("\\s+")).count { it.isNotEmpty() }
         Style.Poem -> text.lines().count { it.isNotBlank() }
-        Style.Cancioneiro -> text.lines().count { it.isNotBlank() } - 1 // sem o título
+        Style.Cancioneiro, Style.Cancioneiro2 -> text.lines().count { it.isNotBlank() } - 1 // sem o título
         Style.Cavaqueira -> text.lines().count { it.isNotBlank() } // balões
         else -> book(style)!!.units(text)
     }
@@ -567,8 +573,11 @@ object Disguise {
         // Um formato com problemas (p. ex. só num telemóvel) nunca pode impedir de ler os outros.
         // 1.13: um texto pode trazer duas mensagens (a verdadeira e o isco, ver [hideWithDecoy]). Tenta-se o
         // texto todo e cada parte, e os códigos antes da chave da app, para a verdadeira abrir primeiro.
-        val poemas = (listOf(text) + runCatching { Cancioneiro.poemas(text) }.getOrDefault(emptyList())).mapNotNull { p ->
-            runCatching { Cancioneiro.read(p) }.getOrNull()?.takeIf { it.size >= NONCE_V4 + TAG + 2 }?.let { p to it }
+        // 1.14: cada parte lê-se como poema v6 ([Cancioneiro2]) e como poema da 1.8; a etiqueta diz qual era.
+        // Os títulos e as classes de rima são os mesmos nos dois, por isso o corte e o desafio são os da 1.8.
+        val leitores = listOf<(String) -> ByteArray>(Cancioneiro2::read, Cancioneiro::read)
+        val poemas = (listOf(text) + runCatching { Cancioneiro.poemas(text) }.getOrDefault(emptyList())).flatMap { p ->
+            leitores.mapNotNull { ler -> runCatching { ler(p) }.getOrNull()?.takeIf { it.size >= NONCE_V4 + TAG + 2 }?.let { p to it } }
         }
         if (poemas.isNotEmpty()) {
             val keys5 = secrets.withIndex().map { (i, k) -> i to v5KeysOf(k) } + listOf(-1 to fixedV5)

@@ -202,19 +202,22 @@ class PrivacyFlowTest {
     }
 
     /**
-     * 1.7: escrevem-se só o PGP normal, o código e o poema. Os outros formatos continuam a abrir,
-     * e quem os tinha escolhido (em geral ou com um contacto) passa a poema.
+     * 1.7: escrevem-se só o PGP normal, o código e o poema. 1.12: mais a conversa (ponto 17). Os
+     * outros formatos continuam a abrir, e quem os tinha escolhido (em geral ou com um contacto)
+     * passa a poema.
      */
     @Test
-    fun onlyThreeFormatsAreWritten() {
+    fun onlyFourFormatsAreWritten() {
         launch()
         openWrite()
         val s = formatSpinner()
-        assertEquals(listOf("PGP normal", "Disfarçado: código", POEM), (0 until s.adapter.count).map { s.adapter.getItem(it).toString() })
+        assertEquals(listOf("PGP normal", "Disfarçado: código", POEM, "Disfarçado: conversa"),
+            (0 until s.adapter.count).map { s.adapter.getItem(it).toString() })
         // 1.8: o poema novo (10) fica no lugar do antigo (3), e quem tinha o antigo passa ao novo.
         for (old in listOf(2, 3, 4, 5, 6, 7, 8, 9)) assertEquals(MainActivity.FORMAT_VERSE, MainActivity.formatById(old).id)
         assertEquals(MainActivity.FORMAT_VERSE, MainActivity.formatById(MainActivity.FORMAT_VERSE).id)
         assertEquals(MainActivity.FORMAT_CODE, MainActivity.formatById(MainActivity.FORMAT_CODE).id)
+        assertEquals(MainActivity.FORMAT_TALK, MainActivity.formatById(MainActivity.FORMAT_TALK).id)
         assertEquals(MainActivity.FORMAT_PGP, MainActivity.formatById(42).id)
     }
 

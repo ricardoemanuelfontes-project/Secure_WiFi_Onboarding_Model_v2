@@ -705,7 +705,7 @@ internal object Cavaqueira {
         var acum: DoubleArray? = null
     }
 
-    private val PARTE = Regex("\\[|\\]|\\||\\{[^{}]*\\}|«[^«»]*»|[^\\[\\]|{}«»]+")
+    private val PARTE = Regex("\\[|\\]|\\||\\{[^\\{\\}]*\\}|«[^«»]*»|[^\\[\\]|\\{\\}«»]+")
 
     private fun compilar(molde: String): No {
         val toks = PARTE.findAll(molde).map { it.value }.toList()

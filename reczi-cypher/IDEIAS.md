@@ -63,10 +63,10 @@ novo (ponto 3).
 5. Feito na 1.8.0: a revisão às cegas, e as correções do que encontrou.
 6. Feito na 1.9: o começo da conversa privada ligado às chaves PGP, **sem assinaturas** (negável,
    a tua escolha).
-7. Um poema que escolha as palavras pelo contexto, só com aritmética inteira.
+7. Feito na 1.14: o poema v6, que escolhe cada palavra pela anterior, só com aritmética inteira.
 8. Repetir a revisão às cegas na conversa privada e no poema novo (precisa do teu OK), e um modelo
    formal da conversa privada (ProVerif).
-9. Pôr pessoas a ler poemas.
+9. Kit pronto (`pesquisa/leitura/`): falta dá-lo a umas cinco pessoas, do teu lado.
 10. Regra nova: não acrescentar formatos.
 11. Feito em dezembro: a Quinas contra as ferramentas de 2026. Caem 3 voltas das 21, e a 4.ª
     aguentou (`pesquisa/cifras/FERRAMENTAS_2026.md`).
@@ -80,9 +80,10 @@ novo (ponto 3).
 17. Feito na 1.12: o disfarce de conversa com quem recebe, com os temas da vida, futebol e política,
     o tema sorteado e a resposta no mesmo assunto (pedido teu de 24-12-2026).
 18. Propostas da pesquisa de 24-12-2026 (apps parecidas e segurança): sete, por ordem
-    (`pesquisa/APPS_E_SEGURANCA.md`). A 2 está feita na 1.12; as outras esperam pelo teu OK.
+    (`pesquisa/APPS_E_SEGURANCA.md`). A 2 está feita na 1.12, e a 1, a 3, a 4 e a 5 na 1.13. A 6 e a
+    7 mexem no PGP e esperam pelo teu OK.
 
-A ordem: 6 e 12 (feitos na 1.9), 7, depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
+A ordem: 6 e 12 (feitos na 1.9), 7 (feito na 1.14), depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
 pontos 13 a 15 são **sem Internet** (decisão tua de 22-12-2026: a parte da rede vai pelo navegador).
 Os pontos 6 a 17 estão em "Depois da 1.8", com o porquê. Os pontos 13 a 15 tocam na parte do PGP e
@@ -440,6 +441,20 @@ O projeto repensado no fim da 1.8.
     léxico é de palavras comuns (como o aviso acima previa).
   - **Por decidir (teu):** mais variantes, ou um léxico maior com curadoria. Depois disso, o formato
     v6.
+- **Fase 2, feita na 1.14** (`pesquisa/poema_contexto/RELATORIO.md`, "Fase 2"):
+  - **A fase 1 tinha errado a causa:** a E2 já tinha as raras da poesia (9,3% dos passos, contra
+    9,2%). O que a denunciava era a mistura: palavras de conteúdo a mais e pequenas a menos. Por
+    isso não foi preciso um léxico maior.
+  - **Moldes novos:** 325, com menos palavras de dados (2,81 por molde, contra 3,55) e mais palavras
+    pequenas. "Este", "aquele" e "um" em 10% das vezes em vez de 30%, e o artigo cai antes do plural.
+  - **Resultado, com 16 versos:** o modelo de pares passa de 22% para 1% em H2, e de 42% para 1% no
+    corpus inteiro. Nos poemas inteiros, passa de 96% para 4%. Nenhum outro adversário sem a app passa
+    dos 3% com 16 versos. Treinado com poemas da app, apanha uns 30% com 4 versos e 95% com 16.
+  - **Custo:** uns 18% mais versos ("Chego às 8.": 138 em vez de 116).
+  - **Na app:** `Cancioneiro2.kt`, o léxico e a tabela de pares gerados pelo `exportar_v6.py`, presos
+    por SHA-256, com vetores do Python que o Kotlin lê. O v5 continua a abrir.
+  - **Um senão:** o poema v6 lê-se linha a linha. Se uma app juntar dois versos na mesma linha, não
+    abre. A ajuda avisa.
 
 ### 8. Repetir a revisão às cegas
 
@@ -456,6 +471,17 @@ O projeto repensado no fim da 1.8.
 - **Um teste barato:**
   - 10 poemas verdadeiros e 10 da app, misturados e sem título de autor;
   - dados a umas cinco pessoas, que dizem quais acham falsos.
+- **O kit está pronto, na 1.14** (`pesquisa/leitura/`, com o `LEIA-ME.md`):
+  - `kit.pdf` para imprimir e `kit.html` para o telemóvel: 20 trechos de 8 a 16 versos, e uma folha
+    onde se marca V ou P, a certeza (1 a 3), se já conhecia o poema, e porquê;
+  - os da app vêm de 30 poemas v6 escritos pelo caminho da app (`AmostrasPoemaTest`);
+  - os verdadeiros vêm do corpus, um por obra e dois por autor, sem grafia antiga nem erros da
+    digitalização (a lista das regras está no `kit.py`; cada uma entrou depois de ler as amostras);
+  - `analisar.py` dá os acertos, o d′ de cada pessoa, o p do teste binomial e o que as pessoas
+    escreveram nos trechos da app que apanharam. As respostas sobre um poema verdadeiro que a pessoa
+    já conhecia ficam fora das contas.
+  - **Falta:** dá-lo às pessoas. Com 5 (100 respostas), só se vê diferença do acaso a partir de 59
+    acertos.
 
 ### 10. Regra nova: não acrescentar formatos
 
@@ -780,7 +806,7 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 | Palavras de duplo sentido nos formatos antigos | Os antigos já não se escrevem; o poema da 1.8 não tem nenhuma, e o teste olha para o léxico inteiro |
 | Entradas sem limite prendiam a app (achados 2, 3 e 7 da `AUDITORIA.md`) | Cada formato novo nasce com limites e um teste de tempo (a conversa privada e o leitor do poema também) |
 | A Quinas só foi atacada por quem a fez | A revisão às cegas atacou-a e ela aguentou. Ainda não é uma análise independente |
-| Um modelo de pares de palavras apanha 96% das mensagens inteiras no poema da 1.8 | Ponto 7 |
+| Um modelo de pares de palavras apanha 96% das mensagens inteiras no poema da 1.8 | Feito na 1.14 (ponto 7): o poema v6 fica em 4% das mensagens inteiras e 1% dos trechos de 16 versos. Quem tem exemplos dos poemas da app ainda os reconhece |
 | Na conversa privada, quem tem o código lê até à primeira resposta e faz-se passar | Ponto 6 |
 | A conversa privada e o poema novo não foram revistos por mais ninguém | Ponto 8 |
 | Os três ataques de 2026 ao Double Ratchet | Testados: nenhum passa, e há um teste para cada um (`AUDITORIA.md`) |
@@ -866,6 +892,12 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Ponto 9 (1.14.0): o kit para pessoas lerem poemas.** Ver a secção 9 e o
+  `pesquisa/leitura/LEIA-ME.md`. Falta dá-lo às pessoas.
+- **Ponto 7, fase 2 (1.14.0): o poema v6.** Ver a secção 7 e a fase 2 do
+  `pesquisa/poema_contexto/RELATORIO.md`. O modelo de pares passa de 22% para 1% com 16 versos (em
+  H2), com uns 18% mais versos. O v5 continua a abrir.
+- **Ponto 18, propostas 1, 3, 4 e 5 (1.13.0):** ver a secção 18.
 - **Ponto 17 e ponto 18, proposta 2 (1.12.0):** o disfarce de conversa e o ecrã tapado fora da app.
   Ver as secções 17 e 18. Testes só de ida e volta; os outros ficam para depois.
 

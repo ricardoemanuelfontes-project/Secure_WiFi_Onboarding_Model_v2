@@ -312,7 +312,7 @@ class CancioneiroTest {
     }
     private val nonce = ByteArray(12) { (200 + it).toByte() }
 
-    private companion object {
+    internal companion object {
         /** SHA-256 do resumo das tabelas até "## literais" (o mesmo que o exportar.py calcula). */
         const val FORMAT_SHA = "089d82880056aa907aca6ee4dd24e05caa81cbc235975c0fb60af10a6f02e9c2"
         const val KAT5_FIXED = "c002612bf90bded5c9e3be48463f81b1680dcc13886e12e663c780262b161add"

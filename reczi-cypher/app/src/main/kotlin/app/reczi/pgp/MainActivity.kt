@@ -1957,7 +1957,10 @@ class MainActivity : Activity(), Ui {
                 "(parece um token), como um poema em português, com título, estrofes, rima e métrica, ou (1.12) como uma conversa por " +
                 "mensagens sobre a vida: horta, cozinha, séries, animais, casa, passeios, saúde, futebol, política, trabalho, com o tema " +
                 "sorteado. Quem recebe não escolhe nada: a app reconhece. Ao responder a um poema, a resposta começa em desgarrada: aceita " +
-                "o desafio e rima com o último verso. Ao responder a uma conversa, a resposta continua o assunto. A conversa é o mais " +
+                "o desafio e rima com o último verso. Desde a 1.14 o poema escolhe cada palavra pela que vem antes, como na poesia " +
+                "verdadeira, e um programa que só conhece poesia quase nunca o distingue; fica um pouco mais comprido, lê-se verso a " +
+                "verso (não juntes versos na mesma linha) e só abre na 1.14 ou mais recente. Os poemas antigos continuam a abrir. " +
+                "Ao responder a uma conversa, a resposta continua o assunto. A conversa é o mais " +
                 "comprido (no modo compacto, uma mensagem curta dá mais de mil palavras); a conversa privada fica bem mais curta.\n\n" +
                 "CÓDIGO SECRETO: com cada contacto podem combinar uma frase (a app sorteia-a e passa-a por QR). Fecha os disfarces com uma " +
                 "segunda camada: sem a frase, nem com a app se vê que por baixo há uma mensagem.\n\n" +
@@ -2053,8 +2056,8 @@ class MainActivity : Activity(), Ui {
         const val PREF_COMPACT = "compact"
         /** Desde a 1.6 todos os disfarces saem no formato v4 (com a Moldura), que as versões antigas não leem. */
         private const val ONLY_16 = "Quem recebe precisa do Reczi cypher 1.6 ou mais recente."
-        /** O poema da 1.8 usa o selo v5, que as versões antigas não leem. */
-        private const val ONLY_18 = "Quem recebe precisa do Reczi cypher 1.8 ou mais recente."
+        /** O poema da 1.14 (poema v6, escolhido pelo contexto) só abre na 1.14 ou mais recente; o da 1.8 continua a abrir. */
+        private const val ONLY_114 = "Quem recebe precisa do Reczi cypher 1.14 ou mais recente."
         /** gpg.fail, "noverify": aviso quando o texto da mensagem fala de assinatura e a mensagem não está verificada. */
         const val IMITA_ESTADO = "⚠ O texto da mensagem fala de assinatura ou de verificação, mas esse texto foi escrito por quem a " +
             "enviou: o que conta é só esta linha."
@@ -2071,10 +2074,11 @@ class MainActivity : Activity(), Ui {
                 "Mensagem PGP normal: abre em qualquer programa OpenPGP (GnuPG, etc.), mas vê-se logo que é PGP."),
             Format(FORMAT_CODE, "Disfarçado: código", Disguise.Style.Code, "",
                 "Parece um código ao acaso; não se vê que é PGP. É o mais curto, o melhor para mensagens compridas. $ONLY_16"),
-            Format(FORMAT_VERSE, "Disfarçado: poema", Disguise.Style.Cancioneiro, "versos",
-                "Parece um poema em português, com título, estrofes, rima e métrica. Uma mensagem curta dá à volta de " +
-                    "120 versos (perto de 60 com o modo compacto); com chaves RSA, bastante mais. " +
-                    "Ao responder a um poema, a resposta começa em desgarrada: aceita o desafio e rima com o último verso. $ONLY_18"),
+            Format(FORMAT_VERSE, "Disfarçado: poema", Disguise.Style.Cancioneiro2, "versos",
+                "Parece um poema em português, com título, estrofes, rima e métrica, e as palavras vêm juntas como na poesia " +
+                    "verdadeira. Uma mensagem curta dá à volta de 140 versos (perto de 70 com o modo compacto); com chaves RSA, " +
+                    "bastante mais. Ao responder a um poema, a resposta começa em desgarrada: aceita o desafio e rima com o último " +
+                    "verso. O poema lê-se verso a verso: não juntes versos na mesma linha. $ONLY_114"),
             Format(FORMAT_TALK, "Disfarçado: conversa", Disguise.Style.Cavaqueira, "balões",
                 "Parece uma conversa por mensagens entre duas pessoas, sobre a vida: horta, cozinha, séries, animais, casa, passeios, " +
                     "saúde, futebol, política, trabalho. O tema é sorteado. Ao responder a uma conversa, a resposta continua o assunto " +

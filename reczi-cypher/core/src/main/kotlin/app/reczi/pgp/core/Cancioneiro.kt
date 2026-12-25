@@ -97,7 +97,7 @@ internal object Cancioneiro {
         }
     }
 
-    private val PESSOAS = listOf("1s", "2s", "3s", "1p", "3p")
+    internal val PESSOAS = listOf("1s", "2s", "3s", "1p", "3p")
 
     /** Todas as formas de um verbo regular, com as exceções escritas na entrada ("dormir:p1s=durmo,s1s=durma"). */
     internal fun conjugar(e: String): Map<String, String> {
@@ -251,7 +251,7 @@ internal object Cancioneiro {
     }
 
     /** Determinantes que concordam: masculino singular, feminino singular, masculino plural, feminino plural. */
-    private val DET: Map<String, List<String>> = listOf(
+    internal val DET: Map<String, List<String>> = listOf(
         "o a os as", "um uma uns umas", "do da dos das", "no na nos nas", "ao à aos às", "pelo pela pelos pelas",
         "num numa nuns numas", "dum duma duns dumas", "meu minha meus minhas", "teu tua teus tuas", "seu sua seus suas",
         "nosso nossa nossos nossas", "este esta estes estas", "esse essa esses essas", "aquele aquela aqueles aquelas",
@@ -268,11 +268,11 @@ internal object Cancioneiro {
         "Disseste o que querias", "Também eu tenho que dizer", "Pois então, aqui vai", "Agora é a minha vez",
     )
 
-    private val FIM_DE_FRASE = listOf("" to 33, "," to 36, "." to 8, ";" to 7, ":" to 3, "…" to 4, "—" to 1)
-    private val FIM_DE_ESTROFE = listOf("." to 52, "!" to 14, "…" to 14, "" to 12, "?" to 2, ";" to 3, ":" to 3)
+    internal val FIM_DE_FRASE = listOf("" to 33, "," to 36, "." to 8, ";" to 7, ":" to 3, "…" to 4, "—" to 1)
+    internal val FIM_DE_ESTROFE = listOf("." to 52, "!" to 14, "…" to 14, "" to 12, "?" to 2, ";" to 3, ":" to 3)
     /** O último verso do poema acaba sempre a fechar (nunca em vírgula, dois pontos ou sem nada). */
-    private val FIM_DO_POEMA = listOf("." to 70, "!" to 14, "…" to 14, "?" to 2)
-    private val TROCA_DET = mapOf(
+    internal val FIM_DO_POEMA = listOf("." to 70, "!" to 14, "…" to 14, "?" to 2)
+    internal val TROCA_DET = mapOf(
         "o" to listOf("este" to 3, "esse" to 2, "aquele" to 3, "um" to 6, "outro" to 1),
         "do" to listOf("deste" to 3, "desse" to 2, "daquele" to 3, "dum" to 4),
         "no" to listOf("neste" to 3, "nesse" to 2, "naquele" to 3, "num" to 4),
@@ -436,8 +436,8 @@ internal object Cancioneiro {
         return total - (nuc.size - 1 - tonica(ws.last(), nuc))
     }
 
-    private const val LETRAS = "abcdefghijklmnopqrstuvwxyzáéíóúâêôãõàçü"
-    private fun ePalavra(w: String) = w.isNotEmpty() && w.all { it.lowercaseChar() in LETRAS }
+    internal const val LETRAS = "abcdefghijklmnopqrstuvwxyzáéíóúâêôãõàçü"
+    internal fun ePalavra(w: String) = w.isNotEmpty() && w.all { it.lowercaseChar() in LETRAS }
 
     // -----------------------------------------------------------------------------------------
     // Escrever
@@ -466,7 +466,7 @@ internal object Cancioneiro {
 
     private class Opcao(val molde: Int, val pal: List<String>, val fim: Int, val rima: String?, val ultima: String, val silabas: Int, val nomes: Set<String>)
 
-    private fun <T> Random.escolhe(itens: List<Pair<T, Int>>): T {
+    internal fun <T> Random.escolhe(itens: List<Pair<T, Int>>): T {
         var r = nextInt(itens.sumOf { it.second })
         for ((x, w) in itens) {
             if (r < w) return x
@@ -475,9 +475,9 @@ internal object Cancioneiro {
         return itens.last().first
     }
 
-    private fun <T> Random.um(itens: List<T>): T = itens[nextInt(itens.size)]
+    internal fun <T> Random.um(itens: List<T>): T = itens[nextInt(itens.size)]
 
-    private fun fimDeDados(fs: List<Ficha>): Boolean {
+    internal fun fimDeDados(fs: List<Ficha>): Boolean {
         for (f in fs.asReversed()) {
             if (f.tipo == 'L' && f.txt.none { it.lowercaseChar() in LETRAS }) continue
             return f.tipo == 'N' || f.tipo == 'A' || f.tipo == 'V'
@@ -485,7 +485,7 @@ internal object Cancioneiro {
         return false
     }
 
-    private fun acabaEmN(fs: List<Ficha>): Boolean {
+    internal fun acabaEmN(fs: List<Ficha>): Boolean {
         val k = fs.indexOfLast { it.tipo == 'N' }
         return k >= 0 && fs.subList(k + 1, fs.size).all { it.tipo == 'L' && it.txt.none { c -> c.lowercaseChar() in LETRAS } } && fs[k].a != "p"
     }
@@ -682,7 +682,7 @@ internal object Cancioneiro {
         return cap(t.trim())
     }
 
-    private fun cap(s: String) = s.replaceFirstChar { it.uppercaseChar() }
+    internal fun cap(s: String) = s.replaceFirstChar { it.uppercaseChar() }
 
     // -----------------------------------------------------------------------------------------
     // Para os testes: o que a app lê, para comparar com o protótipo (exportar.py)

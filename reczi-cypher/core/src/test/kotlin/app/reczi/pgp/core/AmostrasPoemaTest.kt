@@ -10,7 +10,8 @@ import kotlin.test.Test
  * Amostras do poema para o detetor da pesquisa (`pesquisa/detetor/`). Estudo: só corre com
  * -Pamostras=<pasta> e escreve lá `poemas-app.txt` (o poema até à 1.7) ou, com
  * -Pamostras.estilo=cancioneiro, `poemas-app-18.txt` (o poema da 1.8), ou, com
- * -Pamostras.estilo=conversa, `poemas-conversa-18.txt` (a conversa privada da 1.8 em poema); não falha.
+ * -Pamostras.estilo=conversa, `poemas-conversa-18.txt` (a conversa privada da 1.8 em poema), ou, com
+ * -Pamostras.estilo=cancioneiro2, `poemas-app-114.txt` (o poema v6 da 1.14); não falha.
  *
  * Os poemas saem pelo caminho da app: mensagem PGP com destinatários escondidos, normal (para o
  * contacto e para mim, assinada) ou compacta (só para o contacto), e depois o disfarce em poema,
@@ -59,8 +60,17 @@ class AmostrasPoemaTest {
         val codigos = List(5) { ByteArray(32).also(rnd::nextBytes) }
         val n = System.getProperty("amostras.n")?.toInt() ?: 600
         val conversa = System.getProperty("amostras.estilo") == "conversa"
-        val estilo = if (conversa || System.getProperty("amostras.estilo") == "cancioneiro") Disguise.Style.Cancioneiro else Disguise.Style.Poem
-        val nome = if (conversa) "poemas-conversa-18.txt" else if (estilo == Disguise.Style.Cancioneiro) "poemas-app-18.txt" else "poemas-app.txt"
+        val estilo = when {
+            conversa || System.getProperty("amostras.estilo") == "cancioneiro" -> Disguise.Style.Cancioneiro
+            System.getProperty("amostras.estilo") == "cancioneiro2" -> Disguise.Style.Cancioneiro2
+            else -> Disguise.Style.Poem
+        }
+        val nome = when {
+            conversa -> "poemas-conversa-18.txt"
+            estilo == Disguise.Style.Cancioneiro -> "poemas-app-18.txt"
+            estilo == Disguise.Style.Cancioneiro2 -> "poemas-app-114.txt"
+            else -> "poemas-app.txt"
+        }
         File(dir, nome).bufferedWriter().use { out ->
             repeat(n) { i ->
                 val t = texto(rnd)

@@ -27,7 +27,7 @@ class DecoyTest {
         val verdadeira = pgp("Chego às 8.")
         val isco = pgp("Bom dia, tudo bem por aí?")
         val outro = MessageDigest.getInstance("SHA-256").digest("outro código".toByteArray())
-        for (style in listOf(Disguise.Style.Code, Disguise.Style.Cancioneiro, Disguise.Style.Cavaqueira)) repeat(3) {
+        for (style in listOf(Disguise.Style.Code, Disguise.Style.Cancioneiro2, Disguise.Style.Cancioneiro, Disguise.Style.Cavaqueira)) repeat(3) {
             val t0 = System.nanoTime()
             val text = Disguise.hideWithDecoy(verdadeira, isco, style, secret)
             val escrita = (System.nanoTime() - t0) / 1_000_000
@@ -39,7 +39,7 @@ class DecoyTest {
             if (it == 0) println("$style com isco: ${text.split(Regex("\\s+")).count { w -> w.isNotEmpty() }} palavras, escrito em $escrita ms")
         }
         // Sem isco, tudo como antes (os códigos passaram a ser tentados primeiro).
-        for (style in listOf(Disguise.Style.Code, Disguise.Style.Cancioneiro, Disguise.Style.Cavaqueira)) {
+        for (style in listOf(Disguise.Style.Code, Disguise.Style.Cancioneiro2, Disguise.Style.Cancioneiro, Disguise.Style.Cavaqueira)) {
             assertContentEquals(verdadeira, Disguise.unseal(Disguise.hide(verdadeira, style, null), listOf(secret))?.pgp, "$style sem código")
             assertContentEquals(verdadeira, Disguise.unseal(Disguise.hide(verdadeira, style, secret), listOf(outro, secret))?.pgp, "$style com código")
         }

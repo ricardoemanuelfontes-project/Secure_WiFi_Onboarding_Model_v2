@@ -18,7 +18,7 @@ class TamanhoTest {
 
     private val pass = "cavalo bateria agrafo correto".toCharArray()
     private val styles = listOf(
-        Disguise.Style.Cancioneiro, Disguise.Style.Poem, Disguise.Style.Chronicle, Disguise.Style.Chat, Disguise.Style.Trip,
+        Disguise.Style.Cancioneiro2, Disguise.Style.Cancioneiro, Disguise.Style.Poem, Disguise.Style.Chronicle, Disguise.Style.Chat, Disguise.Style.Trip,
         Disguise.Style.Football, Disguise.Style.Lyrics, Disguise.Style.Lyrics2,
     )
 
@@ -60,7 +60,7 @@ class TamanhoTest {
      * o número de versos varia mais (cerca de 8%), porque cada palavra leva um número de bits diferente.
      */
     private fun units(bin: ByteArray, st: Disguise.Style, secret: ByteArray?) =
-        (1..if (st == Disguise.Style.Cancioneiro) 100 else 20).map { Disguise.units(Disguise.hide(bin, st, secret), st)!! }.average()
+        (1..if (st == Disguise.Style.Cancioneiro || st == Disguise.Style.Cancioneiro2) 100 else 20).map { Disguise.units(Disguise.hide(bin, st, secret), st)!! }.average()
 
     @Test fun medir() {
         val alice = Pgp.generate("Alice", "alice@exemplo.pt", pass)
@@ -96,7 +96,7 @@ class TamanhoTest {
         // Conversa privada (1.8): a mesma frase num poema da conversa, que não leva PGP por dentro.
         val chat = (1..100).map {
             val m = ConversaPrivada.encrypt(ConversaPrivada.start(secret, Pgp.fingerprint(bob)), "Chego às 8.")
-            Disguise.units(Disguise.hideChat(m, secret, Disguise.Style.Cancioneiro), Disguise.Style.Cancioneiro)!!
+            Disguise.units(Disguise.hideChat(m, secret, Disguise.Style.Cancioneiro2), Disguise.Style.Cancioneiro2)!!
         }.average()
         println("  conversa privada (poema, 100): %.0f versos".format(chat))
 
@@ -109,6 +109,8 @@ class TamanhoTest {
                 Disguise.Style.Code -> java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(r)
                 Disguise.Style.Poem -> Poem.write(r)
                 Disguise.Style.Cancioneiro -> Cancioneiro.write(r)
+                Disguise.Style.Cancioneiro2 -> Cancioneiro2.write(r)
+                Disguise.Style.Cavaqueira -> continue // a conversa só se escreve com o selo v6 (Disguise.hide)
                 else -> book(st)!!.write(r)
             }
             val w = s.split(Regex("\\s+")).count { it.isNotEmpty() }

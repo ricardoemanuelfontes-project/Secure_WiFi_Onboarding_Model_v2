@@ -296,6 +296,26 @@ antiga, a conversa abre só o isco, o poema abre o primeiro dos dois e o código
   conversa normalizava o texto sem o limite que o poema já tinha desde a 1.10. Agora esse texto lê-se
   em menos de meio segundo (`NormalizacaoTest`).
 
+## Da 1.13 para a 1.14
+
+A 1.14 instala-se por cima da 1.13 (é a mesma chave de assinatura) e não perde nada. Mudou o poema:
+quem recebe precisa da 1.14 para abrir um poema novo. A 1.14 continua a abrir os poemas e os disfarces
+de todas as versões. Enquanto o outro não atualizar, usa o código.
+
+- **Poema novo (v6).** Cada palavra de dados escolhe-se pela que vem antes, com uma tabela de pares
+  de palavras tirada da poesia portuguesa, como na poesia verdadeira. Os moldes dos versos têm menos
+  palavras de dados e mais palavras pequenas ("que", "de", "em", "te").
+  - O modelo de pares de palavras, que apanhava 42% dos trechos de 16 versos e 96% das mensagens
+    inteiras do poema da 1.8, apanha agora 1% e 4%. Nenhum outro programa sem a app passa dos 3% com
+    16 versos.
+  - Um programa treinado com poemas da app ainda os apanha: uns 30% com 4 versos e 95% com 16.
+  - Custa uns 18% mais versos ("Chego às 8.": 138 versos em vez de 116).
+  - O estudo está em [pesquisa/poema_contexto/RELATORIO.md](pesquisa/poema_contexto/RELATORIO.md),
+    na "Fase 2".
+- **O poema lê-se verso a verso.** Se uma app de mensagens juntar dois versos na mesma linha, o poema
+  novo não abre. O da 1.8 abria na mesma.
+- **Na conversa privada,** com o formato poema, as mensagens também saem no poema novo.
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -355,26 +375,31 @@ Desde a 1.7 escrevem-se três, e desde a 1.12 quatro:
 
 - **PGP normal**: abre em qualquer programa OpenPGP.
 - **Disfarçado: código**: uma linha de letras e números ao acaso, sem cabeçalhos. O mais curto.
-- **Disfarçado: poema** (novo na 1.8): um poema com título, estrofes, rima, métrica, pontuação e
-  as palavras pequenas do português. Por exemplo, o início de uma amostra, tal como saiu:
+- **Disfarçado: poema** (novo na 1.8, refeito na 1.14): um poema com título, estrofes, rima, métrica,
+  pontuação e as palavras pequenas do português. Por exemplo, o início de um dos poemas de teste, tal
+  como saiu:
 
-  > Praça
+  > De noite
   >
-  > Ó grande porto, sorri!
-  > O Ambiente é de frente
-  > A hera volta transparente…
-  > Não há rei vago nesta gente,
+  > Tu que me entendeste a barca cristalina.
+  > Não sou de mesa nem de meditação.
+  > Que pomba tão remota no chão absoluto!
+  > Os vidros que se lembram na aflição…
 
   Os dados vão só nas palavras de conteúdo (substantivos, adjetivos, verbos e as palavras de rima).
-  Cada uma tem um código de Huffman feito com a frequência da palavra no português, por isso as
-  palavras comuns aparecem mais. O resto é sorteado e não leva dados: o tema, o título, os moldes dos
-  versos, as palavras de ligação, a pontuação e as maiúsculas. Para cada verso, a app experimenta
-  vários moldes e fica com o que rima e tem a métrica do poema. O poema cresce aos degraus, para não
-  mostrar o tamanho certo da mensagem. Ao "Responder", a resposta aceita o desafio: fica no mesmo
-  tema e começa a rimar com o último verso que chegou.
+  Desde a 1.14, o código de Huffman de cada uma depende da palavra que vem antes no verso, com uma
+  tabela de pares tirada da poesia portuguesa e só com números inteiros, para dar o mesmo em qualquer
+  telemóvel. O resto é sorteado e não leva dados: o tema, o título, os moldes dos versos, as palavras
+  de ligação, a pontuação e as maiúsculas. Para cada verso, a app experimenta vários moldes e fica com
+  o que rima e tem a métrica do poema. O poema cresce aos degraus, para não mostrar o tamanho certo da
+  mensagem. Ao "Responder", a resposta aceita o desafio: fica no mesmo tema e começa a rimar com o
+  último verso que chegou. O poema lê-se verso a verso: não se podem juntar versos na mesma linha.
 
 Os outros já não se escrevem, mas continuam a abrir, tal como o antigo formato "palavras":
 
+- **Disfarçado: poema da 1.8**: o mesmo poema, mas cada palavra tinha um código fixo, feito com a
+  frequência da palavra no português. Um modelo de pares de palavras apanhava 42% dos trechos de 16
+  versos.
 - **Disfarçado: poema da 1.7**: versos em quadras ("Sobre o muro querido morre um luar"). Cada
   palavra de três listas (substantivos, adjetivos, verbos) leva um byte. É mais curto do que o novo,
   mas uma análise estatística apanha-o com 16 versos.
@@ -403,30 +428,34 @@ As listas evitam palavras de duplo sentido e números. Em todos os formatos de t
 acentos, pontuação e quebras de linha não contam ao ler, por isso sobrevivem ao que as apps de
 mensagens fazem.
 
-Tamanho, para uma mensagem curta ("Chego às 8."): média de 20 disfarces (100 no poema da 1.8), medida
+Tamanho, para uma mensagem curta ("Chego às 8."): média de 20 disfarces (100 nos poemas da 1.8 e da 1.14), medida
 no `TamanhoTest` (`gradle test -Ptamanho=1`). Depois de encriptar, a app mostra o tamanho. O estudo completo, com
 onde vão os bytes e o que a 1.6 cortou, está em [pesquisa/TAMANHO.md](pesquisa/TAMANHO.md).
 
 | Formato | Chave ECC, normal | ECC, compacto | Chave RSA, normal | RSA, compacto |
 |---|---|---|---|---|
-| Poema (1.8) | 115 versos | 57 versos | 565 versos | 212 versos |
+| Poema (1.14) | 138 versos | 68 versos | 670 versos | 246 versos |
 | *Já não se escrevem:* | | | | |
-| Poema da 1.7 | 95 versos | 42 versos | 446 versos | 159 versos |
-| Crónica | 128 frases | 58 frases | 590 frases | 212 frases |
-| Conversa | 228 frases | 101 frases | 1078 frases | 378 frases |
-| Diário de viagem | 180 frases | 79 frases | 833 frases | 296 frases |
-| Relato de futebol | 121 frases | 55 frases | 560 frases | 200 frases |
-| Letra de rap | 108 barras | 48 barras | 507 barras | 180 barras |
-| Letra de rap 2 | 122 barras | 54 barras | 571 barras | 202 barras |
+| Poema da 1.8 | 116 versos | 57 versos | 567 versos | 209 versos |
+| Poema da 1.7 | 96 versos | 42 versos | 448 versos | 159 versos |
+| Crónica | 128 frases | 58 frases | 590 frases | 210 frases |
+| Conversa | 229 frases | 102 frases | 1074 frases | 380 frases |
+| Diário de viagem | 179 frases | 79 frases | 841 frases | 299 frases |
+| Relato de futebol | 122 frases | 54 frases | 563 frases | 200 frases |
+| Letra de rap | 110 barras | 48 barras | 507 barras | 181 barras |
+| Letra de rap 2 | 122 barras | 53 barras | 573 barras | 203 barras |
 
-- **Poema da 1.8:** o número de versos varia uns 8% de mensagem para mensagem, porque cada palavra leva
-  um número de bits diferente.
+Os números são do `TamanhoTest` da 1.14 (25-12-2026). Nos formatos antigos mudam uma ou duas unidades
+em relação às versões anteriores, porque cada corrida sorteia outros disfarces.
+
+- **Poemas da 1.8 e da 1.14:** o número de versos varia de mensagem para mensagem (uns 8% na 1.8),
+  porque cada palavra leva um número de bits diferente.
 - **Conversa privada (1.8):** não leva PGP, por isso o tipo de chave não conta. "Chego às 8." dá
-  33 versos.
+  38 versos no poema da 1.14 (33 no da 1.8).
 - **Conversa (formato antigo):** as frases são curtas; em caracteres, fica a meio da tabela.
-- **Código secreto:** acrescenta 1 a 5 unidades nos formatos antigos. No poema da 1.8, só conta
-  quando os 8 bytes a mais passam para o degrau seguinte (com chave ECC, no modo normal, 128 versos
-  em vez de 115).
+- **Código secreto:** acrescenta 1 a 5 unidades nos formatos antigos. Nos poemas da 1.8 e da 1.14, só
+  conta quando os 8 bytes a mais passam para o degrau seguinte (com chave ECC, no modo normal, 151
+  versos em vez de 138 no poema da 1.14, e 126 em vez de 116 no da 1.8).
 
 Com chaves RSA, as mensagens PGP são cerca de 4 vezes maiores. Para o poema, o modo compacto ajuda
 muito.
@@ -699,16 +728,19 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
 - **Quem conhece a app**: as listas de palavras estão dentro da app, por isso quem as usar reconhece
   um texto disfarçado. Num teste, reconheceu 40 de 40 disfarces e nenhum de 12 textos escritos por
   pessoas. Com código secreto, não o abre, mas sabe que é do Reczi cypher. Mesmo sem a app, uma
-  análise estatística apanha o poema da 1.7 a partir de uns 16 versos. O poema da 1.8 passa pelo
-  detetor que junta tudo (0% com 16 versos), mas um modelo de pares de palavras, treinado com muita
-  poesia, apanha 42% dos trechos de 16 versos e 96% das mensagens inteiras, que têm mais de 100 versos
-  ([pesquisa/detetor/RELATORIO.md](pesquisa/detetor/RELATORIO.md)). É camuflagem para quem lê de
-  passagem ou procura palavras, não esteganografia indetetável.
+  análise estatística apanha o poema da 1.7 a partir de uns 16 versos. No poema da 1.8, um modelo de
+  pares de palavras, treinado com muita poesia, apanhava 42% dos trechos de 16 versos e 96% das
+  mensagens inteiras, que têm mais de 100 versos
+  ([pesquisa/detetor/RELATORIO.md](pesquisa/detetor/RELATORIO.md)). No poema da 1.14 apanha 1% e 4%,
+  e nenhum outro programa sem a app passa dos 3% com 16 versos. Mas um programa treinado com poemas
+  da app apanha uns 30% com 4 versos, 95% com 16 e todos os poemas inteiros
+  ([pesquisa/poema_contexto/RELATORIO.md](pesquisa/poema_contexto/RELATORIO.md), "Fase 2"). É
+  camuflagem para quem lê de passagem ou procura palavras, não esteganografia indetetável.
 - **Metadados fora da app**: com quem trocas mensagens, quando e quanto, na app de mensagens que
   usas.
 - **O tamanho da mensagem**: no código e no PGP normal, o comprimento deixa adivinhar o tamanho do
-  que vai lá dentro, como em qualquer encriptação sem enchimento. No poema da 1.8 e na conversa
-  privada só se vê o degrau (no máximo 12,5% a mais). Também se vê quantas cópias leva (uma por
+  que vai lá dentro, como em qualquer encriptação sem enchimento. Nos poemas (desde a 1.8) e na
+  conversa privada só se vê o degrau (no máximo 12,5% a mais). Também se vê quantas cópias leva (uma por
   destinatário, mais a tua) e o tipo de chave (ECC ou RSA), mas não de quem são.
 - **Quem sabe o código, na conversa privada**: na versão 1, lê as mensagens que apanhar até à
   primeira resposta, e pode fazer-se passar por um de vocês. Na versão 2 (1.9) precisa também da
@@ -911,8 +943,9 @@ mesmo APK assinado
 (`b1f896394ba1e7a9df3ed5cfb63f47d9b7db71352b99e9c55d472dc5319e16e5`) e o mesmo desfazedor
 (`81887715fc49cba3a6297667ecd2ef37f6882244471b587e5ff8d5659419bc91`). O APK assinado da 1.12.0 que
 foi entregue tem o SHA-256 `7a82f52bd23f23f6797b43195f06d067843aa66163bb1db53aa35bce17f87cb6`, e o
-da 1.13.0 tem `7cf168b3c17a131401195b88fe777fab44b80c10e6d62ae017fec4312f94c6f2`; a compilação do
-zero noutra pasta ainda não foi repetida nestas duas versões. Assim, qualquer
+da 1.13.0 tem `7cf168b3c17a131401195b88fe777fab44b80c10e6d62ae017fec4312f94c6f2`, e o da 1.14.0
+tem `b6436cc9541a4a607e01df3c351493eb916a0d44c29faadeff93f21e00e664be`; a compilação do zero noutra
+pasta ainda não foi repetida nestas três versões. Assim, qualquer
 pessoa pode confirmar que um APK publicado vem deste código, sem ter de confiar em quem o compilou:
 
 1. Compila o mesmo commit com uma chave tua (`-Preczi.storeFile=...`).

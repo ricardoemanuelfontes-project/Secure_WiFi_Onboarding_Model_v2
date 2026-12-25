@@ -96,8 +96,10 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "• Para: só aparecem contactos verificados. \"Eu\" serve para guardares algo só para ti.\n" +
             "• Assinar: prova que foste tu a escrever; pede a tua palavra-passe.\n" +
             "• Formato: \"PGP normal\" abre em qualquer programa mas vê-se que é PGP; os \"Disfarçados\" não parecem PGP e só abrem no Reczi cypher. " +
-            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token), poema (1.8: título, " +
-            "estrofes, rima e métrica, e o tamanho exato da mensagem fica escondido) ou conversa (1.12: parece uma troca de mensagens " +
+            "Por baixo são iguais (a mesma encriptação); só muda a aparência: código (curto, parece um token), poema (título, " +
+            "estrofes, rima e métrica, e o tamanho exato da mensagem fica escondido; desde a 1.14 cada palavra escolhe-se pela que " +
+            "vem antes, como na poesia verdadeira, e o poema lê-se verso a verso: não juntes versos na mesma linha) ou conversa " +
+            "(1.12: parece uma troca de mensagens " +
             "sobre a vida, com o tema sorteado; é o mais comprido). Depois de encriptar vês quantos versos ou balões ficou. " +
             "Ao responder a um poema, a resposta em poema começa em desgarrada: aceita o desafio e rima com o último verso dele. " +
             "Ao responder a uma conversa, a resposta em conversa continua o assunto dela. " +
@@ -224,7 +226,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
 
     /** Os disfarces que levam mensagem isco (1.13). */
     private fun levaIsco(style: Disguise.Style?) =
-        style == Disguise.Style.Code || style == Disguise.Style.Cancioneiro || style == Disguise.Style.Cavaqueira
+        style == Disguise.Style.Code || style == Disguise.Style.Cancioneiro || style == Disguise.Style.Cancioneiro2 ||
+            style == Disguise.Style.Cavaqueira
 
     private fun chatOn() = chatFpr != null && chat.isChecked
 
@@ -378,12 +381,12 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
      * ao começar uma conversa da versão 2 (1.9, ligada às chaves PGP).
      */
     private fun chatSend(contact: String, me: String, text: String, fmt: Format) {
-        val poem = fmt.style == Disguise.Style.Cancioneiro
+        val poem = fmt.style == Disguise.Style.Cancioneiro || fmt.style == Disguise.Style.Cancioneiro2
         val talk = fmt.style == Disguise.Style.Cavaqueira
         val reply = answering?.takeIf { (fpr, ans) -> fits(fmt, ans) && fpr == contact }?.second
         val name = a.snap.contacts.firstOrNull { it.info.fingerprint == contact }?.info?.userId ?: ""
         val style = when {
-            poem -> Disguise.Style.Cancioneiro
+            poem -> Disguise.Style.Cancioneiro2
             talk -> Disguise.Style.Cavaqueira
             else -> Disguise.Style.Code
         }
@@ -410,7 +413,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
     /** Quanto ficou o texto disfarçado, para veres antes de enviar se ficou comprido de mais. */
     /** Se o que veio da mensagem recebida serve para a resposta neste formato: o desafio no poema, o tema na conversa. */
     private fun fits(fmt: Format, answering: String): Boolean = when (fmt.style) {
-        Disguise.Style.Cancioneiro -> !Disguise.answersTalk(answering)
+        Disguise.Style.Cancioneiro, Disguise.Style.Cancioneiro2 -> !Disguise.answersTalk(answering)
         Disguise.Style.Cavaqueira -> Disguise.answersTalk(answering)
         else -> false
     }
@@ -423,7 +426,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
 
     /**
      * 1.13 (ponto 18, proposta 4): quão detetável fica o que saiu, com os números medidos
-     * (`pesquisa/detetor/RELATORIO.md` e `pesquisa/conversa_disfarce/FASE1.md`, secção 5).
+     * (`pesquisa/detetor/RELATORIO.md`, `pesquisa/conversa_disfarce/FASE1.md`, secção 5, e, para o poema da 1.14,
+     * `pesquisa/poema_contexto/RELATORIO.md`, fase 2).
      */
     private fun detectNote(style: Disguise.Style?, withCode: Boolean): String {
         style ?: return "\nQuão detetável: vê-se logo que é PGP."
@@ -437,6 +441,10 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             Disguise.Style.Cancioneiro -> "um programa que só conhece poesia portuguesa apanha cerca de 4 em cada 10 trechos de " +
                 "16 versos e 96% dos poemas inteiros; treinado com poemas da app, apanha 68% com 4 versos e todos a partir de 16; " +
                 "$app. A olho, ninguém mediu."
+            Disguise.Style.Cancioneiro2 -> "um programa que só conhece poesia portuguesa quase nunca o apanha: o teste que apanhava " +
+                "42% dos trechos de 16 versos e 96% dos poemas inteiros da 1.8 apanha agora 1% e 4%, e nenhum outro passa dos 5%; " +
+                "treinado com poemas da app, apanha cerca de 30% com 4 versos, 95% com 16 e todos os poemas inteiros; $app. " +
+                "A olho, ninguém mediu."
             Disguise.Style.Cavaqueira -> "sem a app, os testes juntos apanham cerca de 5% das conversas inteiras (um deles, o " +
                 "das palavras pequenas, chega a 34%); treinado com conversas da app, apanha 76% com 4 frases e todas a partir " +
                 "de 16; $app. A olho, ninguém mediu. São os números do protótipo da conversa."
