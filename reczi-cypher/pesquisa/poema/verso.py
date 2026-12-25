@@ -790,7 +790,9 @@ class Formato:
                 if pior:
                     break
                 if len(ds) > 1:
-                    cands = sorted(ds, key=lambda d: frequencia(self._formas(listas, rimas, d)))
+                    # sorted(ds) antes: com pesos iguais (alfa 0, ponto 7), o desempate seguia a ordem do
+                    # conjunto, que muda de processo para processo. Com pesos diferentes (v5) não muda nada.
+                    cands = sorted(sorted(ds), key=lambda d: frequencia(self._formas(listas, rimas, d)))
                     pior = (f, cands[0])
                     break
             if not pior:

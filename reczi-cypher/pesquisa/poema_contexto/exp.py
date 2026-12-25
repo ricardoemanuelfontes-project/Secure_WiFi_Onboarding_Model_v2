@@ -6,7 +6,8 @@ mesma função grupos() do detetor). H1 só dá as contagens ao gerador; H2 só 
 ponto de partida (o protótipo da 1.8) é medido na mesma divisão.
 
     python3 -I exp.py dividir <corpus.jsonl> <pasta>
-    python3 -I exp.py amostras <pasta> <saida.txt> --modo wordfreq|poesia [--alfa 0.6] [--lambda 0.05] [--n 300] [--semente 7]
+    python3 -I exp.py amostras <pasta> <saida.txt> --modo wordfreq|poesia|ctx [--alfa 0.6] [--lambda 0.05] [--n 300] [--semente 7]
+        [--mu 20] [--beta 0.6] [--moldes v5|v6]
 """
 import argparse
 import json
@@ -52,7 +53,9 @@ def dividir(corpus, pasta):
     print(f"contagens de H1: {sum(uni.values())} palavras, {len(uni)} diferentes; {len(big)} pares diferentes")
 
 
-def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.6):
+def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.6, moldes="v5"):
+    if moldes == "v6":
+        import moldes_v6
     if modo in ("poesia", "ctx"):
         cont = json.load(open(os.path.join(pasta, "contagens-H1.json"), encoding="utf-8"))["uni"]
         total = sum(cont.values())
@@ -68,11 +71,17 @@ def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.
         verso.frequencia = frequencia
     else:
         verso.ALFA = alfa
-    F = verso.Formato()
+    if moldes == "v6":
+        # A v6 tem um caminho só, o mesmo do exportador (pesos iguais, mu e beta da v6).
+        assert modo == "ctx" and alfa == 0.0 and ctx_mu == moldes_v6.MU and ctx_beta == moldes_v6.BETA
+        F, C = moldes_v6.formato(os.path.join(pasta, "corpus-H1.jsonl"))
+    else:
+        F = verso.Formato()
     rng = random.Random(semente)
     if ctx_mu is not None:
         import verso_ctx
-        C = verso_ctx.Contexto(F, os.path.join(pasta, "corpus-H1.jsonl"), mu=ctx_mu, beta=ctx_beta)
+        if moldes != "v6":
+            C = verso_ctx.Contexto(F, os.path.join(pasta, "corpus-H1.jsonl"), mu=ctx_mu, beta=ctx_beta)
         E = verso_ctx.EscritorCtx(F, rng, C, rima=True)
         leitor = lambda p: verso_ctx.ler_ctx(F, C, p)  # noqa: E731
         medida = lambda p: verso_ctx.bits_ctx(F, C, p)  # noqa: E731
@@ -99,7 +108,7 @@ def amostras(pasta, saida, modo, alfa, lam, n, semente, ctx_mu=None, ctx_beta=0.
             tot["bits"] += b; tot["palavras"] += w; tot["bytes"] += nb; tot["versos"] += versos - 1
             f.write(f"### n={i} bytes={nb} versos={versos}\n{p}\n\n")
     nv.sort()
-    print(f"{modo} alfa={alfa} lambda={lam} mu={ctx_mu} beta={ctx_beta}: bits por palavra {', '.join(f'{k} {v:.2f}' for k, v in bits.items())}; "
+    print(f"{modo} moldes={moldes} ({len(F.moldes)}) alfa={alfa} lambda={lam} mu={ctx_mu} beta={ctx_beta}: bits por palavra {', '.join(f'{k} {v:.2f}' for k, v in bits.items())}; "
           f"versos por poema: mediana {nv[len(nv) // 2]} (de {nv[0]} a {nv[-1]})")
     # Medido pelo leitor, no texto: os bits de código de todas as palavras de dados (as do fim, sem
     # dados, também contam) e os bytes de dados por verso (sem o título).
@@ -120,12 +129,13 @@ def main():
     ap.add_argument("--semente", type=int, default=7)
     ap.add_argument("--mu", type=int, default=20)
     ap.add_argument("--beta", type=float, default=0.6)
+    ap.add_argument("--moldes", choices=["v5", "v6"], default="v5")
     a = ap.parse_args()
     if a.acao == "dividir":
         dividir(a.a, a.b)
     else:
         amostras(a.a, a.b, a.modo, a.alfa, a.lam, a.n, a.semente,
-                 ctx_mu=a.mu if a.modo == "ctx" else None, ctx_beta=a.beta)
+                 ctx_mu=a.mu if a.modo == "ctx" else None, ctx_beta=a.beta, moldes=a.moldes)
 
 
 if __name__ == "__main__":

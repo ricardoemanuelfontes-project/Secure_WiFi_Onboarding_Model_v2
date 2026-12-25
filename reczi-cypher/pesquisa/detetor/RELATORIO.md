@@ -353,6 +353,13 @@ Controlos: sem a opção, o resultado sai idêntico ao de antes; com ela, os nov
 dão, um a um, os mesmos números. O "todos juntos" e o classificador mudam, porque passam a contar o
 adversário novo.
 
+**Com `--normal-demais` (1.14).** Na fase 1 do ponto 7, o "todos juntos" para os dois lados achava o
+poema por contexto mais típico do que a poesia verdadeira (AUC abaixo de 0,5), e ninguém media um
+alarme virado para esse lado. A opção junta alarmes só para o lado de baixo, afinados como os outros
+em 1% da poesia: um para cada modelo de linguagem (letras, palavras, palavras com custo das raras),
+outro para o perfil das palavras pequenas, e um "todos juntos" (Fisher) desses. Os nomes acabam em
+"↓". Os números do poema da 1.14 estão na fase 2 do `../poema_contexto/RELATORIO.md`.
+
 ### Validação
 
 - **Grupos:** as obras vão para 3 grupos com tamanhos parecidos em cada época. Cada livro conta

@@ -118,6 +118,8 @@ class EscritorCtx(verso.Escritor):
             nomes[molde[ult_n].ref]["n"] = "s"
         # As trocas de determinante ("o" → "aquele") decidem-se antes: mudam a chave do que vem depois.
         dets = {k: self._outro_det(molde, k, f.extra) for k, f in enumerate(molde) if f.tipo == "D"}
+        # Sem artigo (v6): None = o determinante não se escreve, e a chave fica a do que vem antes.
+        dets = {k: self._sem_artigo(molde, k, d, nomes) for k, d in dets.items()}
         out, prev = [], "^"
         for i, f in enumerate(molde):
             if f.tipo == "N":
@@ -146,8 +148,9 @@ class EscritorCtx(verso.Escritor):
             else:
                 out.append((f.tipo, None))
                 if f.tipo == "D":
-                    n = nomes[f.ref]["n"] if f.ref in nomes else "s"
-                    prev = ctx.det_tipo[(dets[i], n)]
+                    if dets[i] is not None:
+                        n = nomes[f.ref]["n"] if f.ref in nomes else "s"
+                        prev = ctx.det_tipo[(dets[i], n)]
                 elif f.tipo == "T":
                     prev = self._chave_txt(nomes["T"]["txt"], prev)
                 elif f.tipo == "M":
@@ -166,6 +169,8 @@ class EscritorCtx(verso.Escritor):
                 d = nomes[f.ref]
                 pal.append(e["f"][(0 if d["g"] == "m" else 1) + (2 if d["n"] == "p" else 0)])
             elif f.tipo == "D":
+                if dets[k] is None:
+                    continue
                 d = nomes[f.ref]
                 pal.append(self._det(dets[k], d["g"], d["n"]))
             elif f.tipo == "V":
@@ -176,6 +181,10 @@ class EscritorCtx(verso.Escritor):
             else:
                 pal.append(f.txt)
         return pal
+
+    def _sem_artigo(self, molde, k, d, nomes):
+        """Na v5 o determinante escreve-se sempre (a v6 muda isto)."""
+        return d
 
     def _chave_txt(self, txt, prev):
         """A chave do último token de um texto fixo (se não tiver palavras, fica a anterior)."""

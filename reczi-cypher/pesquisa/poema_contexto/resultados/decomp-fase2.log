@@ -1,0 +1,9 @@
+treino 36328 versos, teste 27835 versos
+poesia (teste)                7.63 bits/passo;  6.9 passos/verso | P 44.5% a  6.88 | C 31.9% a 12.25 | R  9.2% a  4.28 | $ 14.4% a  1.89
+e0.txt                        8.48 bits/passo;  7.3 passos/verso | P 37.4% a  6.86 | C 38.7% a 13.56 | R 10.2% a  4.39 | $ 13.7% a  1.59
+                             diferença +0.84: mistura +0.37, custo por classe +0.47
+e2-a0.0.txt                   8.30 bits/passo;  7.2 passos/verso | P 37.4% a  6.95 | C 39.4% a 12.84 | R  9.3% a  4.56 | $ 13.9% a  1.52
+                             diferença +0.66: mistura +0.43, custo por classe +0.23
+e3c-v6.txt                    7.81 bits/passo;  7.2 passos/verso | P 42.9% a  6.57 | C 34.1% a 12.85 | R  9.1% a  4.42 | $ 13.9% a  1.53
+                             diferença +0.18: mistura +0.15, custo por classe +0.03
+EXIT 0

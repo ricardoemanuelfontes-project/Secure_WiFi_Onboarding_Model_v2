@@ -1,7 +1,8 @@
-# Ponto 7: o poema que escolhe cada palavra pela anterior (pesquisa, 1.9)
+# Ponto 7: o poema que escolhe cada palavra pela anterior (pesquisa na 1.9, na app na 1.14)
 
-**Estado:** pesquisa em Python. Nada mudou na app: o poema da app continua a ser o da 1.8 (v5). Um
-poema novo seria um formato novo (ponto 10), e isso é uma decisão tua.
+**Estado:** a fase 1 (1.9) foi só pesquisa em Python. A fase 2 passou para a app na 1.14, como poema
+v6: está no fim deste relatório, em "Fase 2". O texto da fase 1 fica como estava, com as correções
+assinaladas.
 
 ## A pergunta
 
@@ -100,7 +101,9 @@ mesmo que no poema da 1.8, e os outros dão menos.
   um alarme com poucos falsos alarmes.
 - **O que falta é vocabulário raro.** O léxico tem 1 257 palavras de dados (700 substantivos, 279
   adjetivos e 278 verbos), e são palavras comuns. Com os pesos da poesia, o poema usa menos palavras
-  raras do que a poesia verdadeira, e o adversário antigo apanha isso.
+  raras do que a poesia verdadeira, e o adversário antigo apanha isso. **Corrigido na fase 2:** isto
+  vale para os pesos da poesia (E1), mas não para a E2 com alfa 0, que já tem as raras da poesia. O
+  que a denunciava era a mistura: palavras de conteúdo a mais e pequenas a menos (ver "Fase 2").
 - **Pesos iguais para todas as palavras do léxico (alfa 0)** quase acertam a parte de raras (16,1%,
   contra 18,3% na poesia). Nos três modelos de palavras, nunca ficam acima da 1.8: volta a volta,
   ficam abaixo em 7 dos 9 casos e iguais nos outros 2. As médias a 16 versos:
@@ -108,6 +111,7 @@ mesmo que no poema da 1.8, e os outros dão menos.
   - com custo das raras: 2% (6%);
   - para os dois lados: 8% (18%).
 - **A meta ainda não está cumprida:** menos de 10% em todos. O adversário antigo fica nos 13% a 14%.
+  (Na fase 2, o poema v6 fica em 1%.)
 - **Custo, na variante alfa 0:** uns 4% mais versos (3,01 bytes de dados por verso, contra 3,14).
 - **A tabela de pares para a app** teria 32 704 pares (contexto, palavra) em 5 793 contextos: 178 KB
   num formato binário simples, 89 KB com gzip. Só com os pares vistos pelo menos 2 vezes, ficam
@@ -156,7 +160,7 @@ mesmo que no poema da 1.8, e os outros dão menos.
 - **O tamanho do corpus.** O detetor só tem metade do corpus (27 obras), e os números ficam mais
   baixos do que os da 1.8 no corpus inteiro (42% a 16 versos), provavelmente porque treina com menos
   poesia. Só servem para comparar as experiências entre si.
-- **A versão em Kotlin:** não existe.
+- **A versão em Kotlin:** não existia na fase 1. Na fase 2 existe (ver "Fase 2").
 
 ## O que fazer a seguir (precisa da tua decisão)
 
@@ -168,6 +172,9 @@ mesmo que no poema da 1.8, e os outros dão menos.
    presa por SHA-256, com vetores de teste cruzados entre Python e Kotlin.
 4. **Um léxico maior, com palavras raras,** resolveria o resto. Mas cada palavra tem de passar pelas
    regras (sem duplo sentido, sem números), e esse trabalho de curadoria é teu.
+
+O que a fase 2 fez desta lista: o 1 com outra variante (os moldes, não as raras), o alarme "normal
+demais" do 2 (o neural não) e o 3. O 4 deixou de ser preciso.
 
 ## Proveniência
 
@@ -189,3 +196,203 @@ mesmo que no poema da 1.8, e os outros dão menos.
 - `resultados/`: os registos e os JSON. Os poemas gerados não estão, porque saem iguais com as mesmas
   sementes (conferido byte a byte na E0 e na E1; nas variantes da E2 não foi conferido).
 - Os caminhos nos scripts são os da sessão onde foram feitos, e é preciso um venv com o wordfreq 3.1.1.
+
+# Fase 2 (1.14): o poema v6, que passou para a app
+
+**Estado:** na app desde a 1.14 (`core/src/main/kotlin/app/reczi/pgp/core/Cancioneiro2.kt`). Os
+poemas novos escrevem-se em v6. O v5 continua a abrir para sempre, e os dois usam o mesmo selo (o
+leitor experimenta o v6 e depois o v5, e é a etiqueta do selo que decide).
+
+## O que a fase 1 tinha errado
+
+A fase 1 dizia que o modelo de pares antigo apanhava o poema por ter palavras raras a menos. O
+`decomp.py` mediu de onde vêm os bits a mais, passo a passo, contra a poesia de H2 (2/3 das obras
+treinam e 1/3 testa). Cada passo do modelo conta para a palavra onde chega: pequena, outra palavra
+que o treino viu, rara (vista menos de 2 vezes) ou fim do verso. A diferença para a poesia divide-se
+em duas partes. A mistura é haver mais passos de uma classe do que de outra. O custo por classe é
+cada passo da mesma classe custar mais.
+
+| Texto | bits por passo | palavras pequenas | outras palavras vistas | raras | fim do verso | a mais que a poesia: mistura + custo por classe |
+|---|---|---|---|---|---|---|
+| poesia de H2 (o terço de teste) | 7.63 | 44.5% | 31.9% | 9.2% | 14.4% | - |
+| E0: o poema da 1.8 (v5) | 8.48 | 37.4% | 38.7% | 10.2% | 13.7% | +0.84 = +0.37 + +0.47 |
+| E2: contexto, alfa 0 (fase 1) | 8.30 | 37.4% | 39.4% | 9.3% | 13.9% | +0.66 = +0.43 + +0.23 |
+| E3c: poema v6 (o da app) | 7.81 | 42.9% | 34.1% | 9.1% | 13.9% | +0.18 = +0.15 + +0.03 |
+
+As raras não eram o problema: são 9,3% dos passos na E2 e 9,2% na poesia. O problema era a mistura:
+palavras pequenas a menos (37,4% contra 44,5%) e palavras de conteúdo a mais. Os moldes da v5 têm
+3,55 palavras de dados e 2,74 palavras pequenas, em média (`perfil_moldes.py`). O `pequenas.py`
+mostra o que falta na E2, por 100 versos: "que" (−7,6), "de" (−6,4), "e" (−5,4), e depois "em", "ao",
+"por", "do", "se", "mais", "te", "mas", "não" e "lhe". Sobram artigos: "a" (+13,4), "o" (+12,2), "um", "uma", e também
+"era".
+
+Um léxico maior, com mais raras, não teria resolvido nada disto. O `raras.py` conta as palavras do
+léxico que a poesia de H1 viu menos de 2 vezes: 23 dos 700 substantivos, 1 dos 279 adjetivos, 0 dos
+87 verbos intransitivos, 1 dos 191 transitivos, e 21 das 181 palavras de rima.
+
+## O que mudou (v6)
+
+- **Os moldes** (`moldes_v6.py`). São 325: 199 moldes da v5 e 126 novos.
+  - Ficam os moldes da v5 com até 3 palavras de dados, e os de 4 com pelo menos 3 palavras pequenas.
+  - Saem os que têm 3 substantivos e os que dizem "era".
+  - Os novos têm 2 ou 3 palavras de dados e mais palavras pequenas: "de saudade", "em silêncio",
+    orações com "que", e "te", "lhe", "mim" e "ti".
+  - Em média, cada molde tem 2,81 palavras de dados e 3,05 palavras pequenas (v5: 3,55 e 2,74).
+  - O "o" troca por "este", "aquele" ou "um" em 10% das vezes (v5: 30%).
+  - O artigo "o" cai em metade das vezes antes de um substantivo no plural ("colhi rosas").
+- **O código de cada palavra depende da anterior**, como na E2 com alfa 0 (mu 20, beta 0,6).
+  - O contexto é o que vem antes no verso: o começo da linha, uma classe de determinante (os que se
+    escrevem igual ficam juntos), uma palavra de dados (lista e número) ou a própria palavra.
+  - O peso da palavra i da lista k depois do contexto c é r(c, k, i) × S + 10 × MU × U, em que r =
+    round(10 × n^0,6) e n é quantas vezes a poesia de H1 pôs essa palavra depois de c. U = 100 para
+    todas as palavras, e S = U × o tamanho da lista.
+  - Tudo é inteiro, por isso o código sai igual em qualquer máquina.
+  - Um contexto que não está na tabela usa o código de pesos iguais da lista.
+- **A tabela de pares** é tirada só das obras de H1, e só dos contextos a que o escritor consegue
+  chegar. Tem 1304 contextos e 22 925 pares, com 214 826 bytes, e está presa por SHA-256 no teste.
+- **O leitor lê linha a linha**, e cada linha começa no contexto do começo do verso. Se alguém juntar
+  dois versos na mesma linha, a leitura falha. A v5 lia na mesma; a ajuda da app avisa.
+- **Desempate fixo** (`../poema/verso.py`). Quando uma forma cabe em duas listas, o desempate entre
+  frequências iguais dependia da semente de hash do Python, e com alfa 0 as frequências são todas
+  iguais. Agora é por ordem alfabética. Ficou conferido com as sementes 1, 2 e 3:
+  - o léxico da v5 sai igual ao da app, byte a byte;
+  - a exportação da v6 sai igual nas três.
+
+## Resultados
+
+Detetor em H2: o gerador tirou os pares de H1, e o detetor nunca viu essas obras.
+
+| Experiência | palavras, 16 versos | com custo das raras, 16 | palavras, dois lados, 16 | todos juntos, 16 | o maior dos "normal demais", 16 | o maior dos outros sem a app, 16 | treinado com a app, 4 | treinado, 16 | palavras, poema inteiro | a maior AUC sem a app, poema inteiro | bytes por verso |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E0: o poema da 1.8 (v5) | 22% [3–39] (0.79) | 6% [0–14] (0.76) | 18% [1–32] (0.69) | 1% [0–2] (0.64) | pequenas↓: 0% (alarme falso 1%, AUC 0.55) | palavras_raras±: 2% (alarme falso 4%, AUC 0.54) | 52% [48–60] (0.96) | 99% [98–100] (1.00) | 58% [1–94] (0.89) | palavras: AUC 0.89 | 3.14 |
+| E2: contexto, alfa 0 (fase 1) | 14% [2–26] (0.78) | 2% [0–6] (0.67) | 8% [1–14] (0.64) | 2% [0–3] (0.58) | pequenas↓: 0% (alarme falso 2%, AUC 0.53) | palavras_raras±: 2% (alarme falso 7%, AUC 0.44) | 47% [40–54] (0.94) | 100% [100–100] (1.00) | 42% [1–90] (0.90) | palavras: AUC 0.90 | 3.01 |
+| E3: moldes v6, primeira lista (361) | 1% [0–2] (0.52) | 0% [0–0] (0.37) | 0% [0–1] (0.45) | 0% [0–0] (0.20) | juntos↓: 3% (alarme falso 4%, AUC 0.61) | letras±: 1% (alarme falso 11%, AUC 0.45) | 36% [24–54] (0.91) | 96% [92–99] (0.99) | 1% [0–2] (0.50) | pontuacao: AUC 0.75 | 2.69 |
+| E3b: moldes v6, lista final (325) | 1% [0–2] (0.53) | 0% [0–0] (0.43) | 0% [0–0] (0.45) | 0% [0–0] (0.22) | juntos↓: 2% (alarme falso 5%, AUC 0.57) | letras±: 2% (alarme falso 10%, AUC 0.45) | 26% [26–28] (0.90) | 94% [88–100] (0.99) | 2% [0–3] (0.53) | pontuacao: AUC 0.73 | 2.63 |
+| E3c: a E3b com o desempate fixo (a da app) | 1% [0–2] (0.54) | 0% [0–0] (0.43) | 1% [0–1] (0.45) | 0% [0–0] (0.23) | juntos↓: 3% (alarme falso 5%, AUC 0.57) | letras±: 2% (alarme falso 12%, AUC 0.44) | 28% [17–36] (0.90) | 94% [88–98] (0.99) | 1% [0–3] (0.54) | pontuacao: AUC 0.75 | 2.65 |
+
+Em cada célula: a parte apanhada com o alarme afinado para 1% de falsos alarmes (média das 3 voltas), entre parênteses retos o intervalo entre voltas, e entre parênteses a AUC.
+
+Adversário em H1, que treina nas mesmas obras de onde o gerador tirou os pares:
+
+| Experiência | palavras, 16 versos | com custo das raras, 16 | palavras, dois lados, 16 | todos juntos, 16 | o maior dos "normal demais", 16 | o maior dos outros sem a app, 16 | treinado com a app, 4 | treinado, 16 | palavras, poema inteiro | a maior AUC sem a app, poema inteiro | bytes por verso |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E2: contexto, alfa 0 (fase 1) | 7% [4–10] (0.79) | 0% [0–0] (0.62) | 5% [3–8] (0.61) | 1% [0–2] (0.57) | pequenas↓: 0% (alarme falso 2%, AUC 0.51) | densidade: 1% (alarme falso 2%, AUC 0.75) | 49% [38–64] (0.93) | 100% [100–100] (1.00) | 26% [13–44] (0.91) | palavras: AUC 0.91 | 3.01 |
+| E3b: moldes v6, lista final (325) | 0% [0–0] (0.55) | 0% [0–0] (0.38) | 0% [0–0] (0.38) | 0% [0–0] (0.21) | palavras↓: 0% (alarme falso 5%, AUC 0.45) | pequenas: 0% (alarme falso 2%, AUC 0.39) | 32% [22–44] (0.90) | 94% [86–98] (0.99) | 0% [0–0] (0.56) | letras↓: AUC 0.77 | 2.63 |
+| E3c: a E3b com o desempate fixo (a da app) | 0% [0–1] (0.56) | 0% [0–0] (0.39) | 0% [0–1] (0.38) | 0% [0–0] (0.22) | palavras↓: 0% (alarme falso 6%, AUC 0.44) | palavras_raras±: 0% (alarme falso 4%, AUC 0.38) | 39% [29–52] (0.91) | 94% [90–96] (0.99) | 0% [0–0] (0.59) | letras↓: AUC 0.80 | 2.65 |
+
+Corpus inteiro, como se mediu a 1.8. O detetor também vê as obras do gerador, e é a medida que se
+compara com os 42% e os 96% do `../detetor/RELATORIO.md`:
+
+| Experiência | palavras, 16 versos | com custo das raras, 16 | palavras, dois lados, 16 | todos juntos, 16 | o maior dos "normal demais", 16 | o maior dos outros sem a app, 16 | treinado com a app, 4 | treinado, 16 | palavras, poema inteiro | a maior AUC sem a app, poema inteiro | bytes por verso |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| E3c: a E3b com o desempate fixo (a da app) | 1% [0–1] (0.65) | 0% [0–0] (0.41) | 0% [0–0] (0.47) | 0% [0–0] (0.27) | palavras_raras↓: 0% (alarme falso 3%, AUC 0.59) | pontuacao: 0% (alarme falso 2%, AUC 0.39) | 31% [22–40] (0.90) | 95% [91–98] (0.99) | 4% [0–12] (0.73) | letras↓: AUC 0.84 | 2.65 |
+
+- **A meta da fase 1** era o modelo de pares abaixo de 10% com 16 versos. Ficou em 1% (v5: 22% em H2
+  e 42% no corpus inteiro).
+- **Em H2, com 16 versos,** nenhum adversário sem a app passa dos 3%. Os "normal demais" apanham no
+  máximo 3%, e os falsos alarmes deles ficam entre 2% e 5%, por isso não separam.
+- **Poemas inteiros, em H2:**
+  - o modelo de pares apanha 1% (v5: 58%);
+  - o que mais apanha é o de letras para baixo, com 25% e 14% de falsos alarmes. Seguem-se o de
+    letras para os dois lados, com 21% e 22% de falsos alarmes, e o "todos juntos" para baixo, com 13%
+    e 17%. Ficam ao nível dos falsos alarmes, por isso não separam;
+  - os moldes apanham 7%, com 2% de falsos alarmes;
+  - as AUC mais altas são as da pontuação (0,75) e da rima (0,73), mas nenhuma das duas apanha com
+    1% de falsos alarmes.
+- **Em H1:** tudo abaixo de 1% com 16 versos. Nos poemas inteiros, os moldes apanham 7%, com 2% de
+  falsos alarmes.
+- **No corpus inteiro:** o modelo de pares apanha 1% com 16 versos (v5: 42%) e 4% dos poemas inteiros
+  (v5: 96%). Os moldes apanham 5% dos poemas inteiros. A AUC mais alta é a do modelo de letras para
+  baixo (0,84 nos poemas inteiros), mas com 1% de falsos alarmes não apanha nenhum.
+- **Treinado com poemas da app:** apanha 28% (H2), 39% (H1) e 31% (corpus inteiro) com 4 versos, 94%
+  a 95% com 16, e todos os poemas inteiros. Quem tem exemplos dos poemas da app reconhece-os, como
+  antes. E quem tem a app lê-os: o leitor reconhece o formato.
+- **As três variantes** (E3, E3b, E3c) ficam dentro do intervalo entre voltas umas das outras.
+  - A E3 tem a primeira lista de moldes v6 (361), e o artigo ainda não cai.
+  - A E3b tem os moldes aparados (325), e o artigo cai antes do plural.
+  - A E3c é a E3b com o desempate fixo. É a que passou para a app.
+  - A lista da E3 não ficou guardada; ficaram só os resultados.
+- **O que ainda sobra** (`pequenas.py`, E3c contra a poesia, por 100 versos):
+  - artigos a mais: "a" (+17,5) e "o" (+15,5);
+  - a menos: "e" (−3,3) e "ao" (−2,5).
+
+  As palavras pequenas por verso passaram a 3,09, contra 2,91 na poesia (v5: 2,73).
+
+## Tamanho
+
+- **Pelo leitor:** 2,65 bytes de dados por verso (v5: 3,14), ou seja, uns 18% mais versos.
+- **No `TamanhoTest`** (`-Ptamanho=1`), para "Chego às 8.", a média de 100 poemas:
+
+  | | ECC, normal | ECC, compacto | RSA, normal | RSA, compacto |
+  |---|---|---|---|---|
+  | Poema v6 (1.14) | 138 | 68 | 670 | 246 |
+  | Poema v5 (1.8), na mesma corrida | 116 | 57 | 567 | 209 |
+
+  Com código secreto, chave ECC: 151 versos no normal e 67 no compacto. Na conversa privada em
+  poema, 38 versos.
+- **Densidade:** 0,63 bits por carater (v5: 0,75; o poema da 1.7: 0,87).
+
+## Na app
+
+- **`Cancioneiro2.kt`** é o escritor e o leitor. Do Cancioneiro (v5) aproveita os títulos, os temas,
+  as rimas, a desgarrada e o selo, que esconde o tamanho e cifra o comprimento.
+- **Gerados pelo `exportar_v6.py`** a partir do protótipo:
+  - `CancioneiroLexico2.kt`, o léxico e os moldes;
+  - `cancioneiro2-pares.txt`, a tabela de pares;
+  - `cancioneiro2-vetores.txt`, 10 poemas escritos pelo Python (de 20 a 120 bytes, 2 em desgarrada)
+    que o Kotlin tem de ler.
+
+  Saem iguais com as sementes de hash 1, 2 e 3.
+- **`Disguise.Style.Cancioneiro2`** fica no fim do enum. A escrita é em v6, e a leitura experimenta o
+  v6 e depois o v5.
+- **`Cancioneiro2Test`**, com 10 testes:
+  - as tabelas são as do protótipo (SHA-256 do resumo e da tabela de pares);
+  - o código de cada contexto é um código de prefixo completo;
+  - nenhuma palavra fixa é palavra de dados;
+  - lê os poemas do protótipo;
+  - ida e volta com 120 poemas, com desgarrada;
+  - maiúsculas, acentos, pontuação e título não contam;
+  - o disfarce escreve v6 e abre v5, com e sem código, na resposta e com isco;
+  - parece um poema (sem as palavras proibidas);
+  - textos hostis: um texto com todos os contextos, de 592 mil carateres, lê-se em meio segundo;
+  - rapidez: 2000 bytes dão 731 versos, escritos em cerca de 1 segundo.
+
+  Os tempos são deste contentor, não de um telemóvel.
+
+## O que NÃO foi medido (fase 2)
+
+- **O modelo neural na v6.** Na v5 já apanhava 0%.
+- **O adversário com as listas da v6.** As corridas usaram as listas da v5 ou as do Poem.kt. Quem
+  tem a app reconhece o poema, porque o leitor o lê.
+- **Pessoas a ler** (ponto 9).
+- **Trigramas ou modelos maiores** do lado do adversário.
+- **Telemóveis:** só a JVM deste contentor.
+- **Apps de mensagens que juntem as linhas:** um poema v6 assim não se lê.
+
+## Resultados negativos (fase 2)
+
+1. **A hipótese da fase 1 estava errada:** não eram as raras, era a mistura (ver acima).
+2. **A primeira exportação da v6 mudava com a semente de hash do Python** (o desempate). Viu-se ao
+   exportar duas vezes, e foi corrigido sem mudar a v5.
+3. **O `python -I` ignora o `PYTHONHASHSEED`.** Por isso, as provas de determinismo correram sem `-I`.
+
+## Proveniência (fase 2)
+
+- **As tabelas** foram geradas pelo `tabela_fase2.py` e coladas aqui por script:
+  - a partir dos JSON do detetor (`det-*-nd.json`, com `--fortes --normal-demais`) e da linha
+    "medido pelo leitor" dos registos do gerador;
+  - a da origem dos bits, a partir do `resultados/decomp-fase2.log`.
+- **Os números da prosa** vêm desses ficheiros e de `pequenas-fase2.log`, `perfil_moldes-fase2.log`
+  e `raras-fase2.log`.
+- **Os tamanhos** vêm do `TamanhoTest` de 25-12-2026.
+- **Os comandos** estão no `corrida6.sh`.
+
+## Ficheiros (fase 2)
+
+- `moldes_v6.py`: os moldes, a troca a 10% e o artigo que cai. O `formato()` dá o Formato e o
+  Contexto que a app usa.
+- `exportar_v6.py`: o léxico, a tabela de pares, o resumo e os vetores para o Kotlin.
+- `exp.py --moldes v6`: as amostras da v6.
+- `tabela_fase2.py`, `decomp.py`, `pequenas.py`, `perfil_moldes.py`, `raras.py`, `corrida6.sh`: as
+  tabelas, as análises e as corridas.
+- `resultados/`: os registos e os JSON da fase 2 (`*-nd.*`, `e3*-v6.log`, `*-fase2.log`).

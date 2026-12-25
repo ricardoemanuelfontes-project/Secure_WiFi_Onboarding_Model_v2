@@ -21,6 +21,8 @@ Os adversários dão cada um uma nota a um texto (quanto mais alta, mais desconf
   pré-treinado; corre só nos poemas que estão nessas medições.
   Com --fortes (1.9): o modelo de palavras com custo para as palavras raras, e os modelos de
   linguagem e o "todos juntos" também para os dois lados (apanham texto previsível demais).
+  Com --normal-demais (1.14): alarmes só para o lado de baixo (o texto previsível ou típico demais),
+  para cada modelo de linguagem, para o perfil das palavras pequenas, e todos juntos (Fisher).
 - Com exemplos da app: um classificador treinado com poemas da app e poesia verdadeira.
 - Com a app: as listas de palavras do poema (Poem.kt, ou com --listas cancioneiro as do poema da
   1.8: as palavras de dados e as dos moldes, tiradas do protótipo em ../poema).
@@ -69,6 +71,11 @@ NOMES = {
     "juntos": "Todos os anteriores juntos (Fisher)",
     "juntos±": "Todos juntos, cada um para os dois lados (Fisher)",
     "treinado": "Classificador treinado com poemas da app",
+    "letras↓": "Modelo de linguagem (letras), previsível demais",
+    "palavras↓": "Modelo de linguagem (palavras), previsível demais",
+    "palavras_raras↓": "Modelo de linguagem (palavras, com custo das raras), previsível demais",
+    "pequenas↓": "Perfil das palavras pequenas, perto demais da média",
+    "juntos↓": "Normal demais em tudo ao mesmo tempo (Fisher, só o lado de baixo)",
     "listas": "Quem tem a app (listas do Poem.kt)",
 }
 
@@ -566,6 +573,9 @@ def main():
     ap.add_argument("--fortes", action="store_true",
                     help="1.9: junta o modelo de palavras com custo das raras e adversários para os dois lados "
                          "(os números dos outros adversários não mudam; o 'juntos' e o 'treinado' sim)")
+    ap.add_argument("--normal-demais", action="store_true",
+                    help="1.14: junta alarmes para o lado de baixo (texto previsível ou típico demais); "
+                         "os números dos outros adversários não mudam")
     a = ap.parse_args()
     rng = random.Random(a.semente)
     if a.ks:
@@ -589,6 +599,8 @@ def main():
         V.gen.append("palavras_raras")
     GEN = V.gen
     DOIS = ["letras", "palavras", "palavras_raras"] if a.fortes else []
+    # Lado de baixo (--normal-demais): a nota ao contrário, afinada como as outras em 1% da poesia.
+    BAIXO = [d + "↓" for d in ("letras", "palavras", "palavras_raras", "pequenas") if d in GEN]
     obras = ler_corpus(a.corpus)
     unid = {o: unidades_obra(V, d["poemas"], neu) for o, d in obras.items()}
     unid = {o: u for o, u in unid.items() if u}
@@ -607,7 +619,7 @@ def main():
           f"{sum(comprimentos)} versos (mediana {sorted(comprimentos)[len(comprimentos) // 2]} por poema)", flush=True)
 
     res = {d: {str(k): [] for k in KS} for d in GEN + [x + "±" for x in DOIS] + ["juntos"] + (["juntos±"] if a.fortes else [])
-           + ["treinado", "listas"]}
+           + ["treinado", "listas"] + (BAIXO + ["juntos↓"] if a.normal_demais else [])}
     notas_medias = {d: {str(k): [] for k in KS} for d in GEN + (["neural_bpl"] if "neural" in GEN else [])
                     + (["fora"] if a.fortes else [])}
     for volta in range(3):
@@ -650,6 +662,15 @@ def main():
                 res["juntos±"][str(k)].append(medir(jun2(cal), jun2(tes), jun2(app)))
                 t, x = (np.array([s["fora"] for s in v]) for v in (tes, app))
                 notas_medias["fora"][str(k)].append((float(t.mean()), float(x.mean())))
+            if a.normal_demais:
+                for db in BAIXO:
+                    d = db[:-1]
+                    c, t, x = (np.array([s[d] for s in v]) for v in (cal, tes, app))
+                    res[db][str(k)].append(medir(-c, -t, -x))
+                # Fisher só com o lado de baixo: um texto que fica abaixo do meio em tudo ao mesmo tempo.
+                jun3 = lambda v: -np.sum([np.log(percentil(ref[d], np.array([s[d] for s in v])) + 0.5 / len(ref[d]))  # noqa: E731
+                                          for d in GEN], axis=0)
+                res["juntos↓"][str(k)].append(medir(jun3(cal), jun3(tes), jun3(app)))
             # Treinado: aprende com metade do grupo de afinação e com um terço dos poemas da app; a
             # outra metade afina o alarme; mede com o grupo de teste e com outro terço da app.
             tr_app = [notas(V, R, w) for w in janelas_app(app_tr, k, rng)]
