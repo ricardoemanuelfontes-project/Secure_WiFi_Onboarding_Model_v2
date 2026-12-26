@@ -1,0 +1,20 @@
+3 voltas, delta 00000000000400008000000000000040: dados em 1 s
+  época 1: treino 0.5211, teste 0.5205 (z = +21.0), 18 s
+  época 2: treino 0.5275, teste 0.5264 (z = +27.0), 33 s
+  época 3: treino 0.5355, teste 0.5374 (z = +38.3), 50 s
+  época 4: treino 0.5381, teste 0.5367 (z = +37.6), 67 s
+  época 5: treino 0.5456, teste 0.5381 (z = +39.0), 83 s
+  época 6: treino 0.5539, teste 0.5365 (z = +37.4), 100 s
+RESULTADO 3 voltas, delta 00000000000400008000000000000040: melhor exatidão 0.5381, z = +39.0 -> DISTINGUE
+4 voltas, delta 00000000000400008000000000000040: dados em 3 s
+  época 1: treino 0.5006, teste 0.4991 (z = -0.9), 33 s
+  época 2: treino 0.5031, teste 0.5004 (z = +0.4), 66 s
+  época 3: treino 0.5018, teste 0.5012 (z = +1.2), 99 s
+  época 4: treino 0.5013, teste 0.4999 (z = -0.1), 137 s
+  época 5: treino 0.5018, teste 0.4998 (z = -0.2), 179 s
+  época 6: treino 0.5039, teste 0.4999 (z = -0.1), 221 s
+  época 7: treino 0.5051, teste 0.4999 (z = -0.1), 264 s
+  época 8: treino 0.5000, teste 0.5009 (z = +0.9), 338 s
+  época 9: treino 0.5080, teste 0.4997 (z = -0.3), 449 s
+  época 10: treino 0.5087, teste 0.4998 (z = -0.2), 560 s
+RESULTADO 4 voltas, delta 00000000000400008000000000000040: melhor exatidão 0.5012, z = +1.2 -> não distingue

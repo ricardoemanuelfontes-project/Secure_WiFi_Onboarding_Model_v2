@@ -1,0 +1,7 @@
+# livre 0 2: peso <= 0: não (0.0 s)
+# livre 0 2: peso <= 1: não (0.0 s)
+# livre 0 2: peso <= 2: não (0.3 s)
+# livre 0 2: peso <= 3: não (2.2 s)
+# livre 0 2: peso <= 4: não (0.9 s)
+# livre 0 2: peso <= 5: não (4.3 s)
+# livre 0 2: peso <= 6: sim (3.8 s)

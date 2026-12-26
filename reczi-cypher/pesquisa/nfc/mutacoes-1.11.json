@@ -1,0 +1,698 @@
+{
+ "git": {
+  "inicio": {
+   "commit": "552134f",
+   "sujo": false
+  },
+  "fim": {
+   "commit": "552134f",
+   "sujo": false
+  },
+  "juntou": false,
+  "diferencas": false
+ },
+ "base": {
+  "app": {
+   "rc": 0,
+   "total": 13,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 54,
+   "cauda": ""
+  },
+  "core": {
+   "rc": 0,
+   "total": 10,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 14,
+   "cauda": ""
+  }
+ },
+ "linhas": [
+  {
+   "id": "M132",
+   "oque": "sem partilha aberta, o cartão responde \"tudo bem\" em vez de \"não encontrado\"",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.semPartilhaAbertaOCartaoNaoDaNada"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.semPartilhaAbertaOCartaoNaoDaNada"
+   ],
+   "compilou": true,
+   "segundos": 15,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 14s"
+  },
+  {
+   "id": "M133",
+   "oque": "o cartão aceita um SELECT de qualquer AID",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "compilou": true,
+   "segundos": 13,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 13s"
+  },
+  {
+   "id": "M134",
+   "oque": "o cartão não confere o Lc do SELECT",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "compilou": true,
+   "segundos": 13,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 12s"
+  },
+  {
+   "id": "M135",
+   "oque": "o cartão serve uma parte depois da última (e rebenta)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "compilou": true,
+   "segundos": 14,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 13s"
+  },
+  {
+   "id": "M136",
+   "oque": "o cartão não confere o tamanho nem o Le do pedido de uma parte",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "compilou": true,
+   "segundos": 12,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 12s"
+  },
+  {
+   "id": "M137",
+   "oque": "o cartão não confere o tamanho mínimo de um pedido (e rebenta com um vazio)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "compilou": true,
+   "segundos": 16,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 15s"
+  },
+  {
+   "id": "M138",
+   "oque": "o cartão não confere P1 e P2 do SELECT",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oCartaoRecusaPedidosMalFeitos",
+    "ChaveNfcTest.oCartaoSoDaDadosAPedidosBemFeitos"
+   ],
+   "compilou": true,
+   "segundos": 12,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 11s"
+  },
+  {
+   "id": "M139",
+   "oque": "uma partilha vazia é aceite",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.osTamanhosNaFronteiraDasPartes"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.osTamanhosNaFronteiraDasPartes"
+   ],
+   "compilou": true,
+   "segundos": 19,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 19s"
+  },
+  {
+   "id": "M140",
+   "oque": "uma partilha maior do que o QR é aceite",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.osTamanhosNaFronteiraDasPartes"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.osTamanhosNaFronteiraDasPartes"
+   ],
+   "compilou": true,
+   "segundos": 15,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 14s"
+  },
+  {
+   "id": "M141",
+   "oque": "o leitor aceita um cabeçalho de tamanho errado",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "compilou": true,
+   "segundos": 14,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 14s"
+  },
+  {
+   "id": "M142",
+   "oque": "o leitor não confere a versão",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "compilou": true,
+   "segundos": 15,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 14s"
+  },
+  {
+   "id": "M143",
+   "oque": "o leitor aceita um tamanho acima do máximo (e pede as partes que o cartão quiser)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao",
+    "ChaveNfcTest.umCartaoHostilNaoPrendeOLeitor"
+   ],
+   "compilou": true,
+   "segundos": 13,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 13s"
+  },
+  {
+   "id": "M144",
+   "oque": "o leitor não confere o tamanho de cada parte",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "compilou": true,
+   "segundos": 12,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 12s"
+  },
+  {
+   "id": "M145",
+   "oque": "o leitor não confere a soma de controlo (SHA-256)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao",
+    "ChaveNfcTest.umCartaoHostilNaoPrendeOLeitor"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao",
+    "ChaveNfcTest.umCartaoHostilNaoPrendeOLeitor"
+   ],
+   "compilou": true,
+   "segundos": 16,
+   "cauda": "\n10 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 15s"
+  },
+  {
+   "id": "M146",
+   "oque": "o leitor não tem prazo (um cartão lento prende-o)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.umCartaoLentoNaoPrendeOLeitor"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.umCartaoLentoNaoPrendeOLeitor"
+   ],
+   "compilou": true,
+   "segundos": 13,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 13s"
+  },
+  {
+   "id": "M147",
+   "oque": "uma ligação perdida rebenta em vez de se explicar",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oLeitorDesconfiaDoCartao"
+   ],
+   "compilou": true,
+   "segundos": 13,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 12s"
+  },
+  {
+   "id": "M148",
+   "oque": "o AID muda (o formato publicado)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChaveNfc.kt",
+   "onde": "core",
+   "espera": [
+    "ChaveNfcTest.oFormatoEstaFixado"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 10,
+   "falharam": [
+    "ChaveNfcTest.oFormatoEstaFixado"
+   ],
+   "compilou": true,
+   "segundos": 15,
+   "cauda": "\n10 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 14s"
+  },
+  {
+   "id": "M149",
+   "oque": "fechar a partilha não apaga a chave (o serviço continua a responder)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/PartilhaNfc.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "compilou": true,
+   "segundos": 57,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 56s"
+  },
+  {
+   "id": "M150",
+   "oque": "fechar a partilha não desliga o serviço",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/PartilhaNfc.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha",
+    "NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha",
+    "NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir"
+   ],
+   "compilou": true,
+   "segundos": 53,
+   "cauda": "\n13 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 52s"
+  },
+  {
+   "id": "M151",
+   "oque": "o serviço vem ligado no manifesto",
+   "ficheiro": "app/src/main/AndroidManifest.xml",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve",
+    "AttackTest.onlyTheFrontDoorIsOpen"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "AttackTest.onlyTheFrontDoorIsOpen",
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve"
+   ],
+   "compilou": true,
+   "segundos": 54,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 54s"
+  },
+  {
+   "id": "M152",
+   "oque": "qualquer app se pode ligar ao serviço (sem BIND_NFC_SERVICE)",
+   "ficheiro": "app/src/main/AndroidManifest.xml",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve",
+    "AttackTest.onlyTheFrontDoorIsOpen"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "AttackTest.onlyTheFrontDoorIsOpen",
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve"
+   ],
+   "compilou": true,
+   "segundos": 53,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 52s"
+  },
+  {
+   "id": "M153",
+   "oque": "o serviço responde com o telemóvel bloqueado",
+   "ficheiro": "app/src/main/res/xml/servico_nfc.xml",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve"
+   ],
+   "compilou": true,
+   "segundos": 55,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 55s"
+  },
+  {
+   "id": "M154",
+   "oque": "o AID do manifesto deixa de ser o do protocolo",
+   "ficheiro": "app/src/main/res/xml/servico_nfc.xml",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.oServicoEstaDeclaradoComoDeve"
+   ],
+   "compilou": true,
+   "segundos": 55,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 54s"
+  },
+  {
+   "id": "M155",
+   "oque": "sair da app não fecha a partilha nem o modo de leitor",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha",
+    "NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "compilou": true,
+   "segundos": 59,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 59s"
+  },
+  {
+   "id": "M156",
+   "oque": "voltar atrás no ecrã de partilha não a fecha",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "compilou": true,
+   "segundos": 56,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 56s"
+  },
+  {
+   "id": "M157",
+   "oque": "voltar atrás no ecrã de leitura não desliga o modo de leitor",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto"
+   ],
+   "compilou": true,
+   "segundos": 54,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 54s"
+  },
+  {
+   "id": "M158",
+   "oque": "ao abrir, a app não desliga um serviço que ficou ligado de uma queda",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.seAAppParouAMeioDeUmaPartilhaOServicoDesligaAoAbrir"
+   ],
+   "compilou": true,
+   "segundos": 55,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 55s"
+  },
+  {
+   "id": "M159",
+   "oque": "fechar não tira a preferência do serviço",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.aChavePublicaSoPassaComOEcraDePartilhaAberto",
+    "NfcAppTest.voltarAtrasOuSairDaAppFechaAPartilha"
+   ],
+   "compilou": true,
+   "segundos": 55,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 54s"
+  },
+  {
+   "id": "M160",
+   "oque": "fechar não desliga o modo de leitor",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.oLeitorExplicaOQueCorreuMal",
+    "NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos",
+    "NfcAppTest.oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto"
+   ],
+   "compilou": true,
+   "segundos": 53,
+   "cauda": "\n13 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 52s"
+  },
+  {
+   "id": "M161",
+   "oque": "uma chave que chega depois de cancelar entra na mesma",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.umaChaveQueChegaDepoisDeCancelarNaoEntra"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.umaChaveQueChegaDepoisDeCancelarNaoEntra"
+   ],
+   "compilou": true,
+   "segundos": 57,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 56s"
+  },
+  {
+   "id": "M162",
+   "oque": "a chave lida entra por um atalho, sem os avisos nem a verificação",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada",
+    "NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos"
+   ],
+   "compilou": true,
+   "segundos": 54,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 53s"
+  },
+  {
+   "id": "M163",
+   "oque": "o botão de partilhar aparece num telemóvel que não faz de cartão",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/KeysScreen.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.semNfcOsBotoesNaoAparecem",
+    "NfcAppTest.comNfcMasSemFazerDeCartaoSoLe"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.comNfcMasSemFazerDeCartaoSoLe",
+    "NfcAppTest.semNfcOsBotoesNaoAparecem"
+   ],
+   "compilou": true,
+   "segundos": 54,
+   "cauda": "\n13 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 53s"
+  },
+  {
+   "id": "M164",
+   "oque": "o botão de ler aparece num telemóvel sem NFC",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/ContactsScreen.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.semNfcOsBotoesNaoAparecem"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.semNfcOsBotoesNaoAparecem"
+   ],
+   "compilou": true,
+   "segundos": 55,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 55s"
+  },
+  {
+   "id": "M165",
+   "oque": "com o NFC desligado, abre-se a partilha na mesma (sem dizer como o ligar)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.comONfcDesligadoDizComoLigar"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.comONfcDesligadoDizComoLigar"
+   ],
+   "compilou": true,
+   "segundos": 57,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 57s"
+  },
+  {
+   "id": "M166",
+   "oque": "Escrever oferece contactos por verificar (uma chave trocada por um relé serviria logo)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/EncryptScreen.kt",
+   "onde": "app",
+   "espera": [
+    "NfcAppTest.umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 13,
+   "falharam": [
+    "NfcAppTest.umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada"
+   ],
+   "compilou": true,
+   "segundos": 63,
+   "cauda": "\n13 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 2s"
+  }
+ ]
+}

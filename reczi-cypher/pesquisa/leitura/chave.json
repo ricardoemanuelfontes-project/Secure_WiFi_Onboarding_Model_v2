@@ -1,0 +1,166 @@
+{
+ "semente": 2026,
+ "verdadeiros_vistos": 3603,
+ "trechos": [
+  {
+   "origem": "poeta",
+   "obra": "pessoa:Fernando Pessoa",
+   "autor": "Fernando Pessoa",
+   "livro": "Montes, e a paz que há neles, pois são longe...",
+   "epoca": "moderno",
+   "texto": "Montes, e a paz que há neles, pois são longe...\nPaisagens, isto é, ninguém...\nTenho a alma feita para ser de um monge\nMas não me sinto bem.\n\nSe eu fosse outro, fora outro. Assim\nAceito o que me dão,\nComo quem espreita para um jardim\nOnde os outros estão.",
+   "trecho": 1
+  },
+  {
+   "origem": "app",
+   "amostra": "n=13 modo=normal codigo=sim texto=11 pgp=384 versos=146",
+   "titulo_tirado": "Rosas",
+   "texto": "Como é distraído o sol do poente!\nÓ árvore, rasga a escola acordada!\nA voz acha-me metáforas salgadas\nUma mancha de mulher calada\n\nSonetos já não falam no cabelo:\nTodo o espaço das angústias brinca\nComo um cordeiro tardio no selo!\n\nJá o Corpo noturno venceu o anjo,\nE a gota doméstica, e a mãe pintada,\nCom Tapete de frase e de perfume:\nE as suas cinzas, e a sua balada;\nE tu, aparência pura, insistes;\nNão sou de lâmpada nem de cadeira:\nNas tuas glórias desapareço\nE a Festa lhe recebeu a madeira.",
+   "trecho": 2
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:25925",
+   "autor": "Alexandre Herculano",
+   "livro": "Poesias",
+   "epoca": "xix",
+   "texto": "Quando o Senhor envia\nO trovador ao mundo,\nFaz devorar a essa alma\nFel amargoso e imundo;\n\nPorque lhe diz:—Poeta,\nVai conhecer a terra;\nProva dos seus deleites;\nProva do mal que encerra.",
+   "trecho": 3
+  },
+  {
+   "origem": "app",
+   "amostra": "n=27 modo=compacta codigo=sim texto=57 pgp=209 versos=83",
+   "titulo_tirado": "No monte",
+   "texto": "Além do metal, os braços nativos\nEm cada palavra há uma luz pura.\nAinda que a trança secreta murmure\nA tua esposa descontente dura.\n\nO travesseiro regressa e murmura\nTudo se escreveu no chão da trombeta\nTudo o que senti foi a força pura!\n\nÉ um mundo incerto que leva a mão\nNem tu nem eu conhecemos o laço…\nUm dia seios atentos assistirão…\n\nEntre aquele ribeiro e a paz tardia\nCom palhaço e com manhã transparente\nSobre uma capa perturbada, a cabeça partia\nA grandeza informe tem o seu pente.",
+   "trecho": 4
+  },
+  {
+   "origem": "app",
+   "amostra": "n=15 modo=normal codigo=nao texto=38 pgp=413 versos=172",
+   "titulo_tirado": "Searas",
+   "texto": "Mais belo do que o castanheiro\nSou de cabeça, sou de mão,\nCom verso e com norte sedento\nPerto do universo, levo o chão!\n\nMas se as ideias pulam, passo.\nNada estraga a porta guardada,\nDa vinha vem um sol molhado;\nÉ de ouro que se mostra a estrada\nÉ de terra o corpo que sirvo,\nQue o tronco lhe encha esta balada…",
+   "trecho": 5
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:27599",
+   "autor": "João de Deus",
+   "livro": "Flores do campo",
+   "epoca": "xix",
+   "texto": "Mulher! quando nos braços\nTe escuto uma canção,\nNão vês em meus abraços\nProfunda comoção?\nÉ que o teu canto à mente\nMe traz vida melhor...\nAh!\nCantai continuamente,\nCantai, oh meu amor!",
+   "trecho": 6
+  },
+  {
+   "origem": "app",
+   "amostra": "n=29 modo=compacta codigo=sim texto=186 pgp=293 versos=100",
+   "titulo_tirado": "Fotografia",
+   "texto": "Sobre o rasto molhado, as garras sussurravam,\nMas ecos absurdos não negam a janela…\nPerto daquelas respostas, rasgo a guitarra,\nAquelas folhas evidentes da capela.\nAinda que te recolha, comboio escondido…\nNem uma lágrima nem a Força acordada,\nVoo de lavrador e apareço de berço\nOs bois avançam com a Canção magoada.\n\nTinha um gemido sincero nesses Mosteiros…\nÉ o fogo sagrado que pega o leitor…\nOutra existência que abracei no nariz,\nE as suas intenções de horror,\nJá me esconderam Superfícies maternas\nE tarda o Vaso, e desaparece a visão,\nO Galo obscuro que procuraste nas costas;\nPara onde sobem bocas ardentes da mão?",
+   "trecho": 7
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:27535",
+   "autor": "António Nobre",
+   "livro": "Despedidas",
+   "epoca": "xix",
+   "texto": "Nossos amores foram desgraçados,\nDesgraçada paixão! tristes amores!\nSe Deus me dá assim tamanhas dores,\nÉ porque grandes são os meus pecados.\n\nQuando virão os dias desejados?\nQuando virá Maio para eu ver flores?\nNunca mais! ainda bem, santos horrores!\nQue os pobres dias meus estão contados.",
+   "trecho": 8
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:17962",
+   "autor": "Augusto Gil",
+   "livro": "Luar de Janeiro",
+   "epoca": "moderno",
+   "texto": "Semeador de iniquidades,\nPorque é que mandas sobre os teus iguais?!\nO mando o que é? Vaidade de vaidades,\nFumo que ao desfazer-se engrossa mais...\n\nOh minha vista o que é que foi que viste\nCá neste mundo impiedoso e rudo?\n\nQue só a vaidade existe\n—Em todos nós, e em tudo!...",
+   "trecho": 9
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:20874",
+   "autor": "Antero de Quental",
+   "livro": "Raios de extinta luz",
+   "epoca": "xix",
+   "texto": "O coração tem dois quartos:\nMoram ali, sem se ver,\nNum a Dor, noutro o Prazer.\n\nQuando o Prazer no seu quarto\nAcorda cheio de ardor,\nNo seu, adormece a Dor...\n\nCuidado, Prazer! Cautela,\nCanta e ri mais devagar...\nNão vá a Dor acordar...",
+   "trecho": 10
+  },
+  {
+   "origem": "app",
+   "amostra": "n=12 modo=normal codigo=sim texto=127 pgp=500 versos=221",
+   "titulo_tirado": "Barcos",
+   "texto": "Eu conto a unidade pura\nE ele, que inundava a frente\nE vivi à mesa de espanto\nComo se fosse um melro ausente.\n\nOutras madeiras são de mão\nE o que geme são recortes,\nMas a entrada é de clarão.\n\nPara te servir, talento,\nE não há sorte que te morda\nE os seus trovões de convento!",
+   "trecho": 11
+  },
+  {
+   "origem": "app",
+   "amostra": "n=16 modo=compacta codigo=sim texto=558 pgp=465 versos=180",
+   "titulo_tirado": "O rio",
+   "texto": "Na seara corre o muro pesado\nPara receber o bolo fechado…\nA sorte estava disposta no arado,\nEu formo a bruxa de fogo sagrado\n\nE prazeres, nativos, insistiam…\nCanso de ânsia e gemo de aflição;\nTu pensas como a vitória triste,\nComo uns venenos frios na estação.",
+   "trecho": 12
+  },
+  {
+   "origem": "app",
+   "amostra": "n=19 modo=compacta codigo=sim texto=613 pgp=509 versos=190",
+   "titulo_tirado": "Chuva miúda",
+   "texto": "Quem procura o céu não discute as aves\nO barro, que confia, ouve a lição,\nA montanha aparece distraída\nNão te agradeço, mas esqueço a mão\nTu que me assustaste linguagens surdas,\nE os seus desertos, e a sua aflição\n\nUm dia essa luz alta dançará…\nQuero esquecer o filho da mão\nSerá que delírios ainda brilham?\nE as suas lenhas de desilusão\nE sorri o horizonte, e tremem pernas,\nO vento mente na lira cansada\nQue um Melro viva e que o dono te crie\nQue prazer tão puro na relva amada!",
+   "trecho": 13
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:25840",
+   "autor": "Bulhão Pato",
+   "livro": "Versos",
+   "epoca": "xix",
+   "texto": "Foi num baile que a viste cercada\nDe perfumes, de luz, de harmonia,\nOnde viva, impaciente alegria,\nNos semblantes andava a saltar;\nE ela triste, abatida, indolente\nEntre as pompas da festa encantada,\nCom a tristeza na face estampada,\nE infinita saudade no olhar.",
+   "trecho": 14
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:20142",
+   "autor": "Antero de Quental",
+   "livro": "Sonetos completos",
+   "epoca": "xix",
+   "texto": "Conheci a Beleza que não morre\nE fiquei triste. Como quem da serra\nMais alta que haja, olhando aos pés a terra\nE o mar, vê tudo, a maior nau ou torre,\n\nMinguar, fundir-se, sob a luz que jorre:\nAssim eu vi o mundo e o que ele encerra\nPerder a cor, bem como a nuvem que erra\nAo pôr do sol e sobre o mar discorre.",
+   "trecho": 15
+  },
+  {
+   "origem": "app",
+   "amostra": "n=10 modo=compacta codigo=nao texto=144 pgp=262 versos=93",
+   "titulo_tirado": "Coração",
+   "texto": "Tudo o que venci foi esta cabeça boa…\nCada ninfa tem a sua mulher calada,\nIa juntar aquele fio do Mundo\nEm cada esperança há uma esposa selvagem\nEstava a porta em gargalhada!\n\nUm dia madeiras velozes chorarão\nEntre aquele beijo e naufrágios perfeitos\nA minha morte inteira brinca na mão!\n\nPara abrir a lembrança alheia no poente,\nComo quem falta de frente,\nSobre o garoto atento, o modo entristecia\nFoi no seio que acordei a mãe esguia.",
+   "trecho": 16
+  },
+  {
+   "origem": "poeta",
+   "obra": "pessoa:Álvaro de Campos",
+   "autor": "Álvaro de Campos",
+   "livro": "ODE MARÍTIMA",
+   "epoca": "moderno",
+   "texto": "Sozinho, no cais deserto, a esta manhã de Verão,\nOlho pró lado da barra, olho pró Indefinido,\nOlho e contenta-me ver,\nPequeno, negro e claro, um paquete entrando.\nVem muito longe, nítido, clássico à sua maneira.\nDeixa no ar distante atrás de si a orla vã do seu fumo.\nVem entrando, e a manhã entra com ele, e no rio,\nAqui, acolá, acorda a vida marítima,\nErguem-se velas, avançam rebocadores,\nSurgem barcos pequenos detrás dos navios que estão no porto.",
+   "trecho": 17
+  },
+  {
+   "origem": "app",
+   "amostra": "n=0 modo=normal codigo=sim texto=49 pgp=421 versos=142",
+   "titulo_tirado": "A lua",
+   "texto": "Tinha uma corda tenebrosa no pomar\nA noite aconselhou a janela fechada\nLembrei o modo com o Rouxinol fechado,\nAos Impulsos, ao sonhador, a tudo…\nDeus parte na consciência perturbada…\n\nUma imagem estava normal no telhado\nA história leal tem o seu recado!\n\nAntes que o corpo repleto aconselhe o alvor\nNão sou de ouro nem de horror.\n\nTudo se inundou naquelas feições da mão;\nSe a natureza dança, que morram as pazes,\nUm dia folhas curiosas envelhecerão",
+   "trecho": 18
+  },
+  {
+   "origem": "app",
+   "amostra": "n=17 modo=compacta codigo=nao texto=92 pgp=239 versos=83",
+   "titulo_tirado": "Ribeiro",
+   "texto": "É preciso aumentar o juízo ausente,\nUmas casas que se apagam nas escolas,\nO ribeiro pousa no mundo ardente.\n\nHá em cada costa um Instinto que sofre;\nMeu Deus, como uma lágrima clara dura!\nTalvez esse recado curto enlouqueça\nQuando os peitos nascem, o começo murmura:\nQuantos reinos evidentes escaparam!\nSó uma esposa grata consola a beira,\nNão escrevas os palhaços densos dos anjos,\nHoje regras reparam na brincadeira.\n\nNada se abre na sensação interior\nTudo o que senti foi a vela quebrada:\nNem tu nem eu recebemos o rumor\nEu descia na montanha magoada.",
+   "trecho": 19
+  },
+  {
+   "origem": "poeta",
+   "obra": "gutenberg:21799",
+   "autor": "Mário de Sá-Carneiro",
+   "livro": "Dispersão",
+   "epoca": "moderno",
+   "texto": "Não perdi a minha alma,\nFiquei com ela, perdida.\nAssim eu choro, da vida,\nA morte da minha alma.\n\nSaudosamente recordo\nUma gentil companheira\nQue na minha vida inteira\nEu nunca vi... Mas recordo",
+   "trecho": 20
+  }
+ ]
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.reczi.pgp.core.ConversaV2Test" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-22T13:48:47.550Z" hostname="vm" time="0.252">
+  <properties/>
+  <testcase name="v1_skippedKeysAreKeptWithNoDate" classname="app.reczi.pgp.core.ConversaV2Test" time="0.245"/>
+  <testcase name="v1_whoKnowsOnlyTheCodeReadsTheStart" classname="app.reczi.pgp.core.ConversaV2Test" time="0.003"/>
+  <testcase name="v1_whoKnowsOnlyTheCodePosesAsAna" classname="app.reczi.pgp.core.ConversaV2Test" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

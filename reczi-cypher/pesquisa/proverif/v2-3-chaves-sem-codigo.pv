@@ -1,0 +1,17 @@
+(* Versão 2, cenário 3: o atacante sabe as duas chaves privadas PGP desde o início, mas não o código.
+
+   Espera-se: tudo "true". O código (o psk) basta para fechar a conversa a quem roubou as chaves.
+*)
+
+query attacker(tAR1); attacker(tAR2); attacker(tAR3); attacker(tRA1); attacker(tRA2); attacker(tRA3).
+query t: bitstring;
+  event(RRecebe1(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia1(exp(g, sAna), exp(g, sRui), t));
+  event(IRecebe2(exp(g, sAna), exp(g, sRui), t)) ==> event(REnvia2(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe3(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia3(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe1(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia1(exp(g, sRui), exp(g, sAna), t));
+  event(IRecebe2(exp(g, sRui), exp(g, sAna), t)) ==> event(REnvia2(exp(g, sRui), exp(g, sAna), t));
+  event(RRecebe3(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia3(exp(g, sRui), exp(g, sAna), t)).
+
+process
+  Publico | SessoesV1 | SessoesV2
+  | (out(c, sAna); out(c, sRui))

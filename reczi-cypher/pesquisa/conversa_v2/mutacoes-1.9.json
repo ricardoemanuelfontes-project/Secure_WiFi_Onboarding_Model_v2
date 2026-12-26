@@ -1,0 +1,537 @@
+{
+ "base": {
+  "app": {
+   "rc": 0,
+   "total": 14,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 114,
+   "cauda": ""
+  },
+  "core": {
+   "rc": 0,
+   "total": 57,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 127,
+   "cauda": ""
+  }
+ },
+ "linhas": [
+  {
+   "id": "M64",
+   "oque": "o começo sem es nem ss (só o código e a chave nova)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_whoKnowsOnlyTheCodeCannotReadTheStart"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_whoKnowsOnlyTheCodeCannotReadTheStart",
+    "ConversaV2Test.v2_theFormatIsTheDocumentedOneAndNeverChanges",
+    "ConversaV2Test.v2_anasKeyAndTheCodeLaterDoNotOpenHerStart",
+    "ConversaV2Test.v2_whoKnowsOnlyTheCodeCannotPoseAsAna"
+   ],
+   "compilou": true,
+   "segundos": 123,
+   "cauda": "\n57 tests completed, 4 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 2m 3s"
+  },
+  {
+   "id": "M65",
+   "oque": "o começo sem ss",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_whoKnowsOnlyTheCodeCannotPoseAsAna"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_theFormatIsTheDocumentedOneAndNeverChanges",
+    "ConversaV2Test.v2_whoKnowsOnlyTheCodeCannotPoseAsAna"
+   ],
+   "compilou": true,
+   "segundos": 113,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 52s"
+  },
+  {
+   "id": "M80",
+   "oque": "o começo sem es",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_anasKeyAndTheCodeLaterDoNotOpenHerStart"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_theFormatIsTheDocumentedOneAndNeverChanges",
+    "ConversaV2Test.v2_anasKeyAndTheCodeLaterDoNotOpenHerStart"
+   ],
+   "compilou": true,
+   "segundos": 112,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 51s"
+  },
+  {
+   "id": "M66",
+   "oque": "o psk sem o código",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_ruisKeyWithoutTheCodeReadsNothing"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_ruisKeyWithoutTheCodeReadsNothing",
+    "ConversaV2Test.v2_theFormatIsTheDocumentedOneAndNeverChanges",
+    "ConversaV2Test.v2_limite_aRecordedStartOpensAgainAfterTheConversationIsDeleted"
+   ],
+   "compilou": true,
+   "segundos": 90,
+   "cauda": "\n57 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 29s"
+  },
+  {
+   "id": "M67",
+   "oque": "a primeira resposta sem se",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_aCopyOfAnasStateWithoutHerKeyCannotReadTheFirstReply"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_aCopyOfAnasStateWithoutHerKeyCannotReadTheFirstReply",
+    "ConversaV2Test.v2_theFormatIsTheDocumentedOneAndNeverChanges"
+   ],
+   "compilou": true,
+   "segundos": 99,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 38s"
+  },
+  {
+   "id": "M68",
+   "oque": "a primeira resposta sem ee",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_bothPgpKeysLaterDoNotOpenTheFirstReply"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_bothPgpKeysLaterDoNotOpenTheFirstReply",
+    "ConversaV2Test.v2_theFormatIsTheDocumentedOneAndNeverChanges"
+   ],
+   "compilou": true,
+   "segundos": 100,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 40s"
+  },
+  {
+   "id": "M69",
+   "oque": "com a fixação, um começo da versão 1 abre na mesma",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_afterV2AV1StartIsRefused",
+    "ConversaV2Test.throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_afterV2AV1StartIsRefused",
+    "ConversaV2Test.throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message"
+   ],
+   "compilou": true,
+   "segundos": 97,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 36s"
+  },
+  {
+   "id": "M70",
+   "oque": "as chaves saltadas nunca saem (sem prazo)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.skippedKeysExpireAfterSevenDays",
+    "ConversaV2Test.throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.skippedKeysExpireAfterSevenDays",
+    "ConversaV2Test.throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays",
+    "ConversaV2Test.throughTheVault_anOldStateIsRewrittenAtTheFirstRead",
+    "ConversaV2Test.aClockThatWentBackDoesNotKeepKeysForever",
+    "ConversaV2Test.aStateFrom18IsReadAndItsSkippedKeysGetSevenDays"
+   ],
+   "compilou": true,
+   "segundos": 105,
+   "cauda": "\n57 tests completed, 5 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 45s"
+  },
+  {
+   "id": "M71",
+   "oque": "uma data no futuro fica (o relógio para trás estica o prazo)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.aClockThatWentBackDoesNotKeepKeysForever"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.aClockThatWentBackDoesNotKeepKeysForever"
+   ],
+   "compilou": true,
+   "segundos": 102,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 41s"
+  },
+  {
+   "id": "M76",
+   "oque": "dois começos ao mesmo tempo, v1 e v2: decide a chave menor (à sorte)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_aV1AndAV2StartAtTheSameTimeEndInTheV1One"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_aV1AndAV2StartAtTheSameTimeEndInTheV1One",
+    "ConversaV2Test.barrier_everyWayToStartAConversationUsesV2WhenBothKeysAllowIt"
+   ],
+   "compilou": true,
+   "segundos": 109,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 48s"
+  },
+  {
+   "id": "M77",
+   "oque": "uma mensagem minha de volta é tratada como começo (pede a palavra-passe)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_reopeningOrMyOwnMessagesDoNotAskForTheKey"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_reopeningOrMyOwnMessagesDoNotAskForTheKey"
+   ],
+   "compilou": true,
+   "segundos": 97,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 37s"
+  },
+  {
+   "id": "M81",
+   "oque": "reabrir uma mensagem de uma corrente conhecida é tratado como começo",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.v2_reopeningOrMyOwnMessagesDoNotAskForTheKey"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.v2_aConversationGoesBackAndForth",
+    "ConversaV2Test.v2_reopeningOrMyOwnMessagesDoNotAskForTheKey"
+   ],
+   "compilou": true,
+   "segundos": 103,
+   "cauda": "\n57 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 42s"
+  },
+  {
+   "id": "M89",
+   "oque": "a primeira resposta sem a chave estática não pede a palavra-passe",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ConversaPrivada.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaPrivadaTest.throughTheVault"
+   ],
+   "estado": "sobreviveu (equivalente)",
+   "rc": 0,
+   "total": 57,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 112,
+   "cauda": ""
+  },
+  {
+   "id": "M72",
+   "oque": "a chave privada da subchave não é conferida com a pública",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Pgp.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.aPgpKeyWithTheWrongPrivatePartIsNotUsed"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.aPgpKeyWithTheWrongPrivatePartIsNotUsed"
+   ],
+   "compilou": true,
+   "segundos": 103,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 42s"
+  },
+  {
+   "id": "M75",
+   "oque": "uma chave com a primária revogada ainda serve para a versão 2",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Pgp.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.x25519KeysComeFromThePgpEncryptionSubkey",
+    "ConversaV2Test.throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1",
+    "ConversaV2Test.throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy",
+    "ConversaV2Test.x25519KeysComeFromThePgpEncryptionSubkey"
+   ],
+   "compilou": true,
+   "segundos": 101,
+   "cauda": "\n57 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 40s"
+  },
+  {
+   "id": "M88",
+   "oque": "sem apanhar o KeyIntegrityException da PGPainless",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Pgp.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.withPgpainlessKeyValidationOnTheWrongPrivatePartIsSkippedToo"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.withPgpainlessKeyValidationOnTheWrongPrivatePartIsSkippedToo"
+   ],
+   "compilou": true,
+   "segundos": 117,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 56s"
+  },
+  {
+   "id": "M73",
+   "oque": "um estado da 1.8 não é regravado na primeira leitura",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.throughTheVault_anOldStateIsRewrittenAtTheFirstRead"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.throughTheVault_anOldStateIsRewrittenAtTheFirstRead"
+   ],
+   "compilou": true,
+   "segundos": 114,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 53s"
+  },
+  {
+   "id": "M74",
+   "oque": "o cofre não guarda a fixação",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.throughTheVault_aFailedPinWriteDoesNotLoseTheMessage",
+    "ConversaV2Test.throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1",
+    "ConversaV2Test.throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message"
+   ],
+   "compilou": true,
+   "segundos": 111,
+   "cauda": "\n57 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 51s"
+  },
+  {
+   "id": "M78",
+   "oque": "a fixação com o nome \"chatv2-\" (que a app recusa)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message",
+    "ConversaPrivadaTest.throughTheVault"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaPrivadaTest.throughTheVault",
+    "ConversaV2Test.throughTheVault_aFailedPinWriteDoesNotLoseTheMessage",
+    "ConversaV2Test.throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1",
+    "ConversaV2Test.throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy",
+    "ConversaV2Test.throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays",
+    "ConversaV2Test.barrier_everyWayToStartAConversationUsesV2WhenBothKeysAllowIt",
+    "ConversaV2Test.v2_limite_aRecordedStartOpensAgainAfterTheConversationIsDeleted",
+    "ConversaV2Test.throughTheVault_theContactsV1StartsAreRefusedAfterItsFirstV2Message"
+   ],
+   "compilou": true,
+   "segundos": 105,
+   "cauda": "\n57 tests completed, 8 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 44s"
+  },
+  {
+   "id": "M79",
+   "oque": "a fixação depois do estado (a ordem antiga)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.throughTheVault_aFailedPinWriteDoesNotLoseTheMessage"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.throughTheVault_aFailedPinWriteDoesNotLoseTheMessage"
+   ],
+   "compilou": true,
+   "segundos": 111,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 50s"
+  },
+  {
+   "id": "M82",
+   "oque": "fixado e sem versão 2 possível, começa na versão 1",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.throughTheVault_pinnedAndTheContactsKeyRevokedDoesNotFallBackToV1"
+   ],
+   "compilou": true,
+   "segundos": 98,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 37s"
+  },
+  {
+   "id": "M83",
+   "oque": "uma conversa da versão 1 que eu comecei não passa à versão 2",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.barrier_everyWayToStartAConversationUsesV2WhenBothKeysAllowIt"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.barrier_everyWayToStartAConversationUsesV2WhenBothKeysAllowIt"
+   ],
+   "compilou": true,
+   "segundos": 110,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 49s"
+  },
+  {
+   "id": "M84",
+   "oque": "o MemoryStore aceita nomes que a app recusa",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.barrier_theTestStoreRefusesNamesTheAppRefuses"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.barrier_theTestStoreRefusesNamesTheAppRefuses"
+   ],
+   "compilou": true,
+   "segundos": 112,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 51s"
+  },
+  {
+   "id": "M90",
+   "oque": "um começo de quem tem a chave guardada inválida diz \"já foi aberta\"",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ConversaV2Test.throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 57,
+   "falharam": [
+    "ConversaV2Test.throughTheVault_aStartFromAContactWhoseStoredKeyNoLongerServesSaysWhy"
+   ],
+   "compilou": true,
+   "segundos": 113,
+   "cauda": "\n57 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 53s"
+  },
+  {
+   "id": "M85",
+   "oque": "Ler não repete com a palavra-passe (a mensagem da versão 2 não abre)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/DecryptScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ConversaPrivadaAppTest.receiveOnceAndReplyInTheConversation"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 14,
+   "falharam": [
+    "ConversaPrivadaAppTest.receiveOnceAndReplyInTheConversation"
+   ],
+   "compilou": true,
+   "segundos": 45,
+   "cauda": "\n14 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 44s"
+  },
+  {
+   "id": "M87",
+   "oque": "Escrever ignora a palavra-passe (não começa na versão 2)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/EncryptScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ConversaPrivadaAppTest.startingAConversationAsksForThePassphraseOnce"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 14,
+   "falharam": [
+    "ConversaPrivadaAppTest.startingAConversationAsksForThePassphraseOnce"
+   ],
+   "compilou": true,
+   "segundos": 40,
+   "cauda": "\n14 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 39s"
+  },
+  {
+   "id": "M86",
+   "oque": "sem a limpeza das saltadas ao abrir a app",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ConversaPrivadaAppTest.oldSkippedKeysLeaveTheVaultWhenTheAppOpens"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 14,
+   "falharam": [
+    "ConversaPrivadaAppTest.oldSkippedKeysLeaveTheVaultWhenTheAppOpens"
+   ],
+   "compilou": true,
+   "segundos": 75,
+   "cauda": "\n14 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 14s"
+  }
+ ]
+}

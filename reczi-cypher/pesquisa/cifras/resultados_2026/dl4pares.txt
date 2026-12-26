@@ -1,0 +1,3 @@
+4 voltas, delta 00000000000400008000000000000040, 2^27 pares, 1013 s
+  bits sozinhos (256 testes): pior |z| = 3.3; com |z| >= 5: 0
+  pares de bits (32640 testes, alarme |z| >= 5,5): pior |z| = 4.3 (palavra 4 bit 8 com palavra 7 bit 28); alarmes: 0

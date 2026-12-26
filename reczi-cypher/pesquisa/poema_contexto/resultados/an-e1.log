@@ -1,0 +1,62 @@
+treino: 92362 versos; teste: 39186 versos; protótipo: 32152 versos
+surpresa média por par: poesia 8.10 bits, protótipo 9.07 bits
+
+tipo | parte dos pares (poesia / protótipo) | surpresa média (poesia / protótipo) | contribuição para a diferença
+LD  |  10.8% /  29.0% | 10.99 / 12.41 | +2.414
+DD  |   1.7% /  15.6% | 13.22 / 14.19 | +1.985
+DL  |   6.5% /  17.1% |  7.19 /  7.59 | +0.830
+^L  |  10.0% /  12.1% |  6.71 /  7.44 | +0.229
+D$  |   5.2% /  13.5% |  1.63 /  1.52 | +0.121
+^D  |   1.3% /   1.5% | 14.17 / 14.28 | +0.027
+^$  |   0.0% /   0.0% |  7.64 /   nan | -0.000
+L$  |   1.7% /   0.2% |  2.66 /  2.74 | -0.042
+O$  |   7.9% /   0.0% |  1.68 /  2.36 | -0.133
+OD  |   2.5% /   0.0% | 13.44 /   nan | -0.333
+DO  |   3.0% /   0.0% | 11.72 / 14.56 | -0.348
+^O  |   3.5% /   0.0% | 11.46 / 12.06 | -0.397
+LL  |  16.7% /  10.9% |  6.93 /  5.61 | -0.550
+OO  |   5.4% /   0.0% | 11.41 /   nan | -0.611
+OL  |   9.9% /   0.1% |  7.23 /  7.46 | -0.712
+LO  |  13.8% /   0.0% | 10.95 / 13.25 | -1.510
+
+só a surpresa de cada par (mistura do protótipo): +0.57 bits por par
+  LD: +0.412
+  DD: +0.152
+  ^L: +0.088
+  DL: +0.069
+  ^D: +0.002
+  LO: +0.001
+  DO: +0.001
+  OL: +0.000
+  L$: +0.000
+  ^O: +0.000
+  O$: +0.000
+  D$: -0.014
+  LL: -0.144
+
+os 25 pares (D ou L seguido de D) que mais bits somam no protótipo:
+  a mão: 2139 bits
+  a lágrima: 1533 bits
+  a sensação: 1307 bits
+  a mãe: 1236 bits
+  a voz: 1187 bits
+  o chão: 1146 bits
+  que caía: 1143 bits
+  a janela: 1138 bits
+  o verso: 1135 bits
+  o peito: 1084 bits
+  a alma: 1073 bits
+  o filho: 1062 bits
+  o corpo: 1056 bits
+  o fim: 1034 bits
+  o astro: 1024 bits
+  a luz: 1015 bits
+  a ave: 993 bits
+  a estação: 988 bits
+  na gente: 961 bits
+  o pastor: 960 bits
+  a gente: 948 bits
+  a vela: 920 bits
+  a beira: 908 bits
+  a terra: 889 bits
+  a morte: 879 bits

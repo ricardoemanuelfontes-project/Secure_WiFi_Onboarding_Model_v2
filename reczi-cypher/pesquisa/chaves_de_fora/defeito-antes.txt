@@ -1,0 +1,10 @@
+ChavesDeForaAppTest.umaChaveQueJaNaoEncriptaNaoApareceComoValida, corrido com o núcleo já mudado e a app ainda
+por mudar (commit b553df3 mais os ficheiros novos do núcleo), a 23-12-2026. A mensagem da falha:
+
+java.lang.AssertionError: Dizia "Válida até" para uma chave que já não serve para encriptar:
+Ana <ana@exemplo.pt>
+F1A0 80E6 A2A0 5B42 0C41  AF91 BB32 D1F1 7D88 298F
+Válida até 23/12/2028
+✔ Verificada
+Código secreto…
+Remover

@@ -1,0 +1,16 @@
+(* Versão 1, cenário 1: o atacante sabe o código desde o início e está no meio.
+
+   Espera-se: tudo "false". Na versão 1 o código é a autenticação: quem o sabe e está no meio desde
+   o início faz-se passar pelos dois (nos LIMITES).
+*)
+
+query attacker(uAR1); attacker(uAR2); attacker(uRA1); attacker(uRA2).
+query t: bitstring;
+  event(V1RRecebe1(fprAna, fprRui, t)) ==> event(V1IEnvia1(fprAna, fprRui, t));
+  event(V1IRecebe2(fprAna, fprRui, t)) ==> event(V1REnvia2(fprAna, fprRui, t));
+  event(V1RRecebe1(fprRui, fprAna, t)) ==> event(V1IEnvia1(fprRui, fprAna, t));
+  event(V1IRecebe2(fprRui, fprAna, t)) ==> event(V1REnvia2(fprRui, fprAna, t)).
+
+process
+  Publico | SessoesV1 | SessoesV2
+  | (out(c, codigoAR))

@@ -1,0 +1,803 @@
+{
+ "base": {
+  "app": {
+   "rc": 0,
+   "total": 16,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 105,
+   "cauda": ""
+  },
+  "core": {
+   "rc": 0,
+   "total": 25,
+   "falharam": [],
+   "compilou": true,
+   "segundos": 61,
+   "cauda": ""
+  }
+ },
+ "linhas": [
+  {
+   "id": "M91",
+   "oque": "a atualização aceita outra chave (sem conferir a impressão digital)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.aAtualizacaoProlongaMasSoComAMesmaChave"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.aAtualizacaoProlongaMasSoComAMesmaChave"
+   ],
+   "compilou": true,
+   "segundos": 64,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 3s"
+  },
+  {
+   "id": "M92",
+   "oque": "a cópia do CERT.PT na app aceita qualquer chave (sem a impressão digital fixa)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaCopiaTrocadaNaoPassaPorSerDoCertPt"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaCopiaTrocadaNaoPassaPorSerDoCertPt"
+   ],
+   "compilou": true,
+   "segundos": 59,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 58s"
+  },
+  {
+   "id": "M93",
+   "oque": "o CERT.PT volta depois de apagado (sem olhar para o juntar)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.oCertPtEntraUmaVezEDepoisSoSeAtualiza",
+    "ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.oCertPtEntraUmaVezEDepoisSoSeAtualiza",
+    "ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta"
+   ],
+   "compilou": true,
+   "segundos": 60,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 59s"
+  },
+  {
+   "id": "M94",
+   "oque": "o CERT.PT entra num cofre vazio (sem esperar pela primeira chave tua)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta"
+   ],
+   "compilou": true,
+   "segundos": 62,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 1s"
+  },
+  {
+   "id": "M95",
+   "oque": "a validade não lê a data da subchave de encriptação",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Pgp.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao"
+   ],
+   "compilou": true,
+   "segundos": 64,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 3s"
+  },
+  {
+   "id": "M96",
+   "oque": "a validade sem o ramo \"a subchave de encriptação já acabou\"",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao",
+    "ChavesDeForaTest.aValidadePelaOrdemCerta"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.aValidadePelaOrdemCerta",
+    "ChavesDeForaTest.aValidadeContaComASubchaveDeEncriptacao"
+   ],
+   "compilou": true,
+   "segundos": 62,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 2s"
+  },
+  {
+   "id": "M97",
+   "oque": "a validade ignora uma chave que já não encripta (subchave revogada)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaSubchaveDeEncriptacaoRevogadaNaoPassaPorValida",
+    "ChavesDeForaTest.aValidadePelaOrdemCerta"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.aValidadePelaOrdemCerta",
+    "ChavesDeForaTest.umaSubchaveDeEncriptacaoRevogadaNaoPassaPorValida"
+   ],
+   "compilou": true,
+   "segundos": 62,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 1s"
+  },
+  {
+   "id": "M98",
+   "oque": "a pesquisa leva o email sem codificar",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.aPesquisaSoLevaOEmailCodificado"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.aPesquisaSoLevaOEmailCodificado"
+   ],
+   "compilou": true,
+   "segundos": 64,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 3s"
+  },
+  {
+   "id": "M99",
+   "oque": "o endereço da chave aceita qualquer texto como impressão digital",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.oEnderecoDaChaveSoComUmaImpressaoDigitalV4"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.oEnderecoDaChaveSoComUmaImpressaoDigitalV4"
+   ],
+   "compilou": true,
+   "segundos": 61,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m"
+  },
+  {
+   "id": "M100",
+   "oque": "uma chave com o email do CERT.PT, sem ser a dele, não fica marcada",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveQueDizSerDoCertPtSemOSerFicaMarcada"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.umaChaveQueDizSerDoCertPtSemOSerFicaMarcada",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira"
+   ],
+   "compilou": true,
+   "segundos": 60,
+   "cauda": "\n25 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m"
+  },
+  {
+   "id": "M101",
+   "oque": "o email escrito compara-se sem normalizar (maiúsculas e espaços contam)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.avisaSeOEmailJaEstaNumaChaveTuaOuNumContacto"
+   ],
+   "compilou": true,
+   "segundos": 64,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 3s"
+  },
+  {
+   "id": "M102",
+   "oque": "a atualização recusa uma revogação (pede uma chave que ainda sirva)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.aAtualizacaoTrazARevogacao"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.aAtualizacaoTrazARevogacao"
+   ],
+   "compilou": true,
+   "segundos": 62,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 2s"
+  },
+  {
+   "id": "M103",
+   "oque": "abre o navegador sem confirmar",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.aPesquisaSoAbreONavegadorDepoisDeConfirmar",
+    "ChavesDeForaAppTest.procurarAChaveSoDepoisDeConfirmar"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.procurarAChaveSoDepoisDeConfirmar",
+    "ChavesDeForaAppTest.aPesquisaSoAbreONavegadorDepoisDeConfirmar"
+   ],
+   "compilou": true,
+   "segundos": 104,
+   "cauda": "\n16 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 43s"
+  },
+  {
+   "id": "M104",
+   "oque": "cria a chave sem ver se o email já está noutra",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/KeysScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro"
+   ],
+   "compilou": true,
+   "segundos": 104,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 43s"
+  },
+  {
+   "id": "M105",
+   "oque": "o cartão volta à regra antiga (só a data da chave principal)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.umaChaveQueJaNaoEncriptaNaoApareceComoValida"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.umaChaveQueJaNaoEncriptaNaoApareceComoValida"
+   ],
+   "compilou": true,
+   "segundos": 109,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 49s"
+  },
+  {
+   "id": "M106",
+   "oque": "em Escrever, a razão volta a ser \"expirada\"",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/EncryptScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.naEscritaODestinatarioDizPorQueNaoServe"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.naEscritaODestinatarioDizPorQueNaoServe"
+   ],
+   "compilou": true,
+   "segundos": 110,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 50s"
+  },
+  {
+   "id": "M107",
+   "oque": "o email para o CERT.PT vai sem o endereço escrito",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/EncryptScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe"
+   ],
+   "compilou": true,
+   "segundos": 110,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 49s"
+  },
+  {
+   "id": "M108",
+   "oque": "um poema para o CERT.PT passa (sem o aviso do formato)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/EncryptScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe"
+   ],
+   "compilou": true,
+   "segundos": 114,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 54s"
+  },
+  {
+   "id": "M109",
+   "oque": "o ficheiro da atualização vai pela importação geral (aceita outra chave)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.aAtualizacaoPeloEcraSoAceitaAMesmaChave"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.aAtualizacaoPeloEcraSoAceitaAMesmaChave"
+   ],
+   "compilou": true,
+   "segundos": 106,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 45s"
+  },
+  {
+   "id": "M110",
+   "oque": "o CERT.PT não entra depois de criar a primeira chave (só ao reabrir a app)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.procurarAChaveSoDepoisDeConfirmar",
+    "ChavesDeForaAppTest.criarComUmEmailQueJaEstaNumaChaveAvisaPrimeiro",
+    "ChavesDeForaAppTest.oEmailDoCertPtVaiEscritoEOPoemaNaoLheServe",
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho",
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado"
+   ],
+   "compilou": true,
+   "segundos": 109,
+   "cauda": "\n16 tests completed, 5 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 48s"
+  },
+  {
+   "id": "M111",
+   "oque": "ao abrir a app, o CERT.PT não entra (só depois de uma mudança)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado"
+   ],
+   "compilou": true,
+   "segundos": 115,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 55s"
+  },
+  {
+   "id": "M112",
+   "oque": "os primeiros passos contam o CERT.PT como alguém com quem trocaste chaves",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/KeysScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado"
+   ],
+   "compilou": true,
+   "segundos": 109,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 49s"
+  },
+  {
+   "id": "M113",
+   "oque": "importar sem os avisos (email repetido, CERT.PT falso)",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/ContactsScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.importarUmaChaveComOEmailDeOutroContactoAvisa",
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.importarUmaChaveComOEmailDeOutroContactoAvisa",
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho"
+   ],
+   "compilou": true,
+   "segundos": 108,
+   "cauda": "\n16 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 47s"
+  },
+  {
+   "id": "M114",
+   "oque": "o cartão de uma chave falsa do CERT.PT sem o aviso",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/ContactsScreen.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho"
+   ],
+   "compilou": true,
+   "segundos": 109,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 49s"
+  },
+  {
+   "id": "M115",
+   "oque": "verificar uma chave falsa do CERT.PT sem o aviso",
+   "ficheiro": "app/src/main/kotlin/app/reczi/pgp/MainActivity.kt",
+   "onde": "app",
+   "espera": [
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.aChaveVerdadeiraTemANotaEAFalsaFicaAVermelho"
+   ],
+   "compilou": true,
+   "segundos": 108,
+   "cauda": "\n16 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 47s"
+  },
+  {
+   "id": "M116",
+   "oque": "a M94 vista da app: o PIN de pânico deixa o CERT.PT no armazenamento",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Vault.kt",
+   "onde": "app",
+   "espera": [
+    "PrivacyFlowTest.panicPinLeavesNothingBehind"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 16,
+   "falharam": [
+    "ChavesDeForaAppTest.oCertPtEntraComAPrimeiraChaveENaoVoltaSeForApagado",
+    "PrivacyFlowTest.panicPinLeavesNothingBehind"
+   ],
+   "compilou": true,
+   "segundos": 106,
+   "cauda": "\n16 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':app:testDebugUnitTest'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/app/build/reports/tests/testDebugUnitTest/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 45s"
+  },
+  {
+   "id": "M117",
+   "oque": "os emails de uma chave voltam à regra antiga (só o último par de < >)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira",
+    "ChavesDeForaTest.oEmailRepetidoTambemSeVeSemSinais"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.oEmailRepetidoTambemSeVeSemSinais",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira"
+   ],
+   "compilou": true,
+   "segundos": 62,
+   "cauda": "\n25 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 2s"
+  },
+  {
+   "id": "M118",
+   "oque": "a leitura não tira os carateres que não se veem",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira"
+   ],
+   "compilou": true,
+   "segundos": 62,
+   "cauda": "\n25 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 1s"
+  },
+  {
+   "id": "M119",
+   "oque": "os emails lidos com uma expressão regular e findAll (quadrática num user ID comprido)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umUserIdEnormeLeSeDepressa"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.umUserIdEnormeLeSeDepressa",
+    "ChavesDeForaTest.emailDosUserIds",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira",
+    "ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa"
+   ],
+   "compilou": true,
+   "segundos": 65,
+   "cauda": "\n25 tests completed, 5 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 4s"
+  },
+  {
+   "id": "M120",
+   "oque": "a leitura em NFC em vez de NFKC (as letras de largura total passam)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira",
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira"
+   ],
+   "compilou": true,
+   "segundos": 68,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 7s"
+  },
+  {
+   "id": "M121",
+   "oque": "sem a forma sem os sinais do princípio (-cert@… deixa de dar cert@…)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "compilou": true,
+   "segundos": 70,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 9s"
+  },
+  {
+   "id": "M122",
+   "oque": "o email pronto a comparar fica com o ponto do fim",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira",
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira"
+   ],
+   "compilou": true,
+   "segundos": 69,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 9s"
+  },
+  {
+   "id": "M123",
+   "oque": "sem a tabela dos carateres que o Unicode manda não desenhar (ficam só os de controlo)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.oEmailEscritoComparaSemMaiusculasNemEspacos",
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaAoAvisoPorEscreverOEmailDeOutraManeira"
+   ],
+   "compilou": true,
+   "segundos": 66,
+   "cauda": "\n25 tests completed, 3 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 5s"
+  },
+  {
+   "id": "M124",
+   "oque": "sem os carateres de controlo",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "compilou": true,
+   "segundos": 65,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 5s"
+  },
+  {
+   "id": "M125",
+   "oque": "sem a segunda leitura (um invisível no lugar de um espaço passa)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "compilou": true,
+   "segundos": 61,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m"
+  },
+  {
+   "id": "M126",
+   "oque": "um emoji colado ao fim conta como parte do email",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados"
+   ],
+   "compilou": true,
+   "segundos": 60,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m"
+  },
+  {
+   "id": "M127",
+   "oque": "sem a parte depois do último sinal raro (CERT.PT|cert@… deixa de dar cert@…)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/ChavesDeFora.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.emailDosUserIds"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umaChaveFalsaNaoEscapaComInvisiveisNemSinaisColados",
+    "ChavesDeForaTest.emailDosUserIds"
+   ],
+   "compilou": true,
+   "segundos": 68,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 7s"
+  },
+  {
+   "id": "M128",
+   "oque": "a normalização sem o CGJ depois de 30 não iniciais (volta a ser quadrática)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Normalizacao.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa",
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa",
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "compilou": true,
+   "segundos": 72,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 11s"
+  },
+  {
+   "id": "M129",
+   "oque": "a normalização conta só as marcas, sem os modificadores (o U+FF9E passa)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Normalizacao.kt",
+   "onde": "core",
+   "espera": [
+    "ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa",
+    "NormalizacaoTest.aNormalizacaoSoTemDeContarMarcasEModificadores",
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "ChavesDeForaTest.umUserIdComMarcasAlternadasLeSeDepressa",
+    "NormalizacaoTest.aNormalizacaoSoTemDeContarMarcasEModificadores"
+   ],
+   "compilou": true,
+   "segundos": 66,
+   "cauda": "\n25 tests completed, 2 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 6s"
+  },
+  {
+   "id": "M130",
+   "oque": "o poema volta à normalização do Java (quadrática com marcas alternadas)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Poem.kt",
+   "onde": "core",
+   "espera": [
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "compilou": true,
+   "segundos": 66,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 5s"
+  },
+  {
+   "id": "M131",
+   "oque": "a prosa volta à normalização do Java (quadrática com marcas alternadas)",
+   "ficheiro": "core/src/main/kotlin/app/reczi/pgp/core/Prose.kt",
+   "onde": "core",
+   "espera": [
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "estado": "apanhada",
+   "rc": 1,
+   "total": 25,
+   "falharam": [
+    "NormalizacaoTest.lerUmTextoComMarcasAlternadasNaoPrendeAApp"
+   ],
+   "compilou": true,
+   "segundos": 65,
+   "cauda": "\n25 tests completed, 1 failed\n\nFAILURE: Build failed with an exception.\n\n* What went wrong:\nExecution failed for task ':test'.\n> There were failing tests. See the report at: file:///home/user/Secure_WiFi_Onboarding_Model_v2/reczi-cypher/core/build/reports/tests/test/index.html\n\n* Try:\n> Run with --scan to get full insights.\n\nBUILD FAILED in 1m 4s"
+  }
+ ]
+}

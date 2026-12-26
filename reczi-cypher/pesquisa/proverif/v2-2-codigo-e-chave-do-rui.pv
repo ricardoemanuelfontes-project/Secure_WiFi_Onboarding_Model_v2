@@ -1,0 +1,30 @@
+(* Versão 2, cenário 2: o atacante sabe o código e a chave privada PGP do Rui desde o início
+   (uma cópia do telemóvel dele, com a palavra-passe).
+
+   Espera-se, por texto:
+     tAR1 false: o começo da Ana é para o Rui, e o atacante tem a chave dele.
+     tAR2 true:  a resposta do Rui à Ana precisa de "se", e o atacante não tem a chave da Ana.
+     tAR3 false: o atacante responde à Ana como se fosse o Rui e lê a terceira dela.
+     tRA1 true:  o começo do Rui precisa de "es" (a chave nova dele com a da Ana).
+     tRA2 false: o atacante começa uma conversa com a Ana como se fosse o Rui e lê a resposta dela.
+     tRA3 true.
+   E a autenticidade:
+     o Rui aceita como da Ana um começo que ela não escreveu: false (é o KCI, nos LIMITES);
+     a Ana aceita começos, respostas e terceiras "do Rui" que ele não escreveu: false (o atacante
+     tem tudo o que o Rui tem);
+     o Rui aceita como da Ana uma terceira que ela não escreveu: true (o KCI fica no começo);
+     o Rui aceita como da Ana uma resposta que ela não escreveu: true.
+*)
+
+query attacker(tAR1); attacker(tAR2); attacker(tAR3); attacker(tRA1); attacker(tRA2); attacker(tRA3).
+query t: bitstring;
+  event(RRecebe1(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia1(exp(g, sAna), exp(g, sRui), t));
+  event(IRecebe2(exp(g, sAna), exp(g, sRui), t)) ==> event(REnvia2(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe3(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia3(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe1(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia1(exp(g, sRui), exp(g, sAna), t));
+  event(IRecebe2(exp(g, sRui), exp(g, sAna), t)) ==> event(REnvia2(exp(g, sRui), exp(g, sAna), t));
+  event(RRecebe3(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia3(exp(g, sRui), exp(g, sAna), t)).
+
+process
+  Publico | SessoesV1 | SessoesV2
+  | (out(c, codigoAR); out(c, sRui))

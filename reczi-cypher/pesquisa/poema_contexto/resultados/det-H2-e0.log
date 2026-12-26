@@ -1,0 +1,67 @@
+grupo 1: 11 obras, classico 8644, moderno 1635, xix 9895 versos
+grupo 2: 8 obras, classico 4265, moderno 1655, xix 9832 versos
+grupo 3: 8 obras, classico 1225, moderno 17043, xix 9969 versos
+poesia: 27 obras, 64163 versos; E0 protótipo 1.8: 300 poemas, 30520 versos (mediana 85 por poema)
+volta 1, 1 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 6%, juntos 2%, treinado 12%, listas 100%
+volta 1, 2 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, juntos 0%, treinado 33%, listas 100%
+volta 1, 4 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 8%, juntos 0%, treinado 46%, listas 100%
+volta 1, 8 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 16%, juntos 0%, treinado 74%, listas 100%
+volta 1, 16 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 39%, juntos 0%, treinado 100%, listas 100%
+volta 1, 32 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 60%, juntos 0%, treinado 100%, listas 100%
+volta 1, inteiro versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 1%, rima 0%, metrica 0%, letras 0%, palavras 94%, juntos 0%, treinado 100%, listas 100%
+volta 2, 1 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 1%, palavras 1%, juntos 0%, treinado 12%, listas 100%
+volta 2, 2 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 4%, juntos 4%, treinado 48%, listas 100%
+volta 2, 4 versos: pequenas 0%, densidade 2%, pontuacao 1%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, juntos 3%, treinado 61%, listas 100%
+volta 2, 8 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, juntos 1%, treinado 92%, listas 100%
+volta 2, 16 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, juntos 1%, treinado 98%, listas 100%
+volta 2, 32 versos: pequenas 0%, densidade 3%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 1%, juntos 0%, treinado 100%, listas 100%
+volta 2, inteiro versos: pequenas 0%, densidade 10%, pontuacao 0%, moldes 9%, rima 0%, metrica 0%, letras 0%, palavras 1%, juntos 13%, treinado 100%, listas 100%
+volta 3, 1 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, juntos 3%, treinado 11%, listas 100%
+volta 3, 2 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 4%, juntos 2%, treinado 24%, listas 100%
+volta 3, 4 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 7%, juntos 1%, treinado 50%, listas 100%
+volta 3, 8 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 21%, juntos 2%, treinado 88%, listas 100%
+volta 3, 16 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 24%, juntos 0%, treinado 100%, listas 100%
+volta 3, 32 versos: pequenas 0%, densidade 6%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 61%, juntos 1%, treinado 100%, listas 100%
+volta 3, inteiro versos: pequenas 10%, densidade 34%, pontuacao 0%, moldes 8%, rima 0%, metrica 0%, letras 0%, palavras 79%, juntos 43%, treinado 100%, listas 100%
+
+## E0 protótipo 1.8: que parte apanha cada adversário (alarme afinado para 1% de falsos alarmes)
+
+| Adversário | 1 verso | 2 versos | 4 versos | 8 versos | 16 versos | 32 versos | poema inteiro |
+|---|---|---|---|---|---|---|---|
+| Perfil das palavras pequenas (de, a, não, é...) | 0% (0.49) | 0% (0.47) | 0% (0.44) | 0% (0.44) | 0% (0.45) | 0% (0.47) | 3% (0.59) |
+| Poucas palavras pequenas | 1% (0.57) | 1% (0.61) | 1% (0.65) | 1% (0.69) | 1% (0.73) | 3% (0.79) | 15% (0.86) |
+| Pontuação que nunca aparece (! ? ; : … —) | 0% (0.51) | 0% (0.48) | 0% (0.46) | 0% (0.36) | 0% (0.34) | 0% (0.38) | 0% (0.58) |
+| Moldes de verso repetidos | 0% (0.50) | 0% (0.50) | 0% (0.49) | 0% (0.47) | 0% (0.43) | 0% (0.37) | 6% (0.47) |
+| Falta de rima | 0% (0.50) | 0% (0.51) | 0% (0.50) | 0% (0.55) | 0% (0.61) | 0% (0.67) | 0% (0.73) |
+| Falta de métrica | 0% (0.50) | 0% (0.51) | 0% (0.52) | 0% (0.53) | 0% (0.49) | 0% (0.43) | 0% (0.37) |
+| Modelo de linguagem (letras) | 0% (0.49) | 0% (0.49) | 0% (0.48) | 0% (0.47) | 0% (0.46) | 0% (0.47) | 0% (0.49) |
+| Modelo de linguagem (palavras) | 3% (0.61) | 3% (0.65) | 6% (0.70) | 13% (0.75) | 22% (0.79) | 41% (0.82) | 58% (0.89) |
+| Todos os anteriores juntos (Fisher) | 2% (0.53) | 2% (0.55) | 1% (0.55) | 1% (0.58) | 0% (0.58) | 0% (0.65) | 19% (0.80) |
+| Classificador treinado com poemas da app | 12% (0.76) | 35% (0.88) | 52% (0.95) | 85% (0.99) | 99% (1.00) | 100% (1.00) | 100% (1.00) |
+| Quem tem a app (listas do Cancioneiro) | 100% (0.94) | 100% (0.99) | 100% (1.00) | 100% (1.00) | 100% (1.00) | 100% (1.00) | 100% (1.00) |
+
+Entre parênteses, a AUC. Falsos alarmes medidos de facto no grupo de teste:
+  Perfil das palavras pequenas (de, a, não, é...): 1: 1.2%, 2: 1.8%, 4: 1.7%, 8: 1.3%, 16: 2.3%, 32: 1.4%, inteiro: 4.4%
+  Poucas palavras pequenas: 1: 1.0%, 2: 1.5%, 4: 2.8%, 8: 2.4%, 16: 4.3%, 32: 5.6%, inteiro: 5.7%
+  Pontuação que nunca aparece (! ? ; : … —): 1: 0.0%, 2: 0.0%, 4: 0.5%, 8: 0.8%, 16: 5.2%, 32: 4.7%, inteiro: 2.8%
+  Moldes de verso repetidos: 1: 0.0%, 2: 0.4%, 4: 0.1%, 8: 1.1%, 16: 1.9%, 32: 1.6%, inteiro: 1.9%
+  Falta de rima: 1: 0.0%, 2: 0.0%, 4: 0.0%, 8: 0.0%, 16: 0.0%, 32: 9.4%, inteiro: 7.9%
+  Falta de métrica: 1: 0.1%, 2: 0.0%, 4: 1.7%, 8: 3.9%, 16: 3.8%, 32: 4.0%, inteiro: 3.8%
+  Modelo de linguagem (letras): 1: 1.8%, 2: 3.0%, 4: 3.4%, 8: 6.7%, 16: 10.1%, 32: 12.9%, inteiro: 12.4%
+  Modelo de linguagem (palavras): 1: 1.4%, 2: 1.2%, 4: 2.3%, 8: 1.7%, 16: 2.4%, 32: 3.9%, inteiro: 4.6%
+  Todos os anteriores juntos (Fisher): 1: 2.2%, 2: 3.7%, 4: 5.4%, 8: 7.8%, 16: 8.5%, 32: 8.7%, inteiro: 9.6%
+  Classificador treinado com poemas da app: 1: 2.0%, 2: 3.5%, 4: 2.6%, 8: 1.8%, 16: 2.3%, 32: 2.4%, inteiro: 5.0%
+  Quem tem a app (listas do Cancioneiro): 1: 12.8%, 2: 2.9%, 4: 0.1%, 8: 0.0%, 16: 0.0%, 32: 0.0%, inteiro: 0.0%
+
+Sem detetor (poesia verdadeira | disfarce):
+  palavras por verso: 5.8 | 6.2
+  palavras pequenas (%): 49.9 | 43.3
+  versos com ! ? ; : … ou — (%): 28.0 | 27.5
+  maiúsculas a meio do verso, por 100 versos: 22.2 | 17.7
+  fim do verso (%): nada 32.6 | 28.1, , 28.0 | 27.4, . 16.9 | 18.4, ; 4.1 | 5.8, : 2.6 | 2.8, ! 7.6 | 8.0, ? 2.6 | 2.2, … 4.9 | 6.6, — 0.8 | 0.7
+  por 100 palavras: de 2.5 | 1.52, a 3.65 | 5.97, o 3.47 | 5.49, e 3.68 | 2.81, que 3.8 | 2.44, não 1.3 | 0.9, é 0.97 | 0.68, eu 0.6 | 0.7, se 1.23 | 0.71, me 0.83 | 0.89, um 0.88 | 1.6, do 1.22 | 0.79, da 0.92 | 1.02, em 1.05 | 0.44, com 0.59 | 0.47, como 0.6 | 0.62
+  em 16 versos, versos com molde repetido (%): 2.8 | 0.6
+  em 8 versos, versos que rimam (%): 59.0 | 58.6
+  em 8 versos, versos na métrica mais comum ±1 (%): 86.7 | 88.8
+  modelo de palavras, bits por palavra (16 versos): 7.2 | 7.8
+EXIT 0

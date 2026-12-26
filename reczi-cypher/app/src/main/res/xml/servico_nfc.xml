@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O serviço NFC (1.11). Só responde ao AID desta app (privado: começa por F; o mesmo de
+     ChaveNfc.AID_HEX, conferido nos testes), só com o telemóvel desbloqueado e o ecrã ligado. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/servico_nfc"
+    android:requireDeviceUnlock="true"
+    android:requireDeviceScreenOn="true">
+    <aid-group android:category="other" android:description="@string/servico_nfc">
+        <aid-filter android:name="F0CA9FC9956691" />
+    </aid-group>
+</host-apdu-service>

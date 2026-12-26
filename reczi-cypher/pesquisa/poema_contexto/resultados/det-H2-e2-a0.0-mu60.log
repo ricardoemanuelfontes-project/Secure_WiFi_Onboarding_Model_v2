@@ -1,0 +1,79 @@
+grupo 1: 11 obras, classico 8644, moderno 1635, xix 9895 versos
+grupo 2: 8 obras, classico 4265, moderno 1655, xix 9832 versos
+grupo 3: 8 obras, classico 1225, moderno 17043, xix 9969 versos
+poesia: 27 obras, 64163 versos; E2 contexto alfa=0 mu=60 beta=0.6: 300 poemas, 32052 versos (mediana 89 por poema)
+volta 1, 1 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 4%, palavras_raras 0%, letras± 0%, palavras± 2%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 6%, listas 100%
+volta 1, 2 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, palavras_raras 0%, letras± 0%, palavras± 2%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 20%, listas 99%
+volta 1, 4 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 8%, palavras_raras 0%, letras± 0%, palavras± 3%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 53%, listas 99%
+volta 1, 8 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 12%, palavras_raras 0%, letras± 0%, palavras± 9%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 78%, listas 97%
+volta 1, 16 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 23%, palavras_raras 0%, letras± 0%, palavras± 13%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 100%, listas 95%
+volta 1, 32 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 19%, palavras_raras 0%, letras± 0%, palavras± 14%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 100%, listas 91%
+volta 1, inteiro versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 1%, rima 0%, metrica 0%, letras 0%, palavras 74%, palavras_raras 0%, letras± 0%, palavras± 63%, palavras_raras± 0%, juntos 0%, juntos± 0%, treinado 100%, listas 70%
+volta 2, 1 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 1%, palavras 2%, palavras_raras 2%, letras± 0%, palavras± 1%, palavras_raras± 1%, juntos 2%, juntos± 2%, treinado 8%, listas 100%
+volta 2, 2 versos: pequenas 0%, densidade 0%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 2%, palavras_raras 2%, letras± 0%, palavras± 1%, palavras_raras± 1%, juntos 2%, juntos± 0%, treinado 22%, listas 99%
+volta 2, 4 versos: pequenas 0%, densidade 1%, pontuacao 1%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 1%, palavras_raras 2%, letras± 0%, palavras± 1%, palavras_raras± 2%, juntos 1%, juntos± 0%, treinado 38%, listas 98%
+volta 2, 8 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 3%, palavras_raras 5%, letras± 0%, palavras± 1%, palavras_raras± 4%, juntos 2%, juntos± 0%, treinado 92%, listas 98%
+volta 2, 16 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 1%, palavras_raras 8%, letras± 0%, palavras± 0%, palavras_raras± 7%, juntos 2%, juntos± 0%, treinado 100%, listas 95%
+volta 2, 32 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 1%, palavras_raras 8%, letras± 0%, palavras± 0%, palavras_raras± 4%, juntos 1%, juntos± 0%, treinado 100%, listas 92%
+volta 2, inteiro versos: pequenas 0%, densidade 6%, pontuacao 0%, moldes 12%, rima 0%, metrica 0%, letras 0%, palavras 0%, palavras_raras 35%, letras± 0%, palavras± 0%, palavras_raras± 15%, juntos 14%, juntos± 0%, treinado 100%, listas 70%
+volta 3, 1 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 2%, palavras_raras 2%, letras± 0%, palavras± 1%, palavras_raras± 1%, juntos 3%, juntos± 2%, treinado 2%, listas 100%
+volta 3, 2 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 4%, palavras_raras 2%, letras± 0%, palavras± 4%, palavras_raras± 1%, juntos 1%, juntos± 0%, treinado 16%, listas 99%
+volta 3, 4 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 8%, palavras_raras 1%, letras± 0%, palavras± 1%, palavras_raras± 1%, juntos 1%, juntos± 0%, treinado 50%, listas 98%
+volta 3, 8 versos: pequenas 0%, densidade 1%, pontuacao 0%, moldes 0%, rima 0%, metrica 1%, letras 0%, palavras 8%, palavras_raras 1%, letras± 0%, palavras± 4%, palavras_raras± 0%, juntos 2%, juntos± 0%, treinado 87%, listas 97%
+volta 3, 16 versos: pequenas 0%, densidade 2%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 15%, palavras_raras 5%, letras± 0%, palavras± 7%, palavras_raras± 3%, juntos 1%, juntos± 0%, treinado 99%, listas 95%
+volta 3, 32 versos: pequenas 0%, densidade 4%, pontuacao 0%, moldes 0%, rima 0%, metrica 0%, letras 0%, palavras 15%, palavras_raras 2%, letras± 0%, palavras± 9%, palavras_raras± 1%, juntos 1%, juntos± 0%, treinado 100%, listas 90%
+volta 3, inteiro versos: pequenas 4%, densidade 35%, pontuacao 0%, moldes 9%, rima 0%, metrica 0%, letras 0%, palavras 51%, palavras_raras 4%, letras± 0%, palavras± 31%, palavras_raras± 0%, juntos 40%, juntos± 3%, treinado 100%, listas 70%
+
+## E2 contexto alfa=0 mu=60 beta=0.6: que parte apanha cada adversário (alarme afinado para 1% de falsos alarmes)
+
+| Adversário | 1 verso | 2 versos | 4 versos | 8 versos | 16 versos | 32 versos | poema inteiro |
+|---|---|---|---|---|---|---|---|
+| Perfil das palavras pequenas (de, a, não, é...) | 0% (0.48) | 0% (0.49) | 0% (0.46) | 0% (0.47) | 0% (0.45) | 0% (0.49) | 1% (0.61) |
+| Poucas palavras pequenas | 1% (0.57) | 1% (0.59) | 1% (0.66) | 1% (0.68) | 1% (0.75) | 2% (0.79) | 14% (0.88) |
+| Pontuação que nunca aparece (! ? ; : … —) | 0% (0.54) | 0% (0.52) | 0% (0.47) | 0% (0.40) | 0% (0.34) | 0% (0.36) | 0% (0.59) |
+| Moldes de verso repetidos | 0% (0.50) | 0% (0.50) | 0% (0.49) | 0% (0.48) | 0% (0.43) | 0% (0.38) | 7% (0.50) |
+| Falta de rima | 0% (0.50) | 0% (0.52) | 0% (0.51) | 0% (0.56) | 0% (0.62) | 0% (0.66) | 0% (0.73) |
+| Falta de métrica | 0% (0.50) | 0% (0.53) | 0% (0.55) | 0% (0.56) | 0% (0.55) | 0% (0.49) | 0% (0.41) |
+| Modelo de linguagem (letras) | 0% (0.46) | 0% (0.45) | 0% (0.43) | 0% (0.42) | 0% (0.42) | 0% (0.40) | 0% (0.43) |
+| Modelo de linguagem (palavras) | 2% (0.60) | 3% (0.63) | 6% (0.67) | 8% (0.72) | 13% (0.76) | 12% (0.82) | 42% (0.86) |
+| Modelo de linguagem (palavras), com custo para as palavras raras | 1% (0.56) | 2% (0.59) | 1% (0.63) | 2% (0.66) | 4% (0.70) | 4% (0.72) | 13% (0.76) |
+| Modelo de linguagem (letras), longe do normal para os dois lados | 0% (0.40) | 0% (0.37) | 0% (0.37) | 0% (0.38) | 0% (0.36) | 0% (0.36) | 0% (0.33) |
+| Modelo de linguagem (palavras), longe do normal para os dois lados | 1% (0.51) | 2% (0.52) | 2% (0.54) | 5% (0.58) | 7% (0.63) | 8% (0.68) | 31% (0.71) |
+| Modelo de linguagem (palavras, com custo das raras), para os dois lados | 1% (0.45) | 1% (0.43) | 1% (0.46) | 1% (0.45) | 3% (0.47) | 2% (0.49) | 5% (0.54) |
+| Todos os anteriores juntos (Fisher) | 2% (0.53) | 1% (0.55) | 1% (0.56) | 1% (0.57) | 1% (0.60) | 1% (0.64) | 18% (0.80) |
+| Todos juntos, cada um para os dois lados (Fisher) | 1% (0.39) | 0% (0.38) | 0% (0.39) | 0% (0.36) | 0% (0.35) | 0% (0.35) | 1% (0.54) |
+| Classificador treinado com poemas da app | 6% (0.76) | 19% (0.87) | 47% (0.94) | 86% (0.99) | 100% (1.00) | 100% (1.00) | 100% (1.00) |
+| Quem tem a app (listas do Cancioneiro) | 100% (0.94) | 99% (0.99) | 98% (1.00) | 97% (1.00) | 95% (1.00) | 91% (1.00) | 70% (1.00) |
+
+Entre parênteses, a AUC. Falsos alarmes medidos de facto no grupo de teste:
+  Perfil das palavras pequenas (de, a, não, é...): 1: 1.7%, 2: 2.5%, 4: 2.3%, 8: 1.7%, 16: 2.4%, 32: 2.3%, inteiro: 3.8%
+  Poucas palavras pequenas: 1: 1.7%, 2: 2.7%, 4: 2.3%, 8: 2.5%, 16: 4.1%, 32: 4.1%, inteiro: 4.1%
+  Pontuação que nunca aparece (! ? ; : … —): 1: 0.0%, 2: 0.0%, 4: 1.7%, 8: 1.0%, 16: 4.6%, 32: 4.6%, inteiro: 2.3%
+  Moldes de verso repetidos: 1: 0.0%, 2: 0.5%, 4: 0.2%, 8: 0.7%, 16: 1.2%, 32: 2.3%, inteiro: 3.2%
+  Falta de rima: 1: 0.0%, 2: 0.0%, 4: 0.0%, 8: 0.0%, 16: 0.0%, 32: 8.1%, inteiro: 8.1%
+  Falta de métrica: 1: 0.1%, 2: 0.0%, 4: 1.2%, 8: 3.5%, 16: 4.0%, 32: 2.2%, inteiro: 6.3%
+  Modelo de linguagem (letras): 1: 2.4%, 2: 2.1%, 4: 5.3%, 8: 6.2%, 16: 9.8%, 32: 9.8%, inteiro: 11.0%
+  Modelo de linguagem (palavras): 1: 1.8%, 2: 1.0%, 4: 2.6%, 8: 2.3%, 16: 2.1%, 32: 1.6%, inteiro: 3.6%
+  Modelo de linguagem (palavras), com custo para as palavras raras: 1: 1.6%, 2: 2.3%, 4: 1.8%, 8: 4.1%, 16: 5.8%, 32: 5.6%, inteiro: 5.4%
+  Modelo de linguagem (letras), longe do normal para os dois lados: 1: 2.7%, 2: 1.4%, 4: 4.6%, 8: 4.5%, 16: 10.6%, 32: 11.3%, inteiro: 15.3%
+  Modelo de linguagem (palavras), longe do normal para os dois lados: 1: 1.3%, 2: 1.4%, 4: 1.6%, 8: 1.9%, 16: 2.7%, 32: 2.7%, inteiro: 6.0%
+  Modelo de linguagem (palavras, com custo das raras), para os dois lados: 1: 1.3%, 2: 2.1%, 4: 1.8%, 8: 3.5%, 16: 6.6%, 32: 5.9%, inteiro: 5.2%
+  Todos os anteriores juntos (Fisher): 1: 2.7%, 2: 2.6%, 4: 4.6%, 8: 7.3%, 16: 7.1%, 32: 8.5%, inteiro: 9.8%
+  Todos juntos, cada um para os dois lados (Fisher): 1: 2.4%, 2: 2.7%, 4: 4.2%, 8: 4.4%, 16: 7.1%, 32: 7.7%, inteiro: 10.7%
+  Classificador treinado com poemas da app: 1: 1.6%, 2: 1.4%, 4: 1.8%, 8: 2.4%, 16: 3.7%, 32: 4.0%, inteiro: 5.3%
+  Quem tem a app (listas do Cancioneiro): 1: 12.6%, 2: 2.8%, 4: 0.1%, 8: 0.0%, 16: 0.0%, 32: 0.0%, inteiro: 0.0%
+
+Sem detetor (poesia verdadeira | disfarce):
+  palavras por verso: 5.8 | 6.1
+  palavras pequenas (%): 49.9 | 43.3
+  versos com ! ? ; : … ou — (%): 28.0 | 27.7
+  maiúsculas a meio do verso, por 100 versos: 22.2 | 16.7
+  fim do verso (%): nada 32.6 | 28.2, , 28.0 | 27.0, . 16.9 | 18.3, ; 4.1 | 5.8, : 2.6 | 2.8, ! 7.6 | 8.1, ? 2.6 | 3.0, … 4.9 | 6.1, — 0.8 | 0.7
+  por 100 palavras: de 2.5 | 1.32, a 3.65 | 5.54, o 3.47 | 5.36, e 3.68 | 2.68, que 3.8 | 2.3, não 1.3 | 0.89, é 0.97 | 0.64, eu 0.6 | 0.78, se 1.23 | 0.75, me 0.83 | 1.03, um 0.88 | 1.79, do 1.22 | 0.71, da 0.92 | 0.81, em 1.05 | 0.41, com 0.59 | 0.53, como 0.6 | 0.67
+  em 16 versos, versos com molde repetido (%): 2.9 | 0.6
+  em 8 versos, versos que rimam (%): 58.2 | 57.4
+  em 8 versos, versos na métrica mais comum ±1 (%): 86.3 | 87.1
+  modelo de palavras, bits por palavra (16 versos): 7.2 | 7.7
+  modelo de palavras com custo das raras, bits por palavra (16 versos): 9.3 | 9.6
+  palavras que o treino viu menos de 2 vezes (%, 16 versos): 17.9 | 17.0
+EXIT 0

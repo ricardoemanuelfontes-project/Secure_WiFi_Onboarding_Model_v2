@@ -1,0 +1,57 @@
+treino: 92362 versos; teste: 39186 versos; protótipo: 30220 versos
+surpresa média por par: poesia 8.10 bits, protótipo 9.17 bits
+
+tipo | parte dos pares (poesia / protótipo) | surpresa média (poesia / protótipo) | contribuição para a diferença
+LD  |  10.8% /  29.2% | 10.99 / 12.79 | +2.549
+DD  |   1.7% /  15.1% | 13.22 / 14.16 | +1.914
+DL  |   6.5% /  17.3% |  7.19 /  7.55 | +0.844
+^L  |  10.0% /  12.1% |  6.71 /  7.42 | +0.223
+D$  |   5.2% /  13.5% |  1.63 /  1.70 | +0.146
+^D  |   1.3% /   1.7% | 14.17 / 14.31 | +0.046
+^$  |   0.0% /   0.0% |  7.64 /   nan | -0.000
+L$  |   1.7% /   0.2% |  2.66 /  2.77 | -0.042
+O$  |   7.9% /   0.0% |  1.68 /   nan | -0.133
+OD  |   2.5% /   0.0% | 13.44 /   nan | -0.333
+DO  |   3.0% /   0.0% | 11.72 /   nan | -0.352
+^O  |   3.5% /   0.0% | 11.46 /   nan | -0.398
+LL  |  16.7% /  10.9% |  6.93 /  5.60 | -0.550
+OO  |   5.4% /   0.0% | 11.41 /   nan | -0.611
+OL  |   9.9% /   0.0% |  7.23 /   nan | -0.718
+LO  |  13.8% /   0.0% | 10.95 /   nan | -1.515
+
+só a surpresa de cada par (mistura do protótipo): +0.68 bits por par
+  LD: +0.527
+  DD: +0.142
+  ^L: +0.085
+  DL: +0.064
+  D$: +0.010
+  ^D: +0.002
+  L$: +0.000
+  LL: -0.145
+
+os 25 pares (D ou L seguido de D) que mais bits somam no protótipo:
+  a região: 3073 bits
+  a união: 2171 bits
+  que partia: 1959 bits
+  o ambiente: 1932 bits
+  o autor: 1924 bits
+  a atenção: 1806 bits
+  a escola: 1780 bits
+  o fim: 1679 bits
+  o jogo: 1593 bits
+  o pai: 1590 bits
+  a energia: 1583 bits
+  o grupo: 1572 bits
+  o lugar: 1563 bits
+  a mãe: 1460 bits
+  o livro: 1362 bits
+  a história: 1353 bits
+  a água: 1328 bits
+  a mulher: 1309 bits
+  a música: 1251 bits
+  a casa: 1249 bits
+  a página: 1239 bits
+  a irmã: 1227 bits
+  a unidade: 1181 bits
+  a frente: 1175 bits
+  a criança: 1168 bits
