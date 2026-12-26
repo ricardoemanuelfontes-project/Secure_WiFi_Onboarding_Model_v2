@@ -23,8 +23,9 @@ App Android para encriptar e desencriptar mensagens com OpenPGP, compatível com
   antigas continuam a abrir), guardar antes um certificado de revogação, e mudar a palavra-passe.
 - **Sem "Version:"**: as mensagens, assinaturas e chaves exportadas não dizem que programa as fez.
 - **Ficheiros e fotografias**: "Encriptar um ficheiro…" usa os destinatários escolhidos e guarda
-  um `.pgp` normal (abre também no GnuPG); "Desencriptar um ficheiro…" faz o inverso. Se a
-  desencriptação falhar, o ficheiro incompleto é apagado.
+  um `.pgp` normal (abre também no GnuPG); "Desencriptar um ficheiro…" faz o inverso. Desde a 1.15,
+  podes vê-lo só dentro da app, sem guardar nada. Se a desencriptação falhar, o ficheiro incompleto é
+  apagado.
 - **Notas**: bloco de notas encriptado para as tuas chaves. Guardar não pede nada; ler pede a
   palavra-passe. O título de cada nota fica visível na lista e não é protegido pela palavra-passe.
 - **QR**: "Mostrar QR" mostra a tua chave pública; "Ler QR" em Contactos importa a de outra pessoa
@@ -316,6 +317,27 @@ de todas as versões. Enquanto o outro não atualizar, usa o código.
   novo não abre. O da 1.8 abria na mesma.
 - **Na conversa privada,** com o formato poema, as mensagens também saem no poema novo.
 
+## Da 1.14 para a 1.15
+
+A 1.15 instala-se por cima da 1.14 (é a mesma chave de assinatura) e não perde nada. Os disfarces e as
+mensagens são os mesmos. Só uma mensagem com prazo precisa da 1.15 dos dois lados.
+
+- **Ver ficheiros sem os guardar.** Em Ler, "Desencriptar um ficheiro ou fotografia…" pergunta se o
+  queres "Ver aqui (não guarda nada)" ou "Guardar fora da app…".
+  - Mostra fotografias, texto e PDF, até 32 MB. O PDF precisa do Android 11 ou mais recente. As
+    fotografias em HEIC podem não abrir aqui: não as experimentei.
+  - O ficheiro fica só em memória, e apaga-se quando sais desse ecrã.
+  - Quem abre as fotografias e os PDF é um processo isolado, sem acesso às chaves nem aos ficheiros da
+    app, porque um ficheiro de fora pode trazer um ataque.
+- **O que está aberto sai do ecrã.** Uma mensagem, uma nota ou um ficheiro saem ao fim de 5 minutos sem
+  tocares no ecrã, mesmo com a app à frente. Em ☰ > Definições podes mudar para 30 segundos, para 1
+  minuto, ou para só depois de 5 minutos fora da app, como na 1.14. O que estás a escrever não se apaga.
+- **Mensagens com prazo, na conversa privada.** Em Escrever escolhes 1 hora, 6 horas, 1 dia ou 7 dias.
+  Passado o prazo, a app de quem recebe já não mostra a mensagem. Conta pelo relógio do telemóvel dele, e
+  não apaga o que ele já leu ou copiou.
+- **Dois guias novos:** [INSTALAR_ADB.md](INSTALAR_ADB.md), para instalar por cabo, e
+  [DEBIAN.md](DEBIAN.md), com o plano de uma app igual em Linux e as medidas para comparar os dois.
+
 ## Ajuda dentro da app
 
 - **Bem-vindo**: na primeira abertura sem chaves, uma explicação curta de como funciona.
@@ -595,6 +617,9 @@ com os outros.
   Com uma chave RSA, ou com um contacto ainda na 1.8, a conversa é da versão 1 (só o código, sem
   palavra-passe).
 - **As chaves de mensagens saltadas apagam-se ao fim de 7 dias** (1.9).
+- **Podes pôr um prazo à mensagem** (1.15): 1 hora, 6 horas, 1 dia ou 7 dias. Depois dele, a app de quem
+  recebe já não a mostra; se ainda não a tinha aberto, diz que o prazo passou e apaga a chave dela. A
+  1.14 e as anteriores não abrem uma mensagem com prazo.
 - **Se um de vocês prolongar a validade da chave, tem de a mandar outra vez.** Com a cópia guardada
   expirada, um começo da versão 2 não abre, e a app diz porquê.
 - **"Responder" segue na conversa.**
@@ -668,7 +693,11 @@ passa-o em pessoa. Os pormenores estão em `ConversaPrivada.kt` e no
   verificados têm prioridade, por isso uma chave importada não consegue fazer-se passar por eles.
 - **Cofre robusto**: um ficheiro estragado não impede o acesso ao resto. Se o telemóvel perder a
   chave do Keystore, a app avisa e não apaga nada.
-- **Mensagens em claro** são apagadas do ecrã quando ficas mais de 5 minutos fora da app.
+- **O que está aberto sai do ecrã**: ao fim de 5 minutos fora da app e, desde a 1.15, ao fim de 5 minutos
+  sem tocares no ecrã (ou 30 segundos, ou 1 minuto, em Definições).
+- **Ficheiros vistos na app** (1.15): ficam só em memória. As fotografias e os PDF são descodificados num
+  processo isolado do Android (outro utilizador do sistema, sem permissões, sem os ficheiros da app e sem
+  as chaves), que só devolve píxeis e morre a seguir.
 - **Memória**: as palavras-passe e os PINs passam em arrays que se apagam logo a seguir. Em
   Kotlin/Java não há forma garantida de apagar tudo da RAM (o sistema copia objetos e as
   bibliotecas guardam as chaves em números que não se apagam); o Android isola a memória de cada app.
@@ -723,6 +752,10 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
 
 - **Um telemóvel comprometido** (root, spyware com controlo total, ou um serviço de acessibilidade
   que se declare ferramenta de acessibilidade): vê o que tu vês e o que escreves.
+- **Um PC autorizado na depuração USB**: não captura o ecrã nem abre a pasta da app, mas lê o texto que
+  estiver aberto e carrega nos botões. Desliga a depuração depois de instalar
+  ([INSTALAR_ADB.md](INSTALAR_ADB.md), passo 6).
+- **Uma fotografia ao ecrã**, tirada com outro telemóvel, seja de uma mensagem ou de um ficheiro.
 - **O teclado**: um teclado de terceiros pode registar o que escreves. O pedido para não aprender
   é só um pedido; usa um teclado de confiança.
 - **Quem conhece a app**: as listas de palavras estão dentro da app, por isso quem as usar reconhece
@@ -777,7 +810,10 @@ onde se confirma cada garantia e cada limite, e o que está em aberto, é o
   Tem testes da interface (Robolectric, correm no computador sem telemóvel): criar chave,
   encriptar para ti e ler, assinar e verificar, o menu e os submenus das chaves, o cofre (nomes
   dos ficheiros, passagem dos cofres antigos, ficheiros estragados) e a acessibilidade. Só os testes usam
-  AndroidX; o APK não leva nenhuma dependência AndroidX.
+  AndroidX; o APK não leva nenhuma dependência AndroidX. Em `app/src/androidTest/` está o que só se prova
+  num Android a sério (1.15): o processo isolado que mostra as fotografias e os PDF.
+- `tools/medir/`: o programa que mede os mesmos trabalhos num PC e no telemóvel ([DEBIAN.md](DEBIAN.md)).
+  Não vai no APK.
 
 ## Testes de ataque
 
@@ -925,6 +961,8 @@ Precisa de JDK 17+ e do SDK do Android (plataforma 35).
 ./gradlew :app:assembleRelease
 # APK em app/build/outputs/apk/release/app-release.apk
 ```
+
+Para o instalar no telemóvel pelo cabo: [INSTALAR_ADB.md](INSTALAR_ADB.md).
 
 ### Compilação reprodutível
 

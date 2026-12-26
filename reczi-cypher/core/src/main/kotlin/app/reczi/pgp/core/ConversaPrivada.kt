@@ -62,7 +62,17 @@ import javax.crypto.spec.SecretKeySpec
  * uma mensagem da versão 2 de um contacto, o cofre recusa começos da versão 1 desse contacto
  * ([decrypt], novasV1), que só poderiam vir de quem sabe o código e quer voltar ao mais fraco.
  *
+ * MENSAGEM COM PRAZO (1.15, ponto 19): quem escreve pode dizer até quando a mensagem se mostra. O byte
+ * da versão leva o bit [PRAZO] (0x11 ou 0x12), que vai autenticado com o cabeçalho e dá chaves próprias
+ * a estas mensagens, e o texto leva antes, em 4 bytes, o minuto em que acaba (desde 1970). As mensagens
+ * sem prazo ficam iguais, byte a byte. Quem recebe abre-a na mesma, para a chave dela se apagar, mas
+ * depois do prazo o cofre já não entrega o texto ([Vault.chatReceive]). Só a 1.15 ou mais recente a
+ * abre.
+ *
  * LIMITES (THREAT_MODEL.md)
+ * - O prazo conta pelo relógio do telemóvel de quem recebe: quem tiver esse telemóvel desbloqueado e
+ *   atrasar o relógio ainda abre uma mensagem que nunca foi aberta. E não apaga o que já foi lido,
+ *   copiado ou fotografado.
  * - Versão 1: quem souber o código lê as mensagens até à primeira resposta (a chave inicial sai do
  *   código); depois disso, já não. Quem souber o código e estiver no meio desde o início pode fazer-se
  *   passar pelos dois: o código é a autenticação, por isso combina-se em pessoa. Provado nos testes
@@ -94,6 +104,9 @@ internal object ConversaPrivada {
     const val MAX_TEXT = 60_000
     /** Ponto 12: as chaves saltadas apagam-se ao fim de 7 dias (prazo escolhido pelo dono a 22-12-2026). */
     const val PRAZO_SALTADAS = 7L * 24 * 60 * 60 * 1000
+    /** 1.15: o bit do byte da versão que diz que a mensagem traz prazo. */
+    private const val PRAZO = 0x10
+    private const val MINUTO = 60_000L
     private const val HEADER = 1 + 32 + 2 + 2
     /** O estado da 1.8 (lê-se e passa a "RCV2" quando se volta a guardar). */
     private const val MAGIC = 0x52435631 // "RCV1"
@@ -237,7 +250,12 @@ internal object ConversaPrivada {
         val paralela: Boolean = false,
         /** 1 (só o código) ou 2 (ligada às chaves PGP). */
         val versao: Int = 1,
+        /** 1.15: até quando a mensagem se mostra (milissegundos do relógio), ou null se não tem prazo. */
+        val ate: Long? = null,
     )
+
+    /** O que uma mensagem traz por dentro: o texto e, se tiver prazo, até quando se mostra. */
+    internal class Claro(val texto: String, val ate: Long?)
 
     // -----------------------------------------------------------------------------------------
     // Raiz e chaves iniciais (a partir do código secreto do par)
@@ -303,17 +321,21 @@ internal object ConversaPrivada {
     // -----------------------------------------------------------------------------------------
     // Enviar e receber
 
-    /** Cifra [texto] na conversa: devolve os bytes da mensagem (o estado avança). */
-    fun encrypt(estado: Estado, texto: String): ByteArray {
+    /**
+     * Cifra [texto] na conversa: devolve os bytes da mensagem (o estado avança). [ate] (1.15): até quando
+     * se mostra a quem a recebe (milissegundos do relógio, arredondados ao minuto para cima), ou null.
+     */
+    fun encrypt(estado: Estado, texto: String, ate: Long? = null): ByteArray {
         val plain = texto.toByteArray(Charsets.UTF_8)
         if (plain.size > MAX_TEXT) throw PgpError("A mensagem é comprida de mais para a conversa privada (máximo ${MAX_TEXT / 1000} mil caracteres).")
         val cks = estado.cks ?: throw PgpError("Esta conversa ainda não pode enviar.")
         if (estado.ns >= 0xffff) throw PgpError("Mandaste mensagens de mais sem resposta. Começa uma conversa nova.")
         val (next, mk) = kdfCk(cks)
-        val header = header(estado.versao, X25519PrivateKeyParameters(estado.dhs).generatePublicKey().encoded, estado.pn, estado.ns)
+        val fim = ate?.let { Math.floorDiv(it + MINUTO - 1, MINUTO).coerceIn(0, 0xffffffffL) }
+        val header = header(estado.versao or (if (fim != null) PRAZO else 0), X25519PrivateKeyParameters(estado.dhs).generatePublicKey().encoded, estado.pn, estado.ns)
         estado.cks = next
         estado.ns++
-        return header + seal(mk, header, plain)
+        return header + seal(mk, header, if (fim != null) ByteArray(4) { (fim ushr (24 - 8 * it)).toByte() } + plain else plain)
     }
 
     /**
@@ -333,7 +355,7 @@ internal object ConversaPrivada {
         estaticas: Estaticas? = null, novasV1: Boolean = true,
     ): Aberta? {
         if (msg.size < HEADER + 16 + Quinas.TAG) return null
-        val v = msg[0].toInt()
+        val v = msg[0].toInt() and PRAZO.inv()
         if (v != 1 && v != 2) return null
         val header = msg.copyOfRange(0, HEADER)
         val dh = header.copyOfRange(1, 33)
@@ -351,9 +373,9 @@ internal object ConversaPrivada {
             val s = keep.copy()
             // 1. Uma mensagem saltada antes (perdida ou atrasada), dentro do prazo.
             s.skipped.remove(key(dh, n))?.let { sk ->
-                val t = open(sk.mk, header, body) ?: return@let
+                val t = abrir(sk.mk, header, body) ?: return@let
                 s.confirmed = true
-                return Aberta(t, s, nova = false, atrasada = true, versao = v)
+                return Aberta(t.texto, s, nova = false, atrasada = true, versao = v, ate = t.ate)
             }
             // 2. Na corrente atual, ou com uma chave nova do contacto (catraca DH). Na versão 2, a
             //    primeira resposta a uma conversa que eu comecei precisa da minha chave estática.
@@ -361,7 +383,7 @@ internal object ConversaPrivada {
             if (novaCorrente && s.estatica != null && estaticas == null) throw PrecisaDaChave()
             runCatching { advance(s, dh, pn, n, header, body, estaticas) }.getOrNull()?.let { t ->
                 s.confirmed = true
-                return Aberta(t, s, nova = false, atrasada = false, versao = v)
+                return Aberta(t.texto, s, nova = false, atrasada = false, versao = v, ate = t.ate)
             }
         }
         // 3. O começo de uma conversa nova, pelo contacto.
@@ -395,13 +417,13 @@ internal object ConversaPrivada {
             val k = keep!!.copy()
             if (id !in k.refused) k.refused += id
             trim(k.refused)
-            return Aberta(t, k, nova = true, atrasada = false, paralela = true, versao = v)
+            return Aberta(t.texto, k, nova = true, atrasada = false, paralela = true, versao = v, ate = t.ate)
         }
         keep?.let { old -> fresh.seen += old.seen; fresh.refused += old.refused }
         fresh.seen += id
         trim(fresh.seen)
         trim(fresh.refused)
-        return Aberta(t, fresh, nova = true, atrasada = false, versao = v)
+        return Aberta(t.texto, fresh, nova = true, atrasada = false, versao = v, ate = t.ate)
     }
 
     /** O estado de quem recebe o começo de uma conversa: a chave inicial, e logo a resposta pronta. */
@@ -419,7 +441,7 @@ internal object ConversaPrivada {
      */
     private fun acceptV2(
         pairSecret: ByteArray, e: Estaticas, theirStart: ByteArray, pn: Int, n: Int, header: ByteArray, body: ByteArray,
-    ): Pair<Estado, String>? {
+    ): Pair<Estado, Claro>? {
         for (eu in e.minhas) for (ele in e.dele) {
             val f = runCatching { acceptV2(pairSecret, eu, ele, theirStart) }.getOrNull() ?: continue
             val t = runCatching { advance(f, theirStart, pn, n, header, body, null) }.getOrNull() ?: continue
@@ -440,7 +462,7 @@ internal object ConversaPrivada {
     }
 
     /** Avança [s] até à mensagem [n] da corrente de [dh] e abre-a; lança exceção se não abrir. */
-    private fun advance(s: Estado, dh: ByteArray, pn: Int, n: Int, header: ByteArray, body: ByteArray, estaticas: Estaticas?): String {
+    private fun advance(s: Estado, dh: ByteArray, pn: Int, n: Int, header: ByteArray, body: ByteArray, estaticas: Estaticas?): Claro {
         if (s.dhr == null || !s.dhr.contentEquals(dh)) {
             skip(s, pn)
             // Catraca DH: a chave nova do contacto muda a raiz duas vezes (a corrente dele e a minha).
@@ -469,7 +491,7 @@ internal object ConversaPrivada {
         val (next, mk) = kdfCk(s.ckr ?: error("sem corrente"))
         s.ckr = next
         s.nr++
-        return open(mk, header, body) ?: error("não abre")
+        return abrir(mk, header, body) ?: error("não abre")
     }
 
     /** Guarda as chaves das mensagens que faltam até [until] na corrente de receção. */
@@ -505,11 +527,17 @@ internal object ConversaPrivada {
         return aead(true, ka, header, Quinas.seal(kq, ByteArray(16), plain))
     }
 
-    internal fun open(mk: ByteArray, header: ByteArray, body: ByteArray): String? {
+    internal fun open(mk: ByteArray, header: ByteArray, body: ByteArray): String? = abrir(mk, header, body)?.texto
+
+    private fun abrir(mk: ByteArray, header: ByteArray, body: ByteArray): Claro? {
         val (ka, kq) = messageKeys(mk, header[0].toInt())
         val inner = runCatching { aead(false, ka, header, body) }.getOrNull() ?: return null
         val plain = Quinas.open(kq, ByteArray(16), inner) ?: return null
-        return runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(plain)).toString() }.getOrNull()
+        val comPrazo = header[0].toInt() and PRAZO != 0
+        if (comPrazo && plain.size < 4) return null
+        val ate = if (comPrazo) (0 until 4).fold(0L) { n, i -> (n shl 8) or (plain[i].toLong() and 0xff) } * MINUTO else null
+        val texto = java.nio.ByteBuffer.wrap(plain).apply { if (comPrazo) position(4) }
+        return runCatching { Claro(Charsets.UTF_8.newDecoder().decode(texto).toString(), ate) }.getOrNull()
     }
 
     /** ChaCha20-Poly1305 com nonce a zeros: cada chave serve para uma só mensagem. */
@@ -523,7 +551,8 @@ internal object ConversaPrivada {
     }
 
     private fun messageKeys(mk: ByteArray, versao: Int): Pair<ByteArray, ByteArray> {
-        val k = hkdf(mk, ByteArray(32), "Reczi conversa v$versao / mensagem", 64)
+        val prazo = if (versao and PRAZO != 0) " com prazo" else ""
+        val k = hkdf(mk, ByteArray(32), "Reczi conversa v${versao and PRAZO.inv()} / mensagem$prazo", 64)
         return k.copyOfRange(0, 32) to k.copyOfRange(32, 64)
     }
 

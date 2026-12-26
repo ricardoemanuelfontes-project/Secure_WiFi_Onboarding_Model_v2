@@ -1,12 +1,13 @@
 # Modelo de ameaça do Reczi cypher
 
-Versão 1.11.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
+Versão 1.15.0. Este documento diz o que a app protege, contra quem, e onde acaba. Serve para quem a
 usa decidir se lhe serve, e para uma auditoria comparar com o código.
 
 Regra do documento: cada garantia e cada limite apontam para o sítio onde se confirmam, um ficheiro
 ou um teste. Uma garantia sem teste é uma intenção. Os caminhos são relativos a esta pasta:
 `core/` é o núcleo (Kotlin puro, `core/src/main/kotlin/app/reczi/pgp/core/`), `app/` é a app
-Android (`app/src/main/kotlin/app/reczi/pgp/`), e os testes estão em `*/src/test/`.
+Android (`app/src/main/kotlin/app/reczi/pgp/`), e os testes estão em `*/src/test/`. O que só se prova num
+Android a sério está em `app/src/androidTest/` (1.15).
 
 A app nunca teve uma auditoria independente. Foi desenhada, atacada e medida por quem a fez.
 
@@ -45,6 +46,8 @@ depende só da chave do Keystore.
 | A9 | A cadeia de fornecimento | Trocar uma biblioteca, o Gradle ou o APK que alguém instala |
 | A10 | Quem ataca um par concreto com código secreto | Experimentar frases comuns contra as mensagens desse par |
 | A11 | Quem está perto com uma antena ou um leitor de NFC (1.11) | Falar com o NFC do telemóvel a poucos centímetros; com um relé, levar a conversa mais longe |
+| A12 | Um PC a que autorizaste a depuração USB, por exemplo para instalar por adb (1.15) | Instalar e apagar apps, carregar no ecrã, ler os ficheiros partilhados e o texto que estiver no ecrã |
+| A13 | Quem te manda um ficheiro preparado para atacar quem o abre (1.15) | Uma fotografia ou um PDF que explora uma falha do descodificador |
 
 **Fora do modelo** (a app não se defende disto, e diz que não):
 
@@ -69,7 +72,8 @@ depende só da chave do Keystore.
 4. **Entradas de fora ↔ núcleo.** Texto colado ou partilhado, ficheiros, QR, backups e, desde a
    1.11, o que chega por NFC (`core/ChaveNfc.kt`) são lidos como não confiáveis. Os leitores de texto, disfarces, QR e backups são Kotlin puro (sem código
    nativo) e passaram por fuzzing. Um QR lido de uma imagem passa antes pelo descodificador de
-   imagens do Android (`BitmapFactory`, código nativo), dentro do processo da app.
+   imagens do Android (`BitmapFactory`, código nativo), dentro do processo da app. As fotografias e os PDF
+   que se veem dentro da app (1.15) não: vão para um processo isolado (secção 4.7).
 
 ## 4. O que se garante, e onde se confirma
 
@@ -120,6 +124,8 @@ depende só da chave do Keystore.
 | Conversa privada: as chaves de mensagens saltadas apagam-se ao fim de 7 dias (1.9) | Cada uma guarda a data; a limpeza corre ao abrir, ao ler e ao guardar o estado, e ao abrir a app; uma data no futuro passa a agora | `ConversaPrivada.purge`, `PRAZO_SALTADAS`, `Vault.purgeChats`; `ConversaV2Test.skippedKeysExpireAfterSevenDays`, `aClockThatWentBackDoesNotKeepKeysForever`, `throughTheVault_skippedKeysLeaveTheStorageAfterSevenDays`, `throughTheVault_anOldStateIsRewrittenAtTheFirstRead`; `ConversaPrivadaAppTest.oldSkippedKeysLeaveTheVaultWhenTheAppOpens` |
 | Os nomes que o cofre usa são os que o armazenamento da app aceita (barreira) | `Store.NAME`, aplicado pelo `KeystoreStore` e pelo `MemoryStore` dos testes do núcleo | `ConversaV2Test.barrier_theTestStoreRefusesNamesTheAppRefuses`; `SecureStoreTest.theNameRuleIsTheSameAsTheCoreTestStore` |
 | Conversa privada, na app: vem desligada, fica lembrada por contacto, sem assinatura nem modo compacto; na versão 2 pede a palavra-passe da chave só no começo (a quem recebe, no começo e na primeira resposta); o "Responder" segue na conversa | `app/EncryptScreen.kt`, `app/DecryptScreen.kt`, `MainActivity.workChat` | `ConversaPrivadaAppTest` |
+| Conversa privada: passado o prazo que quem escreveu marcou, a app já não mostra a mensagem, e a chave dela apaga-se quando a mensagem passa pela app (1.15) | O minuto do fim vai cifrado antes do texto; um bit no byte da versão, autenticado, dá chaves próprias a estas mensagens. O cofre não entrega o texto fora do prazo, e o ecrã tira-o se o prazo acabar com ele aberto. As mensagens sem prazo ficam iguais, byte a byte | `ConversaPrivada.PRAZO`, `Vault.chatReceive`, `MainActivity.vigiar`; `PrazoTest`, `PrazoAppTest.aChatMessageWithADeadline` |
+| Conversa privada: quem está no meio não tira, não muda nem acrescenta um prazo | O bit vai autenticado e muda as chaves da mensagem | `PrazoTest.nobodyInTheMiddleAddsOrRemovesTheDeadline` |
 | Um backup que não se sabe abrir é recusado | Só devolve o que foi de facto decifrado com a palavra-passe | `Pgp.openPasswordBackup`; `AuditoriaCorrecoesTest.passwordBackupOpensOrRefusesNeverReturnsTheInputAsIs` |
 
 ### 4.2 O cofre e os ficheiros (A6)
@@ -142,6 +148,7 @@ depende só da chave do Keystore.
 | Adivinhar o PIN é lento | A partir do 5.º erro, espera que duplica (30 s até 1 h), contada pelo tempo desde que o telemóvel ligou | `AttackTest.guessingThePinIsSlowedDown`, `changingTheClockOrRebootingDoesNotSkipTheWait` |
 | Não conseguir ler o PIN não deixa entrar | O arranque falha fechado (até à 1.4.5 contava como "sem PIN") | `UnlockedKeyTest.openingWhileThePhoneIsLockedDoesNotSkipTheAppPin`, `aKeystoreErrorWhileReadingThePinDoesNotOpenTheVault` |
 | Ecrã esquecido | Bloqueia ao fim de 1 min fora; o texto em claro sai do ecrã ao fim de 5 min | `AttackTest.forgottenScreenLocksAndForgets` |
+| Ecrã esquecido com a app à frente (1.15) | Uma mensagem, uma nota ou um ficheiro abertos saem do ecrã ao fim de 5 min sem toques (ou 30 s, ou 1 min, em Definições). O que se está a escrever fica | `MainActivity.vigiar`; `PrazoAppTest.whatIsOpenLeavesTheScreenButADraftStays` |
 | Partilhar para a app bloqueada não passa | Só aparece o ecrã do PIN | `AttackTest.sharingDoesNotGetPastTheLock` |
 | PIN de pânico | Destrói as chaves do Keystore e os ficheiros, e abre a app vazia, com o mesmo tempo de resposta. Desde a 1.10, o CERT.PT só entra num cofre com uma chave tua, por isso o cofre vazio continua vazio | `KeystoreStore.wipe`; `PrivacyFlowTest.panicPinLeavesNothingBehind`; `PhasesTest.appPinAndPanicPin`; `ChavesDeForaTest.oCertPtSoEntraNumCofreComUmaChaveTuaEDepoisDeApagadoNaoVolta` |
 
@@ -176,6 +183,15 @@ depende só da chave do Keystore.
 | O cartão não rebenta nem dá dados a pedidos mal feitos | Não guarda estado; a pedidos estragados responde só com códigos de erro | `ChaveNfcTest.oCartaoRecusaPedidosMalFeitos`, `oCartaoSoDaDadosAPedidosBemFeitos` (30 000 pedidos, com um oráculo da resposta certa) |
 | Um cartão hostil não prende nem engana o leitor | No máximo o tamanho do QR (44 000 bytes); o número de pedidos sabe-se antes de começar; partes do tamanho certo; SHA-256 no fim; desiste ao fim de 20 s; cada falha explica-se | `ChaveNfcTest.oLeitorDesconfiaDoCartao`, `umCartaoHostilNaoPrendeOLeitor`, `umCartaoLentoNaoPrendeOLeitor` |
 | O que chega por NFC passa pelas defesas do QR | O mesmo `importPublic` (avisos da chave que diz ser do CERT.PT e do email repetido) e fica por verificar; o modo de leitor só com o ecrã de leitura aberto; uma leitura que acaba depois de cancelar não entra | `NfcAppTest.aChaveLidaEntraPeloCaminhoDeSempreComOsAvisos`, `umaChaveLidaPorNfcSoServeParaEncriptarDepoisDeVerificada`, `umaChaveQueChegaDepoisDeCancelarNaoEntra`, `oModoDeLeitorSoFicaLigadoComOEcraDeLeituraAberto` |
+
+### 4.7 Ficheiros vistos dentro da app (A13, 1.15)
+
+| Garantia | Como | Onde se confirma |
+|---|---|---|
+| Ver um ficheiro não escreve nada em claro | Desencripta-se para a memória (`Memoria`), que se põe a zeros ao sair do ecrã, ao fim do tempo sem toques ou se a desencriptação falhar | `app/Visor.kt`, `DecryptScreen.viewFile`; `PrazoAppTest.aTextFileIsShownInsideTheAppAndWipedOnLeaving` |
+| Uma fotografia ou um PDF preparados não chegam às chaves | Descodificam-se num processo isolado do Android (`isolatedProcess`): outro utilizador do sistema, sem permissões, sem os ficheiros da app e sem o Keystore. Morre a seguir a cada imagem ou página, e ao fim de 20 s mesmo que fique preso | `app/src/main/AndroidManifest.xml`, `ServicoVisor`; `PrazoAppTest.theDecoderRunsInAnIsolatedProcessAndItsAnswerIsChecked`; `ProvasNoTelemovel` (num Android 14); `tools/auditar_nfc.py` no APK |
+| O processo isolado, mesmo tomado, só consegue mostrar outra imagem | Só devolve números e píxeis, com os limites confirmados do lado da app | `VisorIsolado.ler`; o mesmo teste |
+| O ficheiro não se faz passar por outra coisa | O tipo vê-se pelos bytes, não pelo nome; um texto que imite a linha da assinatura da app dá um aviso | `Memoria.tipo`; `PrazoAppTest.theBytesDecideWhatAFileIsAndTooBigIsRefused`, `aTextFileIsShownInsideTheAppAndWipedOnLeaving` |
 
 ## 5. Limites conhecidos
 
@@ -269,6 +285,21 @@ O que a app não garante, e onde isso está.
     prazo (uma data no futuro passa logo a "agora", por isso adiantar o relógio não serve).
   - A palavra-passe da chave fica na memória só durante o cálculo, e o array é apagado no fim; o
     Java não garante que não fique cópia noutro sítio da memória.
+- **O prazo de uma mensagem depende do telemóvel de quem a recebe (1.15).**
+  - Conta pelo relógio dele: quem o tiver desbloqueado e atrasar a hora ainda abre uma mensagem que nunca
+    foi aberta (`PrazoTest.limit_aClockSetBackStillOpensAMessageThatWasNeverOpened`).
+  - A chave só se apaga quando a mensagem passa pela app. Se ninguém a abrir, o segredo de onde a chave sai
+    fica no telemóvel até a conversa avançar.
+  - Uma app mudada de propósito ignora o prazo. É um pedido à app do outro, não uma garantia contra ele.
+  - Não apaga o que já foi lido, copiado para uma nota ou fotografado.
+- **Ver um ficheiro na app não impede uma fotografia ao ecrã** com outro telemóvel. Um telemóvel
+  comprometido também o vê. O conteúdo passa pela memória da app, que o Java não garante apagar toda.
+  Só se veem ficheiros até 32 MB; o PDF precisa do Android 11.
+- **Um PC com a depuração USB autorizada (A12, 1.15).** Medido num Android 14 com o APK de release: não
+  captura o ecrã (sai preto), não abre a pasta da app nem corre como ela (`run-as` recusado). **Mas lê o
+  texto que estiver no ecrã** (`uiautomator dump`): o `setAccessibilityDataSensitive` não o trava. Também
+  carrega nos botões e pode desinstalar a app. Por isso o [INSTALAR_ADB.md](INSTALAR_ADB.md) manda desligar
+  a depuração no fim.
 - **Frases fracas no código secreto escritas à mão** continuam a cair a um ataque dirigido ao vosso
   par (A10), a uns 150 ms por tentativa num portátil: "benfica1904" caiu à 6.ª tentativa de um
   dicionário pequeno (`Ataques16Test.knownLimitWeakSecretCodeFallsToADictionaryButNotThePgp`). Cai só
@@ -380,8 +411,9 @@ O que a app não garante, e onde isso está.
 
 Já identificados e ainda não feitos.
 
-- **Esteganografia em imagem**, se for feita: descodificar imagens de fora num processo isolado
-  (`isolatedProcess`), porque os descodificadores de imagem do Android são código nativo.
+- **Um QR lido de uma fotografia** ainda se descodifica no processo da app. O processo isolado do visor
+  (1.15) serve também para isto.
+- **Esteganografia em imagem**, se for feita: pelo mesmo processo isolado.
 - **Auditoria independente.**
 - **Um poema que escolha as palavras pelo contexto.** O que ainda denuncia o poema da 1.8 a um modelo
   de pares de palavras são as palavras de conteúdo, sorteadas sem ligação entre si

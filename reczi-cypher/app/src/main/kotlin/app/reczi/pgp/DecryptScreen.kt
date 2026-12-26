@@ -22,6 +22,12 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     private val fileLabel = label("").apply { visibility = View.GONE }
     private var fileMessage: String? = null
     private val status = TextView(a).apply { setPadding(0, dp(8), 0, dp(8)) }
+    /** 1.15 (ponto 19): porque é que a mensagem que estava aberta já não está no ecrã. */
+    private val aviso = label("").apply { visibility = View.GONE }
+    /** 1.15: até quando se mostra a mensagem aberta (o prazo de quem a escreveu), ou null. */
+    var ate: Long? = null
+        private set
+    override val aberto get() = output.text.isNotEmpty()
     // Não selecionável: copiar só pelo botão, que marca o texto como sensível e o limpa depois.
     private val output = TextView(a).apply { setTextIsSelectable(false); textSize = 16f }
     private var replyFpr: String? = null
@@ -46,7 +52,12 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             "(a chave dela é apagada ao abrir): se a quiseres guardar, guarda-a numa nota. Na conversa da 1.9, o começo e a primeira " +
             "resposta pedem a palavra-passe da tua chave, e só o contacto (com a chave dele e o vosso código) a podia escrever; " +
             "na da 1.8, basta o código, e só quem o tem a podia escrever.\n\n" +
-            "Copiar apaga o texto da área de transferência ao fim de ~45 s. A mensagem desaparece do ecrã depois de 5 minutos fora da app.\n\n" +
+            "⌛ PRAZO (1.15): na conversa privada, quem escreve pode marcar até quando a mensagem se mostra. Passado o prazo, sai do " +
+            "ecrã e já não abre.\n\n" +
+            "Copiar apaga o texto da área de transferência ao fim de ~45 s. A mensagem sai do ecrã ao fim de um tempo sem lhe tocares " +
+            "(5 minutos, ou o que escolheres em ☰ > Definições).\n\n" +
+            "Ficheiros: \"Ver aqui\" mostra uma fotografia, um texto ou um PDF só dentro da app, sem guardar nada; \"Guardar fora da app\" " +
+            "deixa-o em claro no sítio que escolheres.\n\n" +
             "Responder: abre Escrever já com essa pessoa. Se recebeste um poema, a resposta em poema começa em desgarrada " +
             "(aceita o desafio e rima com o último verso); se recebeste uma conversa, a resposta sai em conversa e continua o " +
             "assunto (e, se a recebida acabava numa pergunta, começa por lhe responder); se veio na conversa privada, a resposta segue nela.\n\n" +
@@ -72,6 +83,7 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         ))
         outBox.addView(reply)
         outBox.visibility = View.GONE
+        col.addView(aviso)
         col.addView(outBox)
         input.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, n: Int, m: Int) {}
@@ -100,7 +112,15 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         }
     }
 
+    override fun esquecer(porque: String) {
+        clearSensitive()
+        aviso.text = porque
+        aviso.visibility = View.VISIBLE
+    }
+
     override fun clearSensitive() {
+        ate = null
+        aviso.visibility = View.GONE
         output.text = ""
         status.text = ""
         replyFpr = null
@@ -131,7 +151,10 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
     private fun showChat(m: ChatMessage) {
         val who = a.snap.contacts.firstOrNull { it.info.fingerprint == m.contactFpr }
         val name = who?.info?.userId ?: m.contactFpr.takeLast(16)
-        status.text = buildString {
+        status.text = if (m.expired) {
+            "⌛ CONVERSA PRIVADA com $name: esta mensagem tinha prazo, até ${a.quando(m.until!!)}, e já passou. A app não a mostra, e a " +
+                "chave dela já foi apagada."
+        } else buildString {
             append(
                 if (m.version == 2) "🔐 CONVERSA PRIVADA com $name: só quem tem a chave PGP deste contacto e o vosso código a podia ter escrito."
                 else "🔐 CONVERSA PRIVADA com $name (só com o código, como na 1.8): só quem tem o vosso código secreto a podia escrever.",
@@ -140,8 +163,10 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
             else if (m.started) append("\n$name começou uma conversa nova (a anterior, se havia, acabou).")
             if (m.late) append("\nChegou depois de mensagens mais recentes.")
             append("\nSó abre uma vez: a chave dela já foi apagada. Para a guardares, guarda-a numa nota.")
+            m.until?.let { append("\n⌛ Tem prazo: mostra-se até ${a.quando(it)}, e depois sai do ecrã.") }
         }
-        status.setTextColor(green)
+        status.setTextColor(if (m.expired) orange else green)
+        ate = m.until
         replyFpr = who?.takeIf { it.verified }?.info?.fingerprint
         replyAnswering = m.answering
         replyChat = true
@@ -152,6 +177,7 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         output.text = shown(m.text)
         outBox.visibility = View.VISIBLE
         output.post { (view as ScrollView).smoothScrollTo(0, outBox.top) }
+        a.abriu()
     }
 
     /**
@@ -170,6 +196,24 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
                     else -> a.showError(e)
                 }
             }
+        }
+    }
+
+    /** 1.15 (ponto 19): desencripta um ficheiro para a memória e mostra-o só dentro da app ([VisorScreen]). */
+    fun viewFile(input: Uri, name: String) {
+        a.keyPassphrase("Ver ficheiro", "Palavra-passe da tua chave:", candidates = fileKeys) { chars ->
+            val m = Memoria(VisorScreen.MAX)
+            a.work("A desencriptar o ficheiro…", {
+                try {
+                    a.vault.decryptFile({ a.contentResolver.openInputStream(input)!! }, m, chars)
+                } catch (e: Throwable) {
+                    // Os bytes são escritos antes de a integridade estar confirmada: se falhar, não se mostra nada.
+                    m.apagar()
+                    throw e
+                } finally {
+                    chars.fill('\u0000')
+                }
+            }) { r -> a.visor.mostrar(m, r.text.ifEmpty { name }, r) }
         }
     }
 
@@ -218,5 +262,6 @@ internal class DecryptScreen(a: MainActivity) : Screen(a, "Desencriptar") {
         output.text = shown(r.text)
         outBox.visibility = View.VISIBLE
         output.post { (view as ScrollView).smoothScrollTo(0, outBox.top) }
+        a.abriu()
     }
 }

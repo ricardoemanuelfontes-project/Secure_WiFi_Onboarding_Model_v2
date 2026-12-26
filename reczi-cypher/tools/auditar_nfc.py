@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Auditoria do serviço NFC no APK (1.11), do lado de quem o descarrega.
+"""Auditoria dos serviços do APK, do lado de quem o descarrega: o do NFC (1.11) e o visor de ficheiros (1.15).
 
     python3 -I tools/auditar_nfc.py APP.apk AAPT2            # confere o APK
     python3 -I tools/auditar_nfc.py --provas APP.apk AAPT2   # e prova que cada verificação apanha o defeito
 
-Chamado pelo auditar-apk.sh. Segue a cadeia como o Android a segue: o único <service> do manifesto,
+Chamado pelo auditar-apk.sh. No do NFC segue a cadeia como o Android a segue: o <service> do manifesto,
 a meta-data host_apdu_service, o id do recurso, o ficheiro na tabela de recursos (no APK de release
-o caminho vem encurtado, p. ex. res/3W.xml) e, nesse ficheiro, o AID e as condições.
+o caminho vem encurtado, p. ex. res/3W.xml) e, nesse ficheiro, o AID e as condições. O visor, que abre
+fotografias e PDF de fora, tem de estar fechado às outras apps e correr num processo isolado.
 
 Sai com o número de verificações que falharam (0 = tudo bem).
 """
@@ -16,6 +17,7 @@ import sys
 
 ANDROID = "http://schemas.android.com/apk/res/android"
 SERVICO = "app.reczi.pgp.ServicoNfc"
+VISOR = "app.reczi.pgp.ServicoVisor"
 ACAO = "android.nfc.cardemulation.action.HOST_APDU_SERVICE"
 META = "android.nfc.cardemulation.host_apdu_service"
 # O AID fixado (o mesmo de ChaveNfc.AID_HEX, conferido no ChaveNfcTest e no NfcAppTest).
@@ -91,15 +93,17 @@ def verificar(manifesto, recursos, xml_de, saida=print):
 
     m = arvore(manifesto)
     servicos = m.todos("service")
-    if not check("há um só serviço, o do NFC", len(servicos) == 1 and servicos[0].attrs.get("android:name") == SERVICO):
+    if not check("há só dois serviços, o do NFC e o visor", sorted(s.attrs.get("android:name", "") for s in servicos) == [SERVICO, VISOR]):
         return falhas  # a cadeia partiu-se: o check acima já contou a falha
-    s = servicos[0]
-    check("só o sistema se pode ligar a ele (BIND_NFC_SERVICE)", s.attrs.get("android:permission") == "android.permission.BIND_NFC_SERVICE")
-    check("vem desligado (android:enabled=false); a app liga-o só com o ecrã de partilha aberto", s.attrs.get("android:enabled") == "false")
-    check("exportado (é o sistema que se liga a ele)", s.attrs.get("android:exported") == "true")
+    s, v = sorted(servicos, key=lambda x: x.attrs["android:name"])
+    check("o visor corre num processo isolado (isolatedProcess=true)", v.attrs.get("android:isolatedProcess") == "true")
+    check("o visor está fechado às outras apps (exported=false, sem filtros)", v.attrs.get("android:exported") == "false" and not v.filhos)
+    check("o do NFC: só o sistema se pode ligar a ele (BIND_NFC_SERVICE)", s.attrs.get("android:permission") == "android.permission.BIND_NFC_SERVICE")
+    check("o do NFC: vem desligado (android:enabled=false); a app liga-o só com o ecrã de partilha aberto", s.attrs.get("android:enabled") == "false")
+    check("o do NFC: exportado (é o sistema que se liga a ele)", s.attrs.get("android:exported") == "true")
     filtros = [f for f in s.filhos if f.nome == "intent-filter"]
     check(
-        "responde só à ação do NFC (um filtro, uma ação, nada mais)",
+        "o do NFC: responde só à ação do NFC (um filtro, uma ação, nada mais)",
         len(filtros) == 1
         and [(f.nome, f.attrs.get("android:name")) for f in filtros[0].filhos] == [("action", ACAO)],
     )
@@ -154,7 +158,10 @@ def provas(manifesto, recursos, xml_de):
         ("outra permissão", "m", lambda t: t.replace('"android.permission.BIND_NFC_SERVICE"', '"android.permission.NFC"')),
         ("ligado no manifesto", "m", lambda t: troca(t, ":enabled(0x0101000e)=false", ":enabled(0x0101000e)=true")),
         ("sem android:enabled (ligado por omissão)", "m", lambda t: re.sub(r"\n *A: \S*:enabled\(0x0101000e\)=false", "", t)),
-        ("um segundo serviço", "m", lambda t: t[: linha_servico.start()] + outro_servico + t[linha_servico.start():]),
+        ("o visor sem isolamento", "m", lambda t: troca(t, ":isolatedProcess(0x010103a9)=true", ":isolatedProcess(0x010103a9)=false")),
+        ("o visor sem android:isolatedProcess", "m", lambda t: re.sub(r"\n *A: \S*:isolatedProcess\(0x010103a9\)=true", "", t)),
+        ("o visor aberto a outras apps", "m", lambda t: re.sub(r'("app\.reczi\.pgp\.ServicoVisor"[^\n]*\n[^\n]*:exported\(0x01010010\)=)false', r"\g<1>true", t)),
+        ("um serviço a mais", "m", lambda t: t[: linha_servico.start()] + outro_servico + t[linha_servico.start():]),
         ("uma ação a mais no filtro", "m", lambda t: troca(t, f'"{ACAO}" (Raw: "{ACAO}")', f'"{ACAO}" (Raw: "{ACAO}")\n{ind}        E: action (line=998)\n{ind}          A: {ANDROID}:name(0x01010003)="android.intent.action.VIEW" (Raw: "x")')),
         ("a meta-data com outro nome", "m", lambda t: troca(t, f'"{META}" (Raw: "{META}")', '"outra" (Raw: "outra")')),
         ("a meta-data a apontar para um recurso que não existe", "m", lambda t: re.sub(r"(android:resource\(0x01010025\)=@)0x[0-9a-f]+", r"\g<1>0x7f0f0f0f", t)),

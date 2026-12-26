@@ -58,9 +58,9 @@ check "só a atividade principal e o serviço do NFC estão abertos a outras app
 check "atividade numa tarefa própria (taskAffinity vazio, contra StrandHogg)" "grep -q 'android:taskAffinity(0x01010012)=\"\"' '$TMP/manifest.txt'"
 check "sem fornecedores de conteúdo" "! grep -q -E 'E: provider ' '$TMP/manifest.txt'"
 
-echo "== NFC (1.11)"
-# O único serviço é o do NFC; segue-se a cadeia até ao AID. As provas (estragar cada coisa e ver que é
-# apanhada) correm com: python3 -I tools/auditar_nfc.py --provas APK AAPT2
+echo "== Serviços: NFC (1.11) e visor de ficheiros (1.15)"
+# Só há estes dois. No do NFC segue-se a cadeia até ao AID; o do visor tem de estar fechado e isolado. As provas
+# (estragar cada coisa e ver que é apanhada) correm com: python3 -I tools/auditar_nfc.py --provas APK AAPT2
 python3 -I "$(dirname "$0")/auditar_nfc.py" "$APK" "$BT/aapt2" || fails=$((fails + $?))
 
 echo "== Assinatura"

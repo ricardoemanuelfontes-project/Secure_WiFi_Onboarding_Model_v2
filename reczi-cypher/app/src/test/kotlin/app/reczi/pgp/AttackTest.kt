@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
@@ -290,12 +291,16 @@ class AttackTest {
         assertEquals(ActivityInfo.LAUNCH_SINGLE_TASK, main.launchMode)
         assertEquals("", main.taskAffinity ?: "")
         assertTrue(p.receivers.orEmpty().filter { mine(it.name) }.none { it.exported })
-        // 1.11: um só serviço, o do NFC. Exportado porque é o sistema que se liga a ele, e só o sistema
-        // pode (BIND_NFC_SERVICE); vem desligado e a app só o liga com o ecrã de partilha aberto.
-        val servicos = p.services.orEmpty().filter { mine(it.name) }
-        assertEquals(listOf("app.reczi.pgp.ServicoNfc"), servicos.map { it.name })
-        assertEquals("android.permission.BIND_NFC_SERVICE", servicos.single().permission)
-        assertFalse("o serviço do NFC vem desligado", servicos.single().enabled)
+        // Dois serviços, e só um aberto a alguém: o do NFC (1.11). Exportado porque é o sistema que se liga a
+        // ele, e só o sistema pode (BIND_NFC_SERVICE); vem desligado e a app só o liga com o ecrã de partilha
+        // aberto. O outro (1.15) descodifica os ficheiros de fora: fechado às outras apps e isolado da app.
+        val servicos = p.services.orEmpty().filter { mine(it.name) }.associateBy { it.name }
+        assertEquals(setOf("app.reczi.pgp.ServicoNfc", "app.reczi.pgp.ServicoVisor"), servicos.keys)
+        assertEquals(listOf("app.reczi.pgp.ServicoNfc"), servicos.values.filter { it.exported }.map { it.name })
+        val nfc = servicos.getValue("app.reczi.pgp.ServicoNfc")
+        assertEquals("android.permission.BIND_NFC_SERVICE", nfc.permission)
+        assertFalse("o serviço do NFC vem desligado", nfc.enabled)
+        assertTrue("o visor é isolado", servicos.getValue("app.reczi.pgp.ServicoVisor").flags and ServiceInfo.FLAG_ISOLATED_PROCESS != 0)
         assertTrue(p.providers.orEmpty().none { mine(it.name) })
         val perms = p.requestedPermissions.orEmpty().toSet()
         assertFalse("sem Internet", "android.permission.INTERNET" in perms)

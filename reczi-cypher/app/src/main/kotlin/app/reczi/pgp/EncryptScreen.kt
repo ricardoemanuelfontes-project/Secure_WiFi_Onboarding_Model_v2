@@ -77,6 +77,12 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "o código não a lê nem se faz passar por ti. Em poema fica bem mais curta; com \"PGP normal\" sai em código. " +
             "Quem recebe precisa do Reczi cypher 1.9 (com uma chave RSA, a conversa fica como na 1.8).",
     ).apply { visibility = View.GONE }
+    /** 1.15 (ponto 19): até quando a mensagem da conversa privada se mostra a quem a recebe. */
+    private val prazo = Spinner(a).apply { visibility = View.GONE }
+    private val prazoHint = label(
+        "Passado o prazo, a app de quem recebe já não mostra a mensagem e apaga a chave dela. Conta pelo relógio do telemóvel dele, " +
+            "não apaga o que ele já leu ou copiou, e precisa da 1.15 dos dois lados.",
+    ).apply { visibility = View.GONE }
     private var chatFpr: String? = null
     private var chatShownFor: String? = null
     private val chatChoices = HashMap<String, Boolean>()
@@ -115,7 +121,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             "Quem um dia copiar um dos telemóveis não lê as mensagens que já passaram, e as mensagens ficam muito mais curtas. " +
             "Cada uma abre uma só vez. Fica lembrada para esse contacto. Desde a 1.9 o começo de cada conversa usa também as " +
             "vossas chaves PGP: pede a palavra-passe da tua chave ao começar (e a ele, ao abrir), e quem só souber o código já " +
-            "não a lê nem a escreve. Os dois precisam da 1.9.\n" +
+            "não a lê nem a escreve. Os dois precisam da 1.9. Desde a 1.15 podes pôr-lhe um prazo: depois dele, a app de quem recebe " +
+            "já não a mostra.\n" +
             "• Palavra-passe: se a ligaste à impressão digital (☰ > As minhas chaves), basta o dedo ou o PIN do telemóvel.\n" +
             "• Só assinar (sem encriptar): está em ☰ > Assinar e verificar.\n" +
             "• Ficheiros e fotografias: usa os destinatários escolhidos acima e guarda um ficheiro .pgp."
@@ -170,6 +177,13 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         }
         col.addView(chat)
         col.addView(chatHint)
+        prazo.adapter = ArrayAdapter(a, android.R.layout.simple_spinner_dropdown_item, PRAZOS.map { it.first })
+        prazo.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) = updateCode()
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        col.addView(prazo)
+        col.addView(prazoHint)
         col.addView(primaryButton("Encriptar") { encrypt() })
         col.addView(button("Encriptar um ficheiro ou fotografia…") { pickFile() })
         col.addView(label("Para assinar sem encriptar (por exemplo, um email ao CERT), usa ☰ > Assinar e verificar."))
@@ -215,6 +229,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         chatShownFor = cf
         val on = chatOn()
         chatHint.visibility = if (on) View.VISIBLE else View.GONE
+        prazo.visibility = chatHint.visibility
+        prazoHint.visibility = if (on && prazo.selectedItemPosition > 0) View.VISIBLE else View.GONE
         // Na conversa não há PGP: nem assinatura, nem modo compacto, e o código vai sempre.
         sign.isEnabled = !on && !compact.isChecked
         compact.isEnabled = !on
@@ -246,6 +262,7 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         codeShownFor = null
         codeChoices.clear()
         chat.isChecked = false
+        prazo.setSelection(0)
         chatShownFor = null
         chatChoices.clear()
         compact.isChecked = false
@@ -390,8 +407,9 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
             talk -> Disguise.Style.Cavaqueira
             else -> Disguise.Style.Code
         }
+        val ate = PRAZOS[prazo.selectedItemPosition.coerceAtLeast(0)].second?.let { System.currentTimeMillis() + it * 3_600_000L }
         a.workChat("A escrever na conversa privada…", { pp ->
-            a.vault.chatSend(contact, me, text, style, reply, pp) to
+            a.vault.chatSend(contact, me, text, style, reply, pp, ate) to
                 a.vault.chatInfo(contact, me)
         }) { (out, info) ->
             showOutput("Mensagem da conversa privada", out)
@@ -403,7 +421,8 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
                 else -> "Conversa só com o código: uma das vossas chaves não é Curve25519 (ou expirou), por isso não pode ficar ligada às chaves PGP."
             }
             outNote.text = (if (poem || talk) sizeNote(out, fmt, false) + "\n" else "") +
-                "Só $name a abre, e uma só vez.\n$versao" + replyNote(fmt, reply) + detectNote(style, true)
+                "Só $name a abre, e uma só vez.\n" +
+                (ate?.let { "⌛ Mostra-se até ${a.quando(it)}; só abre na 1.15 ou mais recente.\n" } ?: "") + versao + replyNote(fmt, reply) + detectNote(style, true)
             outNote.visibility = View.VISIBLE
         }
     }
@@ -537,5 +556,12 @@ internal class EncryptScreen(a: MainActivity) : Screen(a, "Encriptar") {
         } else {
             run(null)
         }
+    }
+
+    private companion object {
+        /** Os prazos de uma mensagem da conversa privada, em horas. */
+        val PRAZOS = listOf(
+            "Sem prazo" to null, "Prazo: 1 hora" to 1, "Prazo: 6 horas" to 6, "Prazo: 1 dia" to 24, "Prazo: 7 dias" to 168,
+        )
     }
 }

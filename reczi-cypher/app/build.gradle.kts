@@ -15,9 +15,14 @@ android {
         applicationId = "app.reczi.pgp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.14.0"
+        versionCode = 23
+        versionName = "1.15.0"
+        // 1.15: o que só se prova num Android a sério (app/src/androidTest, ProvasNoTelemovel).
+        testInstrumentationRunner = "app.reczi.pgp.ProvasNoTelemovel"
     }
+
+    // As medidas Android contra Linux: o mesmo ficheiro que o :core:medirJar corre num PC (DEBIAN.md).
+    sourceSets["androidTest"].kotlin.srcDir("../tools/medir")
 
     // Chave de assinatura da app, FORA do projeto (nunca vai para um repositório):
     //   ficheiro: ../reczi-signing/reczi-release.p12 (ou -Preczi.storeFile=<caminho>)

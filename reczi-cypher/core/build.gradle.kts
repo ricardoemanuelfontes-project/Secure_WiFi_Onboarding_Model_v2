@@ -47,6 +47,23 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// As medidas Android contra Linux (DEBIAN.md): o mesmo ficheiro corre no telemóvel (app/src/androidTest).
+sourceSets.create("medir") {
+    kotlin.srcDir("../tools/medir")
+    compileClasspath += sourceSets.main.get().output + configurations.runtimeClasspath.get()
+}
+
+/** ./gradlew :core:medirJar   ->   core/build/libs/reczi-medir.jar   ->   java -jar reczi-medir.jar */
+tasks.register<Jar>("medirJar") {
+    archiveFileName = "reczi-medir.jar"
+    manifest { attributes("Main-Class" to "app.reczi.pgp.medir.Medir") }
+    from(sourceSets["medir"].output, sourceSets.main.get().output)
+    dependsOn(configurations.runtimeClasspath)
+    from({ configurations.runtimeClasspath.get().filter { it.name.endsWith(".jar") }.map { zipTree(it) } })
+    exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/*.EC", "META-INF/versions/*/module-info.class", "module-info.class")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
 /**
  * O desfazedor de disfarce para o computador, num só ficheiro com tudo o que precisa:
  *   ./gradlew :core:desfazerJar   ->   core/build/libs/reczi-desfazer.jar

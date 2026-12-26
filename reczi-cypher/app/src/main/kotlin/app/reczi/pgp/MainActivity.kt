@@ -117,6 +117,7 @@ class MainActivity : Activity(), Ui {
     private lateinit var keys: KeysScreen
     internal lateinit var enc: EncryptScreen
     internal lateinit var dec: DecryptScreen
+    internal lateinit var visor: VisorScreen
     private var current = 0
 
     // Pedidos ao seletor de ficheiros: guardados no estado para sobreviverem à recriação da atividade.
@@ -165,8 +166,10 @@ class MainActivity : Activity(), Ui {
         notes = NotesScreen(this)
         keys = KeysScreen(this)
         signing = SignScreen(this)
-        // A ordem é a dos índices TAB_*: Mensagens (Escrever e Ler), Contactos, Notas, Chaves, Definições, Assinar.
-        screens = listOf(messages, contacts, notes, keys, SettingsScreen(this), signing)
+        visor = VisorScreen(this)
+        // A ordem é a dos índices TAB_*: Mensagens (Escrever e Ler), Contactos, Notas, Chaves, Definições, Assinar,
+        // e o visor de ficheiros (1.15), que não está no menu.
+        screens = listOf(messages, contacts, notes, keys, SettingsScreen(this), signing, visor)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -274,7 +277,8 @@ class MainActivity : Activity(), Ui {
         super.onStart()
         // Ao fim de 5 minutos fora da app, apaga do ecrã as mensagens em claro.
         val away = if (stoppedAt == 0L) 0L else SystemClock.elapsedRealtime() - stoppedAt
-        if (away > 5 * 60_000) screens.forEach { it.clearSensitive() }
+        if (away > 5 * 60_000) screens.forEach { if (it.aberto) it.esquecer("Saiu do ecrã depois de 5 minutos fora da app.") else it.clearSensitive() }
+        vigiar()
         // O cofre não abriu por o telemóvel estar bloqueado: tenta de novo (e volta a pedir o PIN).
         waitingForUnlock?.let { retry ->
             waitingForUnlock = null
@@ -288,8 +292,56 @@ class MainActivity : Activity(), Ui {
 
     override fun onDestroy() {
         progress?.dismiss()
+        main.removeCallbacks(vigia)
+        if (::visor.isInitialized) visor.clearSensitive()
         super.onDestroy()
     }
+
+    // ------------------------------------------------------------------ o que está aberto sai do ecrã (1.15, ponto 19)
+
+    /** O último toque, em tempo desde que o telemóvel ligou (mudar a hora não conta). */
+    private var ultimoToque = 0L
+    private val vigia = Runnable { vigiar() }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        ultimoToque = SystemClock.elapsedRealtime()
+    }
+
+    /** Uma mensagem, uma nota ou um ficheiro acabados de abrir: o tempo começa a contar. */
+    internal fun abriu() {
+        ultimoToque = SystemClock.elapsedRealtime()
+        vigiar()
+    }
+
+    /** O tempo sem toques escolhido nas Definições, em segundos (0: só depois de 5 minutos fora da app). */
+    internal fun ecraSegundos() = prefs.getInt(PREF_ECRA, ECRA_OPCOES[2].first)
+
+    /**
+     * Tira do ecrã o que está aberto (nunca o que estás a escrever) ao fim do tempo escolhido sem toques, com a app
+     * à frente ou não; e uma mensagem da conversa privada quando acaba o prazo que quem a escreveu marcou.
+     */
+    private fun vigiar() {
+        main.removeCallbacks(vigia)
+        if (!::visor.isInitialized) return
+        val abertos = listOf(dec, notes, visor)
+        fun faltaPrazo() = dec.ate?.let { it - System.currentTimeMillis() } ?: Long.MAX_VALUE
+        if (dec.aberto && faltaPrazo() <= 0) dec.esquecer("⌛ Passou o prazo desta mensagem: saiu do ecrã, e já não volta a abrir.")
+        val limite = ecraSegundos() * 1000L
+        val falta = if (limite > 0) ultimoToque + limite - SystemClock.elapsedRealtime() else Long.MAX_VALUE
+        if (falta <= 0) {
+            val tempo = ECRA_OPCOES.firstOrNull { it.first * 1000L == limite }?.second ?: "${limite / 1000} s"
+            abertos.filter { it.aberto }.forEach { it.esquecer("Saiu do ecrã ao fim de $tempo sem lhe tocares (muda-se em ☰ > Definições).") }
+        }
+        if (abertos.none { it.aberto }) return
+        // Volta a ver pelo menos de minuto a minuto: a hora do telemóvel pode mudar.
+        val proximo = minOf(falta, faltaPrazo())
+        if (proximo < Long.MAX_VALUE) main.postDelayed(vigia, proximo.coerceIn(100, 60_000))
+    }
+
+    /** Um dia e uma hora, como se escrevem em Portugal. */
+    internal fun quando(ms: Long): String =
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale.forLanguageTag("pt-PT")).format(Date(ms))
 
     /** Lê o cofre em segundo plano; se não for possível abri-lo, mostra o ecrã de recuperação. */
     private fun load(firstTime: Boolean = false, then: () -> Unit = {}) {
@@ -711,6 +763,8 @@ class MainActivity : Activity(), Ui {
     }
 
     internal fun show(i: Int) {
+        // Sair do visor apaga da memória o ficheiro que lá estava (1.15).
+        if (i != TAB_VIEWER) visor.clearSensitive()
         current = i
         content.removeAllViews()
         content.addView(screens[i].view)
@@ -1174,6 +1228,16 @@ class MainActivity : Activity(), Ui {
         )
     }
 
+    /** 1.15 (ponto 19): um ficheiro recebido vê-se só aqui, em memória, ou guarda-se fora da app. */
+    private fun verOuGuardar(input: Uri, name: String, plain: String) {
+        AlertDialog.Builder(this).setTitle(name)
+            .setItems(arrayOf("Ver aqui (não guarda nada)", "Guardar fora da app…")) { _, i ->
+                if (i == 0) dec.viewFile(input, plain) else pickOutput(input, KIND_FILE_DEC, plain)
+            }
+            .setNegativeButton("Cancelar", null)
+            .showSecure()
+    }
+
     /** Nome do ficheiro escolhido, como o seletor o mostra. */
     internal fun fileName(uri: Uri): String = runCatching {
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -1229,7 +1293,7 @@ class MainActivity : Activity(), Ui {
                     dec.fileKeys = forKeys
                     if (forKeys.isEmpty()) return@work alert("Desencriptar", "Este ficheiro não foi encriptado para nenhuma das tuas chaves.")
                     val plain = Regex("\\.(pgp|gpg|asc)$", RegexOption.IGNORE_CASE).replace(name, "")
-                    pickOutput(uri, KIND_FILE_DEC, if (plain != name && plain.isNotEmpty()) plain else "$name.aberto")
+                    verOuGuardar(uri, name, if (plain != name && plain.isNotEmpty()) plain else "$name.aberto")
                 }
                 KIND_QR_PUBLIC, KIND_QR_PRIVATE -> work("A ler o código QR…", { readQrImage(uri) }) { text ->
                     if (text == null) return@work alert("QR", "Não encontrei nenhum código QR nesta imagem. Tenta uma fotografia mais nítida e de frente.")
@@ -1931,6 +1995,10 @@ class MainActivity : Activity(), Ui {
         const val TAB_KEYS = 3
         const val TAB_SETTINGS = 4
         const val TAB_SIGN = 5
+        const val TAB_VIEWER = 6
+        /** 1.15: ao fim de quantos segundos sem toques sai do ecrã o que está aberto. */
+        const val PREF_ECRA = "ecraSegundos"
+        val ECRA_OPCOES = listOf(30 to "30 segundos", 60 to "1 minuto", 300 to "5 minutos", 0 to "Só depois de 5 minutos fora da app")
         const val PREF_WELCOMED = "welcomed"
         const val PREF_STEPS_HIDDEN = "stepsHidden"
         // Preferências privadas, no cofre (cifradas): dizem com quem e como comunicas.
@@ -1993,6 +2061,17 @@ class MainActivity : Activity(), Ui {
                 "VERIFICAR (1.13): a app recusa uma mensagem assinada em que o texto que se vê não é o que a assinatura cobre (os " +
                 "truques do gpg.fail, de 2025), e avisa quando o próprio texto fala de assinaturas: o que conta é só a linha da app. " +
                 "Os ficheiros recebidos ficam só com o nome, sem pastas.\n\n" +
+                "VER FICHEIROS AQUI (1.15): ao abrir em Ler um ficheiro encriptado, podes vê-lo só dentro da app: uma fotografia, um " +
+                "texto ou um PDF. Fica em memória, nada se guarda em claro, e apaga-se quando sais. As fotografias e os PDF são abertos " +
+                "por um processo à parte, sem acesso às tuas chaves, porque um ficheiro de fora pode trazer um ataque. Não impede " +
+                "ninguém de fotografar o ecrã.\n\n" +
+                "O QUE ESTÁ ABERTO SAI DO ECRÃ (1.15): ao fim de um tempo sem tocares no ecrã (5 minutos, ou o que escolheres em " +
+                "Definições), a mensagem, a nota ou o ficheiro abertos saem do ecrã, mesmo com a app à frente. O que estás a escrever " +
+                "não se apaga.\n\n" +
+                "MENSAGENS COM PRAZO (1.15): na conversa privada podes marcar até quando a mensagem se mostra (uma hora, seis horas, " +
+                "um dia, uma semana). Depois do prazo, a app de quem recebe já não a mostra e apaga a chave dela. Precisa da 1.15 dos " +
+                "dois lados e conta pelo relógio do telemóvel de quem recebe. Não apaga o que ele já leu ou copiou. No PGP não há " +
+                "prazo: a chave de quem recebe abre sempre a mensagem.\n\n" +
                 "BACKUP (1.13): os backups novos usam Argon2id (64 MiB, 3 passagens), mais difícil de atacar com placas gráficas do " +
                 "que o scrypt dos antigos, que continuam a abrir.\n\n" +
                 "A app não usa a Internet: és tu que copias ou partilhas o que ela produz. Três botões abrem o navegador, só " +

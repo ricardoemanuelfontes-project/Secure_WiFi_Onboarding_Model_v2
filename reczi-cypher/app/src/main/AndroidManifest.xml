@@ -47,6 +47,13 @@
         <receiver
             android:name=".ClipboardClearReceiver"
             android:exported="false" />
+        <!-- 1.15: descodifica as fotografias e os PDF que se veem dentro da app. Corre num processo isolado:
+             outro utilizador do sistema, sem permissões e sem acesso aos ficheiros da app nem ao cofre. -->
+        <service
+            android:name=".ServicoVisor"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":visor" />
         <!-- O "cartão" do NFC (1.11). Vem desligado: só se liga com o ecrã "Partilhar por NFC" aberto, e
              desliga-se ao fechá-lo. Exportado porque é o sistema que se liga a ele, e só o sistema pode
              (BIND_NFC_SERVICE). Responde só ao AID desta app, com o telemóvel desbloqueado e o ecrã ligado. -->

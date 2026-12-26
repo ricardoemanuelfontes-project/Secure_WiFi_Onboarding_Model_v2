@@ -1,5 +1,7 @@
 package app.reczi.pgp
 
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.ScrollView
 import android.widget.TextView
@@ -15,6 +17,9 @@ internal class NotesScreen(a: MainActivity) : Screen(a, "Notas") {
     private val noteTitle = field("Título (fica visível na lista, sem palavra-passe)")
     private val body = textArea("Texto da nota", 6)
     private var editing: String? = null
+    /** A nota aberta já tem alterações por guardar: passa a rascunho e não sai do ecrã sozinha. */
+    private var mexida = false
+    override val aberto get() = editing != null && !mexida
     private val col = column()
     override val view: View = scroll(col)
     override val help get() =
@@ -23,7 +28,8 @@ internal class NotesScreen(a: MainActivity) : Screen(a, "Notas") {
             "• O título fica visível na lista sem palavra-passe: não ponhas lá segredos.\n" +
             "• As notas vivem neste telemóvel. Só saem daqui no backup completo (☰ > Definições, bloqueio e backup), cifrado com a palavra-passe " +
             "que escolheres; o backup só da chave não as leva.\n" +
-            "• Uma mensagem da conversa privada só abre uma vez: se a quiseres guardar, copia o texto para uma nota."
+            "• Uma mensagem da conversa privada só abre uma vez: se a quiseres guardar, copia o texto para uma nota.\n" +
+            "• Uma nota aberta que não mudaste sai do ecrã ao fim de um tempo sem lhe tocares (☰ > Definições); se já lhe mexeste, fica."
 
     init {
         col.addView(heading("Notas"))
@@ -35,6 +41,13 @@ internal class NotesScreen(a: MainActivity) : Screen(a, "Notas") {
         col.addView(editorTitle)
         col.addView(noteTitle)
         col.addView(body)
+        val mexer = object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, n: Int, m: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, n: Int, m: Int) {}
+            override fun afterTextChanged(s: Editable?) { mexida = true }
+        }
+        noteTitle.addTextChangedListener(mexer)
+        body.addTextChangedListener(mexer)
         col.addView(buttonRow(
             primaryButton("Guardar") { save() },
             button("Limpar") { clearSensitive() },
@@ -71,6 +84,8 @@ internal class NotesScreen(a: MainActivity) : Screen(a, "Notas") {
                 editorTitle.text = "A editar: ${n.label}"
                 noteTitle.setText(n.label)
                 body.setText(text)
+                mexida = false
+                a.abriu()
                 body.post { (view as ScrollView).smoothScrollTo(0, editorTitle.top) }
             }
         }
@@ -92,5 +107,10 @@ internal class NotesScreen(a: MainActivity) : Screen(a, "Notas") {
         editorTitle.text = "Nota nova"
         noteTitle.setText("")
         body.setText("")
+    }
+
+    override fun esquecer(porque: String) {
+        clearSensitive()
+        editorTitle.text = "Nota nova (a que estava aberta saiu do ecrã)"
     }
 }

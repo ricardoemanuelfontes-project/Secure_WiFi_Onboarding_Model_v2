@@ -3,10 +3,15 @@ package app.reczi.pgp
 import android.app.KeyguardManager
 import android.content.Context
 import android.view.View
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.CheckBox
+import android.widget.Spinner
+import app.reczi.pgp.MainActivity.Companion.ECRA_OPCOES
 import app.reczi.pgp.MainActivity.Companion.HOW_IT_WORKS
 import app.reczi.pgp.MainActivity.Companion.KIND_BACKUP_ALL
 import app.reczi.pgp.MainActivity.Companion.KIND_TEST_BACKUP
+import app.reczi.pgp.MainActivity.Companion.PREF_ECRA
 import app.reczi.pgp.MainActivity.Companion.PREF_LOCK_BIO
 import app.reczi.pgp.MainActivity.Companion.PREF_STEPS_HIDDEN
 import app.reczi.pgp.MainActivity.Companion.TAB_KEYS
@@ -15,6 +20,8 @@ import app.reczi.pgp.MainActivity.Companion.TAB_KEYS
 internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
     override val tab get() = "⚙"
     private val lockBox = column(0)
+    /** 1.15 (ponto 19): ao fim de quanto tempo sem toques sai do ecrã o que está aberto. */
+    private val ecra = Spinner(a)
     private val col = column()
     override val view: View = scroll(col)
     override val help get() =
@@ -34,6 +41,19 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
     init {
         col.addView(heading("Bloqueio da app"))
         col.addView(lockBox)
+        col.addView(heading("O que está aberto sai do ecrã"))
+        col.addView(label(
+            "Uma mensagem, uma nota ou um ficheiro abertos saem do ecrã ao fim deste tempo sem lhes tocares, mesmo com a app à " +
+                "frente. O que estás a escrever não se apaga. Uma mensagem da conversa privada não volta a abrir."
+        ))
+        ecra.adapter = ArrayAdapter(a, android.R.layout.simple_spinner_dropdown_item, ECRA_OPCOES.map { it.second })
+        ecra.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, v: View?, position: Int, id: Long) {
+                if (ECRA_OPCOES[position].first != a.ecraSegundos()) a.prefs.edit().putInt(PREF_ECRA, ECRA_OPCOES[position].first).apply()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        col.addView(ecra)
         col.addView(heading("Backup completo"))
         col.addView(label(
             "Um só ficheiro, protegido por uma palavra-passe, com as tuas chaves, os contactos e verificações, os códigos secretos " +
@@ -56,7 +76,10 @@ internal class SettingsScreen(a: MainActivity) : Screen(a, "Definições") {
         })
     }
 
-    override fun refresh() = refreshLock()
+    override fun refresh() {
+        ecra.setSelection(ECRA_OPCOES.indexOfFirst { it.first == a.ecraSegundos() }.coerceAtLeast(0))
+        refreshLock()
+    }
 
     private fun refreshLock() {
         lockBox.removeAllViews()

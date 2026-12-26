@@ -67,7 +67,8 @@ data class Revealed(val armored: String, val codeFpr: String?, val oldCode: Bool
  * [started]: o contacto começou uma conversa nova (a primeira mensagem, ou recomeçou); [late]:
  * chegou depois de mensagens mais recentes; [parallel]: era de uma conversa que o contacto começou ao
  * mesmo tempo que tu e que não ficou (a resposta segue na que ficou); [answering]: no poema, o desafio
- * para responder em desgarrada.
+ * para responder em desgarrada. [until] (1.15): até quando quem a escreveu a deixa mostrar (milissegundos
+ * do relógio), ou null; [expired]: esse prazo já passou, e o texto não vem (a chave dela já se apagou).
  */
 data class ChatMessage(
     val text: String,
@@ -79,6 +80,8 @@ data class ChatMessage(
     val answering: String?,
     /** 1: só o código (até à 1.8); 2: ligada também às chaves PGP dos dois (1.9). */
     val version: Int = 1,
+    val until: Long? = null,
+    val expired: Boolean = false,
 )
 
 /**
@@ -555,10 +558,14 @@ class Vault(private val store: Store) {
      * chaves PGP): começá-la precisa da tua palavra-passe ([passphrase]); sem ela, [ChatKeyNeeded].
      * Uma conversa da versão 1 que tu começaste recomeça na versão 2 (a do contacto continua na 1,
      * para quem ainda tem a 1.8 a poder abrir).
+     *
+     * 1.15: [until] é até quando a app do contacto mostra a mensagem (milissegundos do relógio), ou null
+     * sem prazo. Com prazo, só a 1.15 ou mais recente a abre.
      */
     @Synchronized
     fun chatSend(
         contact: String, myFpr: String?, text: String, style: Disguise.Style, answering: String? = null, passphrase: CharArray? = null,
+        until: Long? = null,
     ): String {
         val (me, secret) = chatPair(contact, myFpr)
         val agora = ConversaPrivada.relogio()
@@ -582,7 +589,7 @@ class Vault(private val store: Store) {
                 }
                 ConversaPrivada.start(secret, contact)
             }
-        val msg = ConversaPrivada.encrypt(estado, text)
+        val msg = ConversaPrivada.encrypt(estado, text, until)
         val out = Disguise.hideChat(msg, secret, style, answering, Disguise.Par(me, contact))
         save(CHAT + contact, estado.encode())
         return out
@@ -624,7 +631,7 @@ class Vault(private val store: Store) {
                     "Confirma com o contacto por outro meio. (Se ele mudou para uma chave RSA, ou a dele expirou, combinem o código de novo.)",
             )
         } ?: throw PgpError(
-            if (opened.msg[0].toInt() == 2 && estaticas != null && estaticas.dele.isEmpty()) {
+            if (opened.msg[0].toInt() and 0x0f == 2 && estaticas != null && estaticas.dele.isEmpty()) {
                 // Um começo da versão 2 precisa da chave do contacto, e a cópia guardada já não serve
                 // (por exemplo, ele prolongou a validade e não voltou a mandar a chave): "já foi aberta"
                 // seria falso. Encontrado ao reler o cofre na 1.9.
@@ -642,7 +649,13 @@ class Vault(private val store: Store) {
         // das duas chaves PGP): fixar já é seguro mesmo que o estado não chegue a ser guardado.
         if (aberta.versao == 2 && !pinned) save(CHAT2 + par.contact, byteArrayOf(2))
         save(CHAT + par.contact, aberta.estado.encode())
-        return ChatMessage(aberta.texto, par.contact, par.mine, aberta.nova, aberta.atrasada, aberta.paralela, opened.answering, aberta.versao)
+        // 1.15: passou o prazo que o contacto marcou. A mensagem abriu, para a chave dela se apagar (o estado já
+        // está guardado), mas o texto não sai do cofre.
+        val passou = aberta.ate != null && agora >= aberta.ate
+        return ChatMessage(
+            if (passou) "" else aberta.texto, par.contact, par.mine, aberta.nova, aberta.atrasada, aberta.paralela, opened.answering, aberta.versao,
+            until = aberta.ate, expired = passou,
+        )
     }
 
     /** Como está a conversa privada com [contact] usando a tua chave [myFpr] (para a app explicar). */

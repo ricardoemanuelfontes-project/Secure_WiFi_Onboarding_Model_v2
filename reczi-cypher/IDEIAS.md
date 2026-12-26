@@ -82,8 +82,11 @@ novo (ponto 3).
 18. Propostas da pesquisa de 24-12-2026 (apps parecidas e segurança): sete, por ordem
     (`pesquisa/APPS_E_SEGURANCA.md`). A 2 está feita na 1.12, e a 1, a 3, a 4 e a 5 na 1.13. A 6 e a
     7 mexem no PGP e esperam pelo teu OK.
-19. Da tua conversa com o Gemini (26-12-2026): ver ficheiros só dentro da app, mensagens que morrem,
-    e instalar nos telemóveis da família depois da verificação da Google de 2027. Esperam pelo teu OK.
+19. Feito na 1.15, com o teu OK de 26-12-2026: ver ficheiros só dentro da app, e mensagens que morrem
+    (o que está aberto sai do ecrã, e prazo na conversa privada). Nos telemóveis da família instala-se por
+    adb, por decisão tua (`INSTALAR_ADB.md`).
+20. Pedido teu de 26-12-2026: uma app igual em Debian 13, para comparar com o Android. O plano, as medidas
+    e os testes estão no `DEBIAN.md`. A app em si ainda não existe.
 
 A ordem: 6 e 12 (feitos na 1.9), 7 (feito na 1.14), depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
@@ -93,10 +96,10 @@ do email, e entraram a teu pedido.
 
 ## 0. Do teu lado
 
-- **Chave de assinatura.** O `reczi-release.p12` e a palavra-passe estão só na pasta temporária
-  da sessão que assinou a 1.5, a 1.6, a 1.7 e a 1.8. Essa pasta pode ser limpa a qualquer momento, e
+- **Chave de assinatura.** O `reczi-release.p12` e a palavra-passe estão na pasta temporária
+  da sessão que assina as versões, desde a 1.5. Essa pasta pode ser limpa a qualquer momento, e
   desaparece quando a sessão fechar.
-  - Sem a chave, a próxima versão não atualiza por cima da 1.8: seria preciso desinstalar e
+  - Sem a chave, a próxima versão não atualiza por cima da que tens: seria preciso desinstalar e
     restaurar outra vez, como da 1.4.6 para a 1.5.
   - Guarda-a em dois sítios teus, com a palavra-passe à parte.
   - Não vai para o GitHub, de propósito. Uma sessão nova só consegue assinar versões novas se lha
@@ -105,8 +108,10 @@ do email, e entraram a teu pedido.
   (Robolectric), e falta confirmá-los num telemóvel a sério.
   1. Antes de instalar, faz um backup completo (☰ › Definições › Guardar backup…).
   2. Instala:
-     - por cima da 1.5, da 1.6 ou da 1.7, atualiza diretamente;
-     - a 1.8 escreve o poema num formato novo: quem recebe também precisa da 1.8;
+     - por cabo, com o `INSTALAR_ADB.md`;
+     - por cima da 1.5 ou mais recente, atualiza diretamente;
+     - quem recebe também precisa da versão nova: a 1.14 mudou o poema, e uma mensagem com prazo precisa da
+       1.15;
      - por cima da 1.4.6, faz backup, desinstala, instala a versão nova, restaura o backup e volta
        a pôr os PINs.
   3. Manda uma mensagem com código secreto a quem já tenha a versão nova, em poema, normal e
@@ -759,12 +764,28 @@ continua o `ESTADO_DA_ARTE.md` sem o repetir.
   7. PGP pós-quântico: esperar. **Não feito:** mexe no PGP, e a especificação e as bibliotecas ainda
      não estão prontas (secção 3.2 da pesquisa).
 
-### 19. Da tua conversa com o Gemini (26-12-2026; propostas, à espera do teu OK)
+### 19. Da tua conversa com o Gemini (26-12-2026; feito na 1.15)
 
 O que se aproveita da conversa são duas ideias tuas e um aviso que ele deu de passagem. O resto do
-que ele recomenda já está na app.
+que ele recomenda já está na app. Deste o OK a 26-12-2026 e escolheste o adb para os telemóveis da família.
 
-1. **Ver ficheiros dentro da app (ideia tua).** Hoje, "Desencriptar um ficheiro ou fotografia…"
+**O que ficou feito:**
+
+- **"Ver aqui"** (`app/Visor.kt`): fotografias, texto e PDF, até 32 MB, só em memória. O `PdfRenderer` lê de um
+  ficheiro que só existe em memória (`memfd`). As fotografias e os PDF abrem-se num processo isolado do
+  Android. Experimentado num Android 14 (`ProvasNoTelemovel`).
+- **O que está aberto sai do ecrã** ao fim de 5 minutos sem toques, ou 30 segundos, ou 1 minuto, ou só fora da
+  app. O que estás a escrever fica.
+- **Prazo na conversa privada:** 1 hora, 6 horas, 1 dia ou 7 dias. Não foi preciso um formato novo inteiro: um
+  bit no byte da versão, e as mensagens sem prazo ficam iguais byte a byte.
+- **Instalar por adb:** `INSTALAR_ADB.md`.
+
+**Ideia que sobrou, à espera do teu OK:** a app avisar quando a depuração USB está ligada. Um PC autorizado lê o
+texto que estiver no ecrã, e é fácil esquecer de a desligar depois de instalar.
+
+**O que tinha proposto:**
+
+1. **Ver ficheiros dentro da app (ideia tua).** Na 1.14, "Desencriptar um ficheiro ou fotografia…"
    guarda o resultado onde escolheres, fora da app. A proposta é um "Ver aqui": desencripta para a
    memória e mostra fotografias, texto e PDF no ecrã da app, que já bloqueia capturas, sem escrever
    nada em claro. Usa a função de desencriptar que já existe e não mexe no PGP. O PDF abria-se num
@@ -806,7 +827,8 @@ Porquê esta ordem:
   andar junto com o 7, porque os dois mexem no gerador.
 - O 18 são propostas novas. As duas primeiras são pequenas e podem ir em qualquer altura. As outras
   mexem em formatos ou no PGP, e esperam pela tua decisão.
-- O 19 são ideias tuas da conversa com o Gemini. A primeira não muda formatos nem mexe no PGP.
+- O 19 são ideias tuas da conversa com o Gemini. Feitas na 1.15, sem mexer no PGP.
+- O 20 (Debian) vem a seguir, se quiseres a app: o núcleo já corre em Linux, falta o cofre no disco e a janela.
 
 ## O que a pesquisa de dezembro mudou
 
@@ -930,6 +952,9 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Ponto 19 (1.15.0): ver ficheiros só na app, e mensagens que morrem.** Ver a secção 19.
+- **Ponto 20, o plano (26-12-2026): `DEBIAN.md`**, com o que já dá para fazer no PC, o desenho da app para
+  Linux, a memória que gasta e o que muda na segurança. O `tools/medir/` mede os mesmos trabalhos nos dois.
 - **Ponto 8, primeira metade (26-12-2026): o modelo formal da conversa privada** no ProVerif
   (`pesquisa/proverif/`). Confirma os limites do `THREAT_MODEL.md`, e mostra que a falsificação com a
   chave roubada (KCI) fica pelo começo. Falta a revisão às cegas, que precisa do teu OK.

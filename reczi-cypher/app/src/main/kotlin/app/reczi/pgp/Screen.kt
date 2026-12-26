@@ -13,6 +13,10 @@ abstract class Screen(val a: MainActivity, val title: String) : Ui {
     abstract val view: View
     abstract fun refresh()
     open fun clearSensitive() {}
+    /** 1.15 (ponto 19): há aqui alguma coisa aberta, em claro, que sai do ecrã ao fim de um tempo sem toques. */
+    open val aberto: Boolean get() = false
+    /** Tira do ecrã o que está aberto e diz porquê; o que estás a escrever fica. */
+    open fun esquecer(porque: String) = clearSensitive()
 }
 
 /** Aviso de um texto assinado colado com mais texto depois da assinatura. */
