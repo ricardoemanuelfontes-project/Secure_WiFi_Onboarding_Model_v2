@@ -1,0 +1,16 @@
+(* Versão 2, cenário 7: o reenvio. O atacante não sabe nenhum segredo e manda outra vez um começo
+   que já foi aberto.
+
+   Espera-se: "false". O modelo não guarda estado, por isso o mesmo começo abre duas vezes. Na app,
+   quem o recusa é a lista "seen" e a chave apagada ao abrir (testes do ConversaV2Test e do
+   ConversaPrivadaTest). Fica aqui para mostrar que o modelo não cobre isso.
+
+   Só com as sessões entre a Ana e o Rui. Chega para o resultado esperado: um ataque com menos
+   sessões também existe com mais, porque o atacante pode ignorar as outras. Com o elenco todo e a
+   estratégia Term, passou dos 20 minutos sem acabar; não insisti, porque não mudava a resposta.
+*)
+
+query t: bitstring; inj-event(RRecebe1(exp(g, sAna), exp(g, sRui), t)) ==> inj-event(IEnvia1(exp(g, sAna), exp(g, sRui), t)).
+
+process
+  Publico | SessoesV2AR

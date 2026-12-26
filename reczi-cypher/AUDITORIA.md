@@ -606,6 +606,7 @@ Esta é a parte mais importante desta secção.
 
 - **Não há modelo formal** (ProVerif ou Tamarin) da versão 2, nem da junção do Noise KKpsk0 com o
   Double Ratchet e com as subchaves PGP. O padrão Noise está analisado; esta junção não. É o ponto 8.
+  (Feito a 26-12-2026: ver a última secção.)
 - **Não houve revisão às cegas** do código novo, por outro agente ou por uma pessoa (ponto 8).
 - **Não foi experimentado num telemóvel verdadeiro**, só no Robolectric: o diálogo da palavra-passe,
   a impressão digital a dar a palavra-passe para a conversa, e o tempo do cálculo num telemóvel lento.
@@ -1248,3 +1249,21 @@ O APK assinado da 1.14.0 tem o SHA-256
 `b6436cc9541a4a607e01df3c351493eb916a0d44c29faadeff93f21e00e664be` (4 253 508 bytes):
 versionCode 22, o certificado de sempre (`2330f313…a724c3`) e sem a permissão INTERNET. A
 compilação do zero noutra pasta não foi repetida.
+
+## Ponto 8: modelo formal da conversa privada (26-12-2026)
+
+Um modelo no ProVerif 2.05, feito à mão a partir do `ConversaPrivada.kt`, com onze cenários: o
+atacante controla a rede e, em cada um, sabe mais alguma coisa (o código, uma chave PGP, as duas,
+antes ou depois das conversas). Está em `pesquisa/proverif/`, com o mapa para as linhas do código,
+o modo de correr e o resultado de cada pergunta (`resultados.txt`).
+
+- **Confirma os limites já escritos** no `THREAT_MODEL.md`, para a versão 1 e para a 2.
+- **Novo:** quem tem o código e a chave PGP do Rui faz-se passar pela Ana só no começo. Não lê a
+  resposta do Rui nem consegue escrever a mensagem seguinte.
+- **Usar a subchave PGP também na conversa** não abre nenhum ataque no modelo, mesmo que o atacante
+  ponha os telemóveis a fazer a conta do PGP com pontos escolhidos por ele.
+
+**O que não prova:** o estado da conversa (reenvios, mensagens saltadas, começos ao mesmo tempo), o
+que vem depois da terceira mensagem, o selo de fora, o disfarce, e que o código faz o que o modelo
+diz. As cifras são perfeitas no modelo, a Quinas incluída. Ninguém de fora o reviu. A revisão às
+cegas do ponto 8 continua por fazer.

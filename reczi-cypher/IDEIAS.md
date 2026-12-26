@@ -64,8 +64,8 @@ novo (ponto 3).
 6. Feito na 1.9: o começo da conversa privada ligado às chaves PGP, **sem assinaturas** (negável,
    a tua escolha).
 7. Feito na 1.14: o poema v6, que escolhe cada palavra pela anterior, só com aritmética inteira.
-8. Repetir a revisão às cegas na conversa privada e no poema novo (precisa do teu OK), e um modelo
-   formal da conversa privada (ProVerif).
+8. Modelo formal da conversa privada feito (`pesquisa/proverif/`). Falta repetir a revisão às cegas
+   na conversa privada e no poema novo (precisa do teu OK).
 9. Kit pronto (`pesquisa/leitura/`): falta dá-lo a umas cinco pessoas, do teu lado.
 10. Regra nova: não acrescentar formatos.
 11. Feito em dezembro: a Quinas contra as ferramentas de 2026. Caem 3 voltas das 21, e a 4.ª
@@ -82,6 +82,8 @@ novo (ponto 3).
 18. Propostas da pesquisa de 24-12-2026 (apps parecidas e segurança): sete, por ordem
     (`pesquisa/APPS_E_SEGURANCA.md`). A 2 está feita na 1.12, e a 1, a 3, a 4 e a 5 na 1.13. A 6 e a
     7 mexem no PGP e esperam pelo teu OK.
+19. Da tua conversa com o Gemini (26-12-2026): ver ficheiros só dentro da app, mensagens que morrem,
+    e instalar nos telemóveis da família depois da verificação da Google de 2027. Esperam pelo teu OK.
 
 A ordem: 6 e 12 (feitos na 1.9), 7 (feito na 1.14), depois 8 e 9, e no fim 13, 14, 15 e 16 (o 11 está feito; 13 a 15
 feitos na 1.10, antes do 7: propus esta ordem e disseste para continuar). Os
@@ -464,6 +466,7 @@ O projeto repensado no fim da 1.8.
   ProVerif, e os modelos estão publicados. Modelar a conversa privada da mesma maneira (com a raiz
   do código e a Quinas como cifra ideal) é a revisão de fora mais barata do protocolo. Os três
   ataques que essa análise encontrou já têm teste aqui, e nenhum passa (`AUDITORIA.md`).
+  **Feito a 26-12-2026:** ver `pesquisa/proverif/LEIA-ME.md`.
 
 ### 9. Pôr pessoas a ler
 
@@ -756,6 +759,40 @@ continua o `ESTADO_DA_ARTE.md` sem o repetir.
   7. PGP pós-quântico: esperar. **Não feito:** mexe no PGP, e a especificação e as bibliotecas ainda
      não estão prontas (secção 3.2 da pesquisa).
 
+### 19. Da tua conversa com o Gemini (26-12-2026; propostas, à espera do teu OK)
+
+O que se aproveita da conversa são duas ideias tuas e um aviso que ele deu de passagem. O resto do
+que ele recomenda já está na app.
+
+1. **Ver ficheiros dentro da app (ideia tua).** Hoje, "Desencriptar um ficheiro ou fotografia…"
+   guarda o resultado onde escolheres, fora da app. A proposta é um "Ver aqui": desencripta para a
+   memória e mostra fotografias, texto e PDF no ecrã da app, que já bloqueia capturas, sem escrever
+   nada em claro. Usa a função de desencriptar que já existe e não mexe no PGP. O PDF abria-se num
+   processo isolado, sem acesso ao cofre, porque um PDF de fora pode trazer um ataque. Por confirmar:
+   o `PdfRenderer` do Android a ler da memória. Limites: outra câmara apontada ao ecrã, um telemóvel
+   comprometido, e o tamanho do ficheiro.
+2. **Mensagens que morrem (o teu "kill switch").** Na conversa privada, a chave de cada mensagem já
+   se apaga ao abrir. Faltam dois prazos:
+   - o texto aberto apagar-se do ecrã ao fim de um tempo, mesmo com a app à frente (hoje só depois de
+     5 minutos fora da app);
+   - quem escreve marcar até quando a mensagem abre. É uma versão nova da mensagem, porque os
+     formatos lançados não mudam, e depende do relógio do telemóvel.
+
+   No PGP não dá: a chave do destinatário abre sempre a mensagem.
+3. **Instalar nos telemóveis da família em 2027.** A verificação de programadores da Google começa a
+   chegar ao mundo todo em janeiro de 2027, por fases, e abrange todas as formas de instalar
+   ([heise, 23-11-2026](https://www.heise.de/en/news/Starting-January-2027-Google-expands-Android-developer-verification-worldwide-11534186.html)).
+   Não encontrei a data de Portugal. Uma app não registada continua a instalar-se por duas vias:
+   - **o "fluxo avançado" em cada telemóvel:** liga-se uma vez nas opções de programador, com um
+     reinício e 24 horas de espera, por 7 dias ou para sempre. Sem ele, as atualizações também falham
+     ([perguntas frequentes da Google](https://developer.android.com/developer-verification/guides/faq));
+   - **uma conta de distribuição limitada tua:** grátis, sem documento de identificação, até 50
+     telemóveis que aceitem por QR ou ligação. Pede conta Google com verificação em dois passos, um
+     perfil de pagamentos (nome e morada) e um email
+     ([página da Google](https://developer.android.com/developer-verification/guides/limited-distribution)).
+
+   Instalar por cabo, com o `adb`, continua livre. É uma escolha tua; não muda nada no código.
+
 Porquê esta ordem:
 - O 6 fechava o maior limite do que é novo (feito na 1.9, negável).
 - O 12 era pequeno e fechava uma recomendação da especificação (feito na 1.9, 7 dias).
@@ -769,6 +806,7 @@ Porquê esta ordem:
   andar junto com o 7, porque os dois mexem no gerador.
 - O 18 são propostas novas. As duas primeiras são pequenas e podem ir em qualquer altura. As outras
   mexem em formatos ou no PGP, e esperam pela tua decisão.
+- O 19 são ideias tuas da conversa com o Gemini. A primeira não muda formatos nem mexe no PGP.
 
 ## O que a pesquisa de dezembro mudou
 
@@ -892,6 +930,9 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Ponto 8, primeira metade (26-12-2026): o modelo formal da conversa privada** no ProVerif
+  (`pesquisa/proverif/`). Confirma os limites do `THREAT_MODEL.md`, e mostra que a falsificação com a
+  chave roubada (KCI) fica pelo começo. Falta a revisão às cegas, que precisa do teu OK.
 - **Pesquisa de 26-12-2026: para que nichos a app seria útil em Portugal**
   (`pesquisa/NICHOS_PORTUGAL.md`). Os seis com mais fundamento:
   - famílias contra a burla "Olá pai, olá mãe";

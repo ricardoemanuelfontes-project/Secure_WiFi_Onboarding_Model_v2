@@ -1,0 +1,19 @@
+(* Versão 2, cenário 5: sigilo para trás. Depois das conversas, o atacante fica com o código e as duas
+   chaves privadas PGP.
+
+   Espera-se: os dois começos (tAR1, tRA1) false; as respostas e as terceiras (tAR2, tAR3, tRA2, tRA3)
+   true: a partir da primeira resposta (ee) já nada depende só das chaves que se guardam.
+
+   Com o elenco todo (o Carlos e as duas versões). Com a estratégia de seleção que o ProVerif usa
+   por omissão (TermMaxsize), passou dos 10 minutos sem acabar; com a estratégia Term, acaba em uns
+   3 minutos. A estratégia só muda a ordem em que o ProVerif combina as regras: muda o tempo, não a
+   validade do resultado.
+*)
+
+set selFun = Term.
+
+query attacker(tAR1); attacker(tAR2); attacker(tAR3); attacker(tRA1); attacker(tRA2); attacker(tRA3).
+
+process
+  Publico | SessoesV1 | SessoesV2
+  | (phase 1; out(c, codigoAR); out(c, sAna); out(c, sRui))

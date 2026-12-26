@@ -1,0 +1,19 @@
+(* Versão 2, cenário 4: sigilo para trás. As conversas acontecem; depois (fase 1) o atacante fica com
+   o código e a chave privada PGP do Rui. As chaves novas de cada mensagem já foram apagadas.
+
+   Espera-se: tAR1 false (o começo para o Rui só tem es e ss, como no Noise KK: está nos LIMITES);
+   todos os outros true, incluindo o começo do Rui (tRA1), que precisava da chave nova dele.
+
+   Com o elenco todo (o Carlos e as duas versões). Com a estratégia de seleção que o ProVerif usa
+   por omissão (TermMaxsize), passou dos 10 minutos sem acabar; com a estratégia Term, acaba em uns
+   3 minutos. A estratégia só muda a ordem em que o ProVerif combina as regras: muda o tempo, não a
+   validade do resultado.
+*)
+
+set selFun = Term.
+
+query attacker(tAR1); attacker(tAR2); attacker(tAR3); attacker(tRA1); attacker(tRA2); attacker(tRA3).
+
+process
+  Publico | SessoesV1 | SessoesV2
+  | (phase 1; out(c, codigoAR); out(c, sRui))

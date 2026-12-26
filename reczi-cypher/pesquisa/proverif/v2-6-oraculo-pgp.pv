@@ -1,0 +1,28 @@
+(* Versão 2, cenário 6: a chave estática é a subchave de encriptação do PGP, e o PGP usa-a para outra
+   coisa. Aqui o PGP da Ana e do Rui decifra tudo o que o atacante lhes mandar (dá-lhe a chave de
+   cada mensagem PGP, para qualquer chave efémera que ele escolha), e o atacante sabe o código.
+
+   Espera-se: tudo "true". O PGP tira a chave do mesmo X25519, mas com outra derivação (o KDF do
+   OpenPGP), e a conversa precisa das derivações dela ("Reczi conversa v2 / ..."). No modelo
+   simbólico as derivações diferentes são funções diferentes: isto confirma que o desenho não
+   depende de o PGP nunca decifrar nada; não diz nada sobre a força do X25519 nem do SHA-256.
+*)
+
+fun pgpkdf(G, bitstring): key.
+
+let OraculoPGP =
+    (!in(c, e: G); out(c, pgpkdf(exp(e, sAna), fprAna)))
+  | (!in(c, e: G); out(c, pgpkdf(exp(e, sRui), fprRui))).
+
+query attacker(tAR1); attacker(tAR2); attacker(tAR3); attacker(tRA1); attacker(tRA2); attacker(tRA3).
+query t: bitstring;
+  event(RRecebe1(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia1(exp(g, sAna), exp(g, sRui), t));
+  event(IRecebe2(exp(g, sAna), exp(g, sRui), t)) ==> event(REnvia2(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe3(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia3(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe1(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia1(exp(g, sRui), exp(g, sAna), t));
+  event(IRecebe2(exp(g, sRui), exp(g, sAna), t)) ==> event(REnvia2(exp(g, sRui), exp(g, sAna), t));
+  event(RRecebe3(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia3(exp(g, sRui), exp(g, sAna), t)).
+
+process
+  Publico | SessoesV1 | SessoesV2 | OraculoPGP
+  | (out(c, codigoAR))

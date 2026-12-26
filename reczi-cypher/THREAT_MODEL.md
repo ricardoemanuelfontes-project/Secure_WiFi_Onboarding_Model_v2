@@ -245,7 +245,9 @@ O que a app não garante, e onde isso está.
 - **Conversa privada da versão 2 (1.9): o código e as chaves PGP.** Os limites (os três primeiros
   têm o seu teste `v2_limite_` em `ConversaV2Test`, que passa porque o limite existe):
   - Quem tiver o código E a chave PGP de um dos dois (com a palavra-passe) faz-se passar pelo outro
-    junto desse um (KCI), como no Noise KK (`v2_limite_kciWithRuisKeyPosesAsAnaToRui`).
+    junto desse um (KCI), como no Noise KK (`v2_limite_kciWithRuisKeyPosesAsAnaToRui`). Fica pelo
+    começo: não lê a resposta nem consegue escrever a mensagem seguinte (modelo formal,
+    `pesquisa/proverif/v2-2-codigo-e-chave-do-rui.pv`).
   - O começo não tem sigilo para trás contra quem, mais tarde, juntar o código à chave PGP de quem o
     recebeu: es e ss saem dessa chave (`v2_limite_theStartOpensLaterWithTheCodeAndRuisKey`). A partir
     da primeira resposta já não abre (ee). Na versão 1 bastava o código.
@@ -387,9 +389,10 @@ Já identificados e ainda não feitos.
   exatamente as mesmas probabilidades.
 - **A conversa privada não foi revista por mais ninguém.** Segue a especificação do Double Ratchet
   do Signal, com primitivas da BouncyCastle, e passou a bateria de ataques e as mutações; mas é o
-  código mais delicado da app. A versão 2 (1.9) segue o padrão Noise KKpsk0, mas a combinação com o
-  Double Ratchet e com as subchaves PGP ainda não teve um modelo formal (ProVerif) nem revisão às
-  cegas: é o ponto 8 do plano.
+  código mais delicado da app. A versão 2 (1.9) segue o padrão Noise KKpsk0. A combinação com o
+  Double Ratchet e com as subchaves PGP tem desde 26-12-2026 um modelo formal no ProVerif
+  (`pesquisa/proverif/LEIA-ME.md`), que confirma os limites escritos aqui. O modelo não cobre o
+  estado da conversa nem o disfarce. A revisão às cegas continua por fazer (ponto 8 do plano).
 - **A Quinas não foi analisada por mais ninguém.** Passou os ataques da pesquisa (`pesquisa/cifras/`)
   com margem de 7×, mas um só atacante durante horas não prova que seja forte. Por isso fica por
   dentro do ChaCha20 e do HMAC, e nunca sozinha. Em dezembro de 2026 foi atacada também com as

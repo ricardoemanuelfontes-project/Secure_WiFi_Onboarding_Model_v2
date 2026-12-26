@@ -1,0 +1,16 @@
+(* Versão 1, cenário 0: o atacante controla a rede e sabe o que o Carlos sabe; mais nada.
+
+   Espera-se: tudo "true", e o controlo positivo "false" (a resposta chega).
+*)
+
+query attacker(uAR1); attacker(uAR2); attacker(uRA1); attacker(uRA2).
+query t: bitstring;
+  event(V1RRecebe1(fprAna, fprRui, t)) ==> event(V1IEnvia1(fprAna, fprRui, t));
+  event(V1IRecebe2(fprAna, fprRui, t)) ==> event(V1REnvia2(fprAna, fprRui, t));
+  event(V1RRecebe1(fprRui, fprAna, t)) ==> event(V1IEnvia1(fprRui, fprAna, t));
+  event(V1IRecebe2(fprRui, fprAna, t)) ==> event(V1REnvia2(fprRui, fprAna, t)).
+query event(V1IRecebe2(fprAna, fprRui, uAR2)).
+query event(V1IRecebe2(fprRui, fprAna, uRA2)).
+
+process
+  Publico | SessoesV1 | SessoesV2

@@ -1,0 +1,22 @@
+(* Versão 2, cenário 0: o atacante controla a rede e sabe o que o Carlos sabe; mais nada.
+
+   Espera-se: os seis textos secretos e a autenticidade nos dois sentidos ("true"). O reenvio está
+   no v2-7.
+*)
+
+query attacker(tAR1); attacker(tAR2); attacker(tAR3); attacker(tRA1); attacker(tRA2); attacker(tRA3).
+query t: bitstring;
+  event(RRecebe1(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia1(exp(g, sAna), exp(g, sRui), t));
+  event(IRecebe2(exp(g, sAna), exp(g, sRui), t)) ==> event(REnvia2(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe3(exp(g, sAna), exp(g, sRui), t)) ==> event(IEnvia3(exp(g, sAna), exp(g, sRui), t));
+  event(RRecebe1(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia1(exp(g, sRui), exp(g, sAna), t));
+  event(IRecebe2(exp(g, sRui), exp(g, sAna), t)) ==> event(REnvia2(exp(g, sRui), exp(g, sAna), t));
+  event(RRecebe3(exp(g, sRui), exp(g, sAna), t)) ==> event(IEnvia3(exp(g, sRui), exp(g, sAna), t)).
+(* Controlo positivo: a conversa honesta chega à terceira mensagem nos dois sentidos. Aqui o
+   resultado certo é "false" (o ProVerif encontra o caminho): sem isto, um erro no modelo que
+   impedisse as mensagens de abrir dava "true" em tudo. *)
+query event(RRecebe3(exp(g, sAna), exp(g, sRui), tAR3)).
+query event(RRecebe3(exp(g, sRui), exp(g, sAna), tRA3)).
+
+process
+  Publico | SessoesV1 | SessoesV2

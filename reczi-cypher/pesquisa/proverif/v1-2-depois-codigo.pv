@@ -1,0 +1,18 @@
+(* Versão 1, cenário 2: as conversas acontecem; depois (fase 1) o atacante fica com o código.
+
+   Espera-se: os começos (uAR1, uRA1) false, porque a chave inicial sai do código; as respostas
+   (uAR2, uRA2) true: "lê as mensagens até à primeira resposta; depois disso, já não" (nos LIMITES).
+
+   Com o elenco todo (o Carlos e as duas versões). Com a estratégia de seleção que o ProVerif usa
+   por omissão (TermMaxsize), passou dos 10 minutos sem acabar; com a estratégia Term, acaba em uns
+   3 minutos. A estratégia só muda a ordem em que o ProVerif combina as regras: muda o tempo, não a
+   validade do resultado.
+*)
+
+set selFun = Term.
+
+query attacker(uAR1); attacker(uAR2); attacker(uRA1); attacker(uRA2).
+
+process
+  Publico | SessoesV1 | SessoesV2
+  | (phase 1; out(c, codigoAR))

@@ -1,0 +1,259 @@
+(*
+   Ponto 8: modelo formal da conversa privada (core/.../ConversaPrivada.kt), para o ProVerif 2.05.
+
+   Biblioteca comum: tipos, peças criptográficas e os papéis. Os cenários (os ficheiros .pv) dizem o
+   que o atacante sabe e o que se pergunta. Corre-se com:  proverif -lib conversa cenario.pv
+
+   Correspondência com o código (números de linha do ConversaPrivada.kt na 1.14):
+     dh                 -> exp, com a equação de Diffie-Hellman              (dh, l. 562)
+     hkdf de 64 bytes   -> duas funções, uma para cada metade                 (kdfRk, kdfComeco, kdfResposta)
+     psk do KKpsk0      -> pskf(código, S_I, S_R)                             (psk, l. 539)
+     catraca simétrica  -> ckSeg (HMAC com 2) e ckMsg (HMAC com 1)            (kdfCk, l. 559)
+     chaves da mensagem -> chA (ChaCha20-Poly1305) e chQ (Quinas)            (messageKeys, l. 525)
+     selo da mensagem   -> aead(chA, cabeçalho, quinas(chQ, texto))           (seal, l. 503)
+   Todas as funções são livres (oráculos aleatórios, cifras ideais): o modelo verifica o protocolo,
+   não as peças. A Quinas é modelada como cifra autenticada ideal, como o ChaCha20-Poly1305.
+*)
+
+(* ---------------------------------------------------------------- tipos e canal *)
+
+type key.        (* segredos de 32 bytes: código, raiz, correntes, chaves de mensagem *)
+type exponent.   (* chaves privadas X25519 *)
+type G.          (* chaves públicas X25519 e resultados de DH *)
+
+free c: channel.
+
+(* ---------------------------------------------------------------- Diffie-Hellman *)
+
+const g: G [data].
+fun exp(G, exponent): G.
+equation forall x: exponent, y: exponent; exp(exp(g, x), y) = exp(exp(g, y), x).
+
+(* ---------------------------------------------------------------- derivações *)
+
+(* Versão 2 *)
+fun pskf(key, G, G): key.                  (* psk: código, chave estática de quem começa, de quem recebe *)
+fun comeco1(key, G, G, G): key.            (* kdfComeco(psk, e_I, es, ss): raiz *)
+fun comeco2(key, G, G, G): key.            (*                              primeira corrente *)
+fun resposta1(key, G, G): key.             (* kdfResposta(rk, ee, se): raiz *)
+fun resposta2(key, G, G): key.             (*                          corrente *)
+fun catraca1(key, G): key.                 (* kdfRk(rk, dh), versão 2: raiz *)
+fun catraca2(key, G): key.                 (*                          corrente *)
+
+(* Versão 1 *)
+fun raiz(key): key.                        (* rootOf(código) *)
+fun prekey(key, bitstring): exponent.      (* chave inicial: do código e da impressão digital (pública) *)
+fun catracaV1a(key, G): key.               (* kdfRk(rk, dh), versão 1: raiz *)
+fun catracaV1b(key, G): key.               (*                          corrente *)
+
+(* Comuns *)
+fun ckSeg(key): key.                       (* HMAC(ck, 2): a chave seguinte da corrente *)
+fun ckMsg(key): key.                       (* HMAC(ck, 1): a chave da mensagem *)
+fun chA(key): key.                         (* messageKeys: a chave do ChaCha20-Poly1305 *)
+fun chQ(key): key.                         (*              a chave da Quinas *)
+
+(* ---------------------------------------------------------------- cifras *)
+
+fun quinas(key, bitstring): bitstring.
+reduc forall k: key, m: bitstring; unquinas(k, quinas(k, m)) = m.
+
+fun aead(key, bitstring, bitstring): bitstring.          (* chave, dados autenticados, texto *)
+reduc forall k: key, ad: bitstring, m: bitstring; unaead(k, ad, aead(k, ad, m)) = m.
+
+letfun selar(mk: key, h: bitstring, m: bitstring) = aead(chA(mk), h, quinas(chQ(mk), m)).
+letfun abrir(mk: key, h: bitstring, b: bitstring) = unquinas(chQ(mk), unaead(chA(mk), h, b)).
+
+(* ---------------------------------------------------------------- cabeçalho *)
+
+const V1: bitstring [data].
+const V2: bitstring [data].
+const N0: bitstring [data].
+const N1: bitstring [data].
+fun cab(bitstring, G, bitstring, bitstring): bitstring [data].   (* versão, chave X25519, pn, n *)
+
+(* ---------------------------------------------------------------- eventos *)
+
+(* Versão 2. Argumentos: estática de quem começou (I), de quem recebeu (R), texto. *)
+event IEnvia1(G, G, bitstring).      (* I enviou o começo *)
+event RRecebe1(G, G, bitstring).     (* R abriu o começo *)
+event REnvia2(G, G, bitstring).      (* R enviou a primeira resposta *)
+event IRecebe2(G, G, bitstring).     (* I abriu a primeira resposta *)
+event IEnvia3(G, G, bitstring).      (* I enviou a terceira (depois da catraca DH) *)
+event RRecebe3(G, G, bitstring).     (* R abriu a terceira *)
+
+(* Versão 1. Argumentos: impressão digital de quem começou, de quem recebeu, texto. *)
+event V1IEnvia1(bitstring, bitstring, bitstring).
+event V1RRecebe1(bitstring, bitstring, bitstring).
+event V1REnvia2(bitstring, bitstring, bitstring).
+event V1IRecebe2(bitstring, bitstring, bitstring).
+
+(* ---------------------------------------------------------------- versão 2: quem começa *)
+
+(* startV2 (l. 272), encrypt (l. 307) e advance com a estática pendente (l. 443-466). *)
+let IniciaV2(sI: exponent, pkR: G, codigo: key, t1: bitstring, t3: bitstring) =
+  (* Os valores sorteados vêm todos no início: é o mesmo protocolo (um sorteio mais cedo continua
+     fresco) e o ProVerif termina, porque um nome criado depois de uma entrada leva-a consigo. *)
+  new eI: exponent;
+  new mI: exponent;
+  let pkI = exp(g, sI) in
+  let ePub = exp(g, eI) in
+  let psk = pskf(codigo, pkI, pkR) in
+  let es = exp(pkR, eI) in
+  let ss = exp(pkR, sI) in
+  let rk1 = comeco1(psk, ePub, es, ss) in
+  let cks1 = comeco2(psk, ePub, es, ss) in
+  let h1 = cab(V2, ePub, N0, N0) in
+  event IEnvia1(pkI, pkR, t1);
+  out(c, (h1, selar(ckMsg(cks1), h1, t1)));
+  (* a primeira resposta: ee e se, só com a minha estática *)
+  in(c, (h2: bitstring, b2: bitstring));
+  let cab(=V2, rPub: G, pn2: bitstring, =N0) = h2 in
+  let ee = exp(rPub, eI) in
+  let se = exp(rPub, sI) in
+  let rk2 = resposta1(rk1, ee, se) in
+  let ckr2 = resposta2(rk1, ee, se) in
+  let t2 = abrir(ckMsg(ckr2), h2, b2) in
+  event IRecebe2(pkI, pkR, t2);
+  (* catraca DH: chave nova minha (mI) *)
+  let d3 = exp(rPub, mI) in
+  let cks3 = catraca2(rk2, d3) in
+  let h3 = cab(V2, exp(g, mI), N1, N0) in
+  event IEnvia3(pkI, pkR, t3);
+  out(c, (h3, selar(ckMsg(cks3), h3, t3))).
+
+(* ---------------------------------------------------------------- versão 2: quem recebe *)
+
+(* acceptV2 (l. 432), encrypt da resposta, e advance com a catraca DH (l. 443-473). *)
+let RecebeV2(sR: exponent, pkI: G, codigo: key, t2: bitstring) =
+  new r: exponent;
+  let pkR = exp(g, sR) in
+  in(c, (h1: bitstring, b1: bitstring));
+  let cab(=V2, ePub: G, pn1: bitstring, =N0) = h1 in
+  let psk = pskf(codigo, pkI, pkR) in
+  let es = exp(ePub, sR) in
+  let ss = exp(pkI, sR) in
+  let rk1 = comeco1(psk, ePub, es, ss) in
+  let ckr1 = comeco2(psk, ePub, es, ss) in
+  let t1 = abrir(ckMsg(ckr1), h1, b1) in
+  event RRecebe1(pkI, pkR, t1);
+  let rPub = exp(g, r) in
+  let ee = exp(ePub, r) in
+  let se = exp(pkI, r) in
+  let rk2 = resposta1(rk1, ee, se) in
+  let cks2 = resposta2(rk1, ee, se) in
+  let h2 = cab(V2, rPub, N0, N0) in
+  event REnvia2(pkI, pkR, t2);
+  out(c, (h2, selar(ckMsg(cks2), h2, t2)));
+  (* a terceira, com uma chave nova de quem começou *)
+  in(c, (h3: bitstring, b3: bitstring));
+  let cab(=V2, mPub: G, pn3: bitstring, =N0) = h3 in
+  let d3 = exp(mPub, r) in
+  let ckr3 = catraca2(rk2, d3) in
+  let t3 = abrir(ckMsg(ckr3), h3, b3) in
+  event RRecebe3(pkI, pkR, t3).
+
+(* ---------------------------------------------------------------- versão 1 *)
+
+(* start (l. 259) e advance (l. 443): a chave inicial de quem recebe sai do código. *)
+let IniciaV1(fprI: bitstring, fprR: bitstring, codigo: key, t1: bitstring) =
+  new s: exponent;
+  let sPub = exp(g, s) in
+  let their = exp(g, prekey(codigo, fprR)) in
+  let d1 = exp(their, s) in
+  let rk1 = catracaV1a(raiz(codigo), d1) in
+  let cks1 = catracaV1b(raiz(codigo), d1) in
+  let h1 = cab(V1, sPub, N0, N0) in
+  event V1IEnvia1(fprI, fprR, t1);
+  out(c, (h1, selar(ckMsg(cks1), h1, t1)));
+  in(c, (h2: bitstring, b2: bitstring));
+  let cab(=V1, rPub: G, pn2: bitstring, =N0) = h2 in
+  let ckr2 = catracaV1b(rk1, exp(rPub, s)) in
+  let t2 = abrir(ckMsg(ckr2), h2, b2) in
+  event V1IRecebe2(fprI, fprR, t2).
+
+(* accept (l. 408). *)
+let RecebeV1(fprI: bitstring, fprR: bitstring, codigo: key, t2: bitstring) =
+  new r: exponent;
+  in(c, (h1: bitstring, b1: bitstring));
+  let cab(=V1, sPub: G, pn1: bitstring, =N0) = h1 in
+  let d1 = exp(sPub, prekey(codigo, fprR)) in
+  let rk1 = catracaV1a(raiz(codigo), d1) in
+  let ckr1 = catracaV1b(raiz(codigo), d1) in
+  let t1 = abrir(ckMsg(ckr1), h1, b1) in
+  event V1RRecebe1(fprI, fprR, t1);
+  let rPub = exp(g, r) in
+  let cks2 = catracaV1b(rk1, exp(sPub, r)) in
+  let h2 = cab(V1, rPub, N0, N0) in
+  event V1REnvia2(fprI, fprR, t2);
+  out(c, (h2, selar(ckMsg(cks2), h2, t2))).
+
+(* ---------------------------------------------------------------- o elenco *)
+
+(* A Ana e o Rui são honestos. As chaves estáticas são as subchaves de encriptação Curve25519 das
+   chaves PGP; o código é o segredo do par (Disguise.deriveSecret). As públicas são públicas. *)
+free sAna: exponent [private].
+free sRui: exponent [private].
+free codigoAR: key [private].
+free fprAna: bitstring.
+free fprRui: bitstring.
+
+(* Os textos de cada sentido. AR: a Ana começa (1: o começo, 2: a resposta do Rui, 3: a terceira,
+   da Ana, já depois da catraca DH). RA: o Rui começa. Os da versão 1 chamam-se u. *)
+free tAR1: bitstring [private].
+free tAR2: bitstring [private].
+free tAR3: bitstring [private].
+free tRA1: bitstring [private].
+free tRA2: bitstring [private].
+free tRA3: bitstring [private].
+free uAR1: bitstring [private].
+free uAR2: bitstring [private].
+free uRA1: bitstring [private].
+free uRA2: bitstring [private].
+
+(* O Carlos é desonesto: o atacante tem a chave estática dele e os códigos que ele combinou com a Ana
+   e com o Rui. A Ana e o Rui também falam com ele; assim, o atacante pode usar essas conversas
+   para tentar enganar a Ana e o Rui entre si. *)
+free sCarlos: exponent.
+free codigoAC: key.
+free codigoRC: key.
+free fprCarlos: bitstring.
+free tCarlos: bitstring.
+
+let Publico = out(c, exp(g, sAna)); out(c, exp(g, sRui)); 0.
+
+(* Todas as sessões, repetidas sem limite, nos dois sentidos e com o Carlos. *)
+let SessoesV2 =
+    (!IniciaV2(sAna, exp(g, sRui), codigoAR, tAR1, tAR3))
+  | (!RecebeV2(sRui, exp(g, sAna), codigoAR, tAR2))
+  | (!IniciaV2(sRui, exp(g, sAna), codigoAR, tRA1, tRA3))
+  | (!RecebeV2(sAna, exp(g, sRui), codigoAR, tRA2))
+  | (!IniciaV2(sAna, exp(g, sCarlos), codigoAC, tCarlos, tCarlos))
+  | (!RecebeV2(sAna, exp(g, sCarlos), codigoAC, tCarlos))
+  | (!IniciaV2(sRui, exp(g, sCarlos), codigoRC, tCarlos, tCarlos))
+  | (!RecebeV2(sRui, exp(g, sCarlos), codigoRC, tCarlos)).
+
+(* A versão 1 com os mesmos códigos, ao lado da 2, como na app antes de chegar a primeira mensagem da
+   versão 2 de um contacto (depois disso, o cofre recusa começos da versão 1 dele: não modelado). *)
+let SessoesV1 =
+    (!IniciaV1(fprAna, fprRui, codigoAR, uAR1))
+  | (!RecebeV1(fprAna, fprRui, codigoAR, uAR2))
+  | (!IniciaV1(fprRui, fprAna, codigoAR, uRA1))
+  | (!RecebeV1(fprRui, fprAna, codigoAR, uRA2))
+  | (!IniciaV1(fprAna, fprCarlos, codigoAC, tCarlos))
+  | (!RecebeV1(fprCarlos, fprAna, codigoAC, tCarlos))
+  | (!IniciaV1(fprRui, fprCarlos, codigoRC, tCarlos))
+  | (!RecebeV1(fprCarlos, fprRui, codigoRC, tCarlos)).
+
+(* Só a Ana e o Rui, nos dois sentidos: para os cenários com fase 1 (o atacante fica com os
+   segredos depois), onde o elenco todo não acabou em 3 horas. *)
+let SessoesV2AR =
+    (!IniciaV2(sAna, exp(g, sRui), codigoAR, tAR1, tAR3))
+  | (!RecebeV2(sRui, exp(g, sAna), codigoAR, tAR2))
+  | (!IniciaV2(sRui, exp(g, sAna), codigoAR, tRA1, tRA3))
+  | (!RecebeV2(sAna, exp(g, sRui), codigoAR, tRA2)).
+
+let SessoesV1AR =
+    (!IniciaV1(fprAna, fprRui, codigoAR, uAR1))
+  | (!RecebeV1(fprAna, fprRui, codigoAR, uAR2))
+  | (!IniciaV1(fprRui, fprAna, codigoAR, uRA1))
+  | (!RecebeV1(fprRui, fprAna, codigoAR, uRA2)).
