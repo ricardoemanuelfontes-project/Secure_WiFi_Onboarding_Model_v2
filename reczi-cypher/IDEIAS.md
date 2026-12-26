@@ -892,6 +892,14 @@ Resumo de `pesquisa/ESTADO_DA_ARTE.md`:
 
 ## Feito
 
+- **Pesquisa de 26-12-2026: para que nichos a app seria útil em Portugal**
+  (`pesquisa/NICHOS_PORTUGAL.md`). Os seis com mais fundamento:
+  - famílias contra a burla "Olá pai, olá mãe";
+  - vítimas de violência com o telemóvel controlado;
+  - parentes onde cortam a Internet ou bloqueiam apps;
+  - jornalistas, advogados e denunciantes.
+
+  Cada um com os números, o que a app resolve e os limites. Não muda nada na app.
 - **Ponto 9 (1.14.0): o kit para pessoas lerem poemas.** Ver a secção 9 e o
   `pesquisa/leitura/LEIA-ME.md`. Falta dá-lo às pessoas.
 - **Ponto 7, fase 2 (1.14.0): o poema v6.** Ver a secção 7 e a fase 2 do
